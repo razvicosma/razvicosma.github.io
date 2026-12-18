@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   InteractiveGalleryAssembly,
   PointerState,
@@ -30,6 +31,13 @@ const COLUMN_FADE_END = 0.815;
 const DISSOLVE_START = 0.88;
 const DISSOLVE_END = 0.93;
 
+const VOID_OBSIDIAN_COLOR = new THREE.Color(0x07070d);
+const OBSIDIAN_BASE_COLOR = new THREE.Color(0x151426);
+const TRIM_BASE_COLOR = new THREE.Color(0x6b678f);
+const CATCHLIGHT_BASE_COLOR = new THREE.Color(0xb6b2d1);
+const LIGHT_ROD_BASE_COLOR = new THREE.Color(0x9b87f5);
+const TITANIUM_FRAME_BASE_COLOR = new THREE.Color(0x26253b);
+
 function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value;
 }
@@ -60,6 +68,8 @@ function bendToCylinder(geometry: THREE.BufferGeometry, radius: number): void {
   }
   pos.needsUpdate = true;
   geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
 }
 
 /**
@@ -75,7 +85,7 @@ function createBeveledHorizontalRailGeometry(
   offsetZ: number,
   radius: number,
 ): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(width, height, depth, 18, 2, 2);
+  const geo = new THREE.BoxGeometry(width, height, depth, 12, 2, 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const halfH = height * 0.5;
   const halfD = depth * 0.5;
@@ -108,7 +118,7 @@ function createBeveledVerticalStileGeometry(
   offsetZ: number,
   radius: number,
 ): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(width, height, depth, 2, 6, 2);
+  const geo = new THREE.BoxGeometry(width, height, depth, 2, 1, 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const halfW = width * 0.5;
   const halfD = depth * 0.5;
@@ -297,8 +307,8 @@ export function createGalleryColumnAssembly(
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.42, 0.42),
       roughnessMap: textures.brushedRoughness,
-      transparent: true,
-      opacity: 1,
+      transparent: false,
+      depthWrite: true,
     }),
   );
 
@@ -311,8 +321,8 @@ export function createGalleryColumnAssembly(
       roughness: 0.24,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      transparent: true,
-      opacity: 1,
+      transparent: false,
+      depthWrite: true,
     }),
   );
 
@@ -325,8 +335,8 @@ export function createGalleryColumnAssembly(
       roughness: 0.24,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      transparent: true,
-      opacity: 1,
+      transparent: false,
+      depthWrite: true,
     }),
   );
 
@@ -339,22 +349,19 @@ export function createGalleryColumnAssembly(
       roughness: 0.18,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      transparent: true,
-      opacity: 1,
+      transparent: false,
+      depthWrite: true,
     }),
   );
 
   const smokedGlassCoreMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x18142c,
       emissive: 0x6e56cf,
       emissiveIntensity: 0.2,
-      roughness: 0.1,
-      metalness: 0.08,
-      ior: 1.52,
-      reflectivity: 0.9,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+      roughness: 0.09,
+      metalness: 0.18,
+      envMapIntensity: 1.35,
       transparent: true,
       opacity: 0.38,
       depthWrite: false,
@@ -368,48 +375,64 @@ export function createGalleryColumnAssembly(
       emissiveIntensity: 0.5,
       roughness: 0.2,
       metalness: 0.1,
-      transparent: true,
-      opacity: 0.85,
+      transparent: false,
+      depthWrite: true,
     }),
   );
 
-  // Fluted obsidian shaft
-  const flutedGeo = trackGeo(createFlutedColumnGeometry());
-  const flutedMesh = new THREE.Mesh(flutedGeo, obsidianMat);
-  flutedMesh.name = 'column-fluted-obsidian';
-  columnGroup.add(flutedMesh);
+  // Fluted obsidian shaft + stepped plinths merged into a single draw call
+  const flutedGeo = createFlutedColumnGeometry();
+  const bottomPlinthGeo = createSteppedPlinthGeometry(false);
+  const topPlinthGeo = createSteppedPlinthGeometry(true);
+  const mergedObsidianGeo = trackGeo(
+    mergeGeometries([flutedGeo, bottomPlinthGeo, topPlinthGeo], false),
+  );
+  flutedGeo.dispose();
+  bottomPlinthGeo.dispose();
+  topPlinthGeo.dispose();
+  mergedObsidianGeo.computeBoundingBox();
+  mergedObsidianGeo.computeBoundingSphere();
 
-  // Stepped architectural plinths (bottom & top)
-  const bottomPlinthGeo = trackGeo(createSteppedPlinthGeometry(false));
-  const bottomPlinth = new THREE.Mesh(bottomPlinthGeo, obsidianMat);
-  bottomPlinth.name = 'column-plinth-bottom';
-  columnGroup.add(bottomPlinth);
+  const columnObsidianMesh = new THREE.Mesh(mergedObsidianGeo, obsidianMat);
+  columnObsidianMesh.name = 'column-fluted-obsidian';
+  columnGroup.add(columnObsidianMesh);
 
-  const topPlinthGeo = trackGeo(createSteppedPlinthGeometry(true));
-  const topPlinth = new THREE.Mesh(topPlinthGeo, obsidianMat);
-  topPlinth.name = 'column-plinth-top';
-  columnGroup.add(topPlinth);
+  // Brushed titanium collar rings along plinth steps (4 rings merged into 1 mesh)
+  const outerTrimBase = new THREE.TorusGeometry(1.242, 0.013, 8, 48);
+  outerTrimBase.rotateX(Math.PI * 0.5);
+  const innerTrimBase = new THREE.TorusGeometry(0.925, 0.012, 8, 48);
+  innerTrimBase.rotateX(Math.PI * 0.5);
 
-  // Brushed titanium collar rings along plinth steps
-  const outerTrimGeo = trackGeo(new THREE.TorusGeometry(1.242, 0.013, 12, 64));
-  outerTrimGeo.rotateX(Math.PI * 0.5);
-  const innerTrimGeo = trackGeo(new THREE.TorusGeometry(0.925, 0.012, 12, 64));
-  innerTrimGeo.rotateX(Math.PI * 0.5);
-  const topChamferRingGeo = trackGeo(new THREE.TorusGeometry(1.322, 0.0085, 12, 64));
-  topChamferRingGeo.rotateX(Math.PI * 0.5);
-
-  const trimPlacements: Array<[THREE.BufferGeometry, number, THREE.Material]> = [
-    [outerTrimGeo, -1.43, columnTrimMat],
-    [innerTrimGeo, -1.2, columnTrimMat],
-    [innerTrimGeo, 1.192, columnTrimMat],
-    [outerTrimGeo, 1.353, columnTrimMat],
-    [topChamferRingGeo, 1.477, topChamferCatchlightMat],
+  const trimRingParts = [
+    outerTrimBase.clone().translate(0, -1.43, 0),
+    innerTrimBase.clone().translate(0, -1.2, 0),
+    innerTrimBase.clone().translate(0, 1.192, 0),
+    outerTrimBase.clone().translate(0, 1.353, 0),
   ];
-  for (const [geo, yPos, mat] of trimPlacements) {
-    const ring = new THREE.Mesh(geo, mat);
-    ring.position.y = yPos;
-    columnGroup.add(ring);
+  outerTrimBase.dispose();
+  innerTrimBase.dispose();
+
+  const mergedColumnTrimGeo = trackGeo(mergeGeometries(trimRingParts, false));
+  for (const part of trimRingParts) {
+    part.dispose();
   }
+  mergedColumnTrimGeo.computeBoundingBox();
+  mergedColumnTrimGeo.computeBoundingSphere();
+
+  const columnTrimMesh = new THREE.Mesh(mergedColumnTrimGeo, columnTrimMat);
+  columnTrimMesh.name = 'column-trim-rings';
+  columnGroup.add(columnTrimMesh);
+
+  const topChamferRingGeo = trackGeo(
+    new THREE.TorusGeometry(1.322, 0.0085, 8, 48),
+  );
+  topChamferRingGeo.rotateX(Math.PI * 0.5);
+  topChamferRingGeo.translate(0, 1.477, 0);
+  topChamferRingGeo.computeBoundingBox();
+  topChamferRingGeo.computeBoundingSphere();
+  const topChamferRing = new THREE.Mesh(topChamferRingGeo, topChamferCatchlightMat);
+  topChamferRing.name = 'column-top-chamfer-ring';
+  columnGroup.add(topChamferRing);
 
   // Outer smoked-amethyst luminous glass sleeve + top/bottom glass necks
   const glassSleeveGeo = trackGeo(
@@ -434,87 +457,116 @@ export function createGalleryColumnAssembly(
 
   // Shared curved panel geometries (bent concentrically to radius 1.65)
   const frontPlateGeo = trackGeo(
-    new THREE.PlaneGeometry(PANEL_WIDTH, PANEL_HEIGHT, 18, 2),
+    new THREE.PlaneGeometry(PANEL_WIDTH, PANEL_HEIGHT, 12, 1),
   );
   frontPlateGeo.translate(0, 0, 0.008);
   bendToCylinder(frontPlateGeo, PANEL_RADIUS);
 
   const backingSlabGeo = trackGeo(
-    new THREE.BoxGeometry(PANEL_WIDTH + 0.04, PANEL_HEIGHT + 0.04, 0.036, 18, 2, 1),
+    new THREE.BoxGeometry(PANEL_WIDTH + 0.04, PANEL_HEIGHT + 0.04, 0.036, 12, 1, 1),
   );
   backingSlabGeo.translate(0, 0, -0.015);
   bendToCylinder(backingSlabGeo, PANEL_RADIUS);
 
-  const topRailGeo = trackGeo(
-    createBeveledHorizontalRailGeometry(
-      PANEL_WIDTH + 0.088,
-      0.038,
-      0.064,
-      0.008,
-      PANEL_HEIGHT * 0.5 + 0.019,
-      -0.01,
-      PANEL_RADIUS,
-    ),
+  const topRailGeo = createBeveledHorizontalRailGeometry(
+    PANEL_WIDTH + 0.088,
+    0.038,
+    0.064,
+    0.008,
+    PANEL_HEIGHT * 0.5 + 0.019,
+    -0.01,
+    PANEL_RADIUS,
   );
-  const bottomRailGeo = trackGeo(
-    createBeveledHorizontalRailGeometry(
-      PANEL_WIDTH + 0.088,
-      0.038,
-      0.064,
-      0.008,
-      -(PANEL_HEIGHT * 0.5 + 0.019),
-      -0.01,
-      PANEL_RADIUS,
-    ),
+  const bottomRailGeo = createBeveledHorizontalRailGeometry(
+    PANEL_WIDTH + 0.088,
+    0.038,
+    0.064,
+    0.008,
+    -(PANEL_HEIGHT * 0.5 + 0.019),
+    -0.01,
+    PANEL_RADIUS,
   );
-  const leftStileGeo = trackGeo(
-    createBeveledVerticalStileGeometry(
-      0.038,
-      PANEL_HEIGHT,
-      0.064,
-      0.008,
-      -(PANEL_WIDTH * 0.5 + 0.025),
-      -0.01,
-      PANEL_RADIUS,
-    ),
+  const leftStileGeo = createBeveledVerticalStileGeometry(
+    0.038,
+    PANEL_HEIGHT,
+    0.064,
+    0.008,
+    -(PANEL_WIDTH * 0.5 + 0.025),
+    -0.01,
+    PANEL_RADIUS,
   );
-  const rightStileGeo = trackGeo(
-    createBeveledVerticalStileGeometry(
-      0.038,
-      PANEL_HEIGHT,
-      0.064,
-      0.008,
-      PANEL_WIDTH * 0.5 + 0.025,
-      -0.01,
-      PANEL_RADIUS,
-    ),
+  const rightStileGeo = createBeveledVerticalStileGeometry(
+    0.038,
+    PANEL_HEIGHT,
+    0.064,
+    0.008,
+    PANEL_WIDTH * 0.5 + 0.025,
+    -0.01,
+    PANEL_RADIUS,
   );
+  const mergedFrameGeo = trackGeo(
+    mergeGeometries([topRailGeo, bottomRailGeo, leftStileGeo, rightStileGeo], false),
+  );
+  topRailGeo.dispose();
+  bottomRailGeo.dispose();
+  leftStileGeo.dispose();
+  rightStileGeo.dispose();
+  mergedFrameGeo.computeBoundingBox();
+  mergedFrameGeo.computeBoundingSphere();
 
-  const topClaspGeo = trackGeo(
-    createBeveledClaspGeometry(PANEL_HEIGHT * 0.5 + 0.034, -0.014, PANEL_RADIUS),
+  const topClaspGeo = createBeveledClaspGeometry(
+    PANEL_HEIGHT * 0.5 + 0.034,
+    -0.014,
+    PANEL_RADIUS,
   );
-  const bottomClaspGeo = trackGeo(
-    createBeveledClaspGeometry(-(PANEL_HEIGHT * 0.5 + 0.034), -0.014, PANEL_RADIUS),
+  const bottomClaspGeo = createBeveledClaspGeometry(
+    -(PANEL_HEIGHT * 0.5 + 0.034),
+    -0.014,
+    PANEL_RADIUS,
   );
+  const mergedClaspGeo = trackGeo(
+    mergeGeometries([topClaspGeo, bottomClaspGeo], false),
+  );
+  topClaspGeo.dispose();
+  bottomClaspGeo.dispose();
+  mergedClaspGeo.computeBoundingBox();
+  mergedClaspGeo.computeBoundingSphere();
 
-  const accentFilletGeo = trackGeo(
-    new THREE.BoxGeometry(PANEL_WIDTH - 0.06, 0.008, 0.012, 16, 1, 1),
+  const accentFilletBase = new THREE.BoxGeometry(
+    PANEL_WIDTH - 0.06,
+    0.008,
+    0.012,
+    12,
+    1,
+    1,
   );
-  accentFilletGeo.translate(0, 0, 0.014);
-  bendToCylinder(accentFilletGeo, PANEL_RADIUS);
+  accentFilletBase.translate(0, 0, 0.014);
+  bendToCylinder(accentFilletBase, PANEL_RADIUS);
+
+  const filletOffsetY = PANEL_HEIGHT * 0.5 - 0.002;
+  const topFilletGeo = accentFilletBase.clone().translate(0, filletOffsetY, 0);
+  const bottomFilletGeo = accentFilletBase.clone().translate(0, -filletOffsetY, 0);
+  accentFilletBase.dispose();
+
+  const mergedFilletGeo = trackGeo(
+    mergeGeometries([topFilletGeo, bottomFilletGeo], false),
+  );
+  topFilletGeo.dispose();
+  bottomFilletGeo.dispose();
+  mergedFilletGeo.computeBoundingBox();
+  mergedFilletGeo.computeBoundingSphere();
 
   const backingGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x0e0f1f,
       emissive: 0x18142c,
       emissiveIntensity: 0.24,
-      roughness: 0.14,
-      metalness: 0.12,
-      ior: 1.52,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
+      roughness: 0.12,
+      metalness: 0.2,
+      envMapIntensity: 1.3,
       transparent: true,
       opacity: 0.92,
+      depthWrite: false,
     }),
   );
 
@@ -526,10 +578,30 @@ export function createGalleryColumnAssembly(
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: textures.brushedRoughness,
-      transparent: true,
-      opacity: 1,
+      transparent: false,
+      depthWrite: true,
     }),
   );
+
+  const frameInstancedMesh = new THREE.InstancedMesh(
+    mergedFrameGeo,
+    titaniumFrameMat,
+    GALLERY_PROJECT_IDS.length,
+  );
+  frameInstancedMesh.name = 'gallery-panel-frames';
+  frameInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  frameInstancedMesh.frustumCulled = false;
+  panelsGroup.add(frameInstancedMesh);
+
+  const claspInstancedMesh = new THREE.InstancedMesh(
+    mergedClaspGeo,
+    brushedTitaniumTrimMat,
+    GALLERY_PROJECT_IDS.length,
+  );
+  claspInstancedMesh.name = 'gallery-panel-clasps';
+  claspInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  claspInstancedMesh.frustumCulled = false;
+  panelsGroup.add(claspInstancedMesh);
 
   const panels: PanelRig[] = GALLERY_PROJECT_IDS.map((projectId, i) => {
     const panelRoot = new THREE.Group();
@@ -572,19 +644,9 @@ export function createGalleryColumnAssembly(
     backingMesh.name = `gallery-backing-${projectId}`;
     panelRoot.add(backingMesh);
 
-    const topRail = new THREE.Mesh(topRailGeo, titaniumFrameMat);
-    const bottomRail = new THREE.Mesh(bottomRailGeo, titaniumFrameMat);
-    const leftStile = new THREE.Mesh(leftStileGeo, titaniumFrameMat);
-    const rightStile = new THREE.Mesh(rightStileGeo, titaniumFrameMat);
-    const topClasp = new THREE.Mesh(topClaspGeo, brushedTitaniumTrimMat);
-    const bottomClasp = new THREE.Mesh(bottomClaspGeo, brushedTitaniumTrimMat);
-    panelRoot.add(topRail, bottomRail, leftStile, rightStile, topClasp, bottomClasp);
-
-    const topFillet = new THREE.Mesh(accentFilletGeo, accentMat);
-    topFillet.position.y = PANEL_HEIGHT * 0.5 - 0.002;
-    const bottomFillet = new THREE.Mesh(accentFilletGeo, accentMat);
-    bottomFillet.position.y = -(PANEL_HEIGHT * 0.5 - 0.002);
-    panelRoot.add(topFillet, bottomFillet);
+    const filletMesh = new THREE.Mesh(mergedFilletGeo, accentMat);
+    filletMesh.name = `gallery-fillets-${projectId}`;
+    panelRoot.add(filletMesh);
 
     // Symmetric around +Z so panel indices 0..5 unfurl left-to-right without crossing
     const cylAngle = (i - 2.5) * (Math.PI / 3);
@@ -599,11 +661,13 @@ export function createGalleryColumnAssembly(
     };
   });
 
+  const interactiveMeshes: THREE.Object3D[] = panels.map((p) => p.frontMesh);
+
   let hoveredIndex = -1;
   let lastTime: number | null = null;
 
   function getInteractiveMeshes(): THREE.Object3D[] {
-    return panels.map((p) => p.frontMesh);
+    return interactiveMeshes;
   }
 
   function setHoveredIndex(index: number): void {
@@ -661,7 +725,7 @@ export function createGalleryColumnAssembly(
     // -----------------------------------------------------------------------
     const columnDim = lerp(1.0, 0.24, recedeT);
     const columnOpacity = globalOpacity * columnDim * columnFade;
-    const colScale = mobileColScale * lerp(1.0, 0.76, recedeT);
+    const colScale = mobileColScale * lerp(1.0, 0.76, recedeT) * lerp(0.55, 1.0, columnFade);
 
     columnGroup.visible = columnOpacity > 0.002;
     columnGroup.position.set(
@@ -676,32 +740,45 @@ export function createGalleryColumnAssembly(
       colScale,
     );
 
-    obsidianMat.opacity = columnOpacity;
-    obsidianMat.depthWrite = columnOpacity > 0.45;
+    obsidianMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(OBSIDIAN_BASE_COLOR, columnOpacity);
+    obsidianMat.envMapIntensity = columnOpacity;
+
     const columnTrimFade = globalOpacity * lerp(1.0, 0.45, recedeT) * columnFade;
-    columnTrimMat.opacity = columnTrimFade;
+    columnTrimMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(TRIM_BASE_COLOR, columnTrimFade);
+    columnTrimMat.envMapIntensity = columnTrimFade;
     columnTrimMat.emissiveIntensity = 0.26 * columnTrimFade;
-    topChamferCatchlightMat.opacity = columnTrimFade;
+
+    topChamferCatchlightMat.color
+      .copy(VOID_OBSIDIAN_COLOR)
+      .lerp(CATCHLIGHT_BASE_COLOR, columnTrimFade);
+    topChamferCatchlightMat.envMapIntensity = columnTrimFade;
     topChamferCatchlightMat.emissiveIntensity = 0.24 * columnTrimFade;
+
     smokedGlassCoreMat.opacity =
       0.38 * globalOpacity * lerp(1.0, 0.35, recedeT) * columnFade;
     smokedGlassCoreMat.emissiveIntensity =
       (0.2 + 0.04 * Math.sin(time * 1.8)) * lerp(1.0, 0.3, recedeT) * columnFade;
-    innerLightRodMat.opacity =
-      0.85 * globalOpacity * lerp(1.0, 0.22, recedeT) * columnFade;
+
+    const rodFade = globalOpacity * lerp(1.0, 0.22, recedeT) * columnFade;
+    innerLightRodMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(LIGHT_ROD_BASE_COLOR, rodFade);
+    innerLightRodMat.envMapIntensity = rodFade;
     innerLightRodMat.emissiveIntensity =
       (0.5 + 0.05 * Math.sin(time * 2.1)) * lerp(1.0, 0.25, recedeT) * columnFade;
 
-    brushedTitaniumTrimMat.opacity = globalOpacity;
+    brushedTitaniumTrimMat.color
+      .copy(VOID_OBSIDIAN_COLOR)
+      .lerp(TRIM_BASE_COLOR, globalOpacity);
+    brushedTitaniumTrimMat.envMapIntensity = globalOpacity;
     brushedTitaniumTrimMat.emissiveIntensity = 0.26 * globalOpacity;
 
     // -----------------------------------------------------------------------
     // Panels State (Cylindrical Carousel -> Curved Gallery Frieze -> Horizon Bar)
     // -----------------------------------------------------------------------
     backingGlassMat.opacity = 0.92 * globalOpacity;
-    backingGlassMat.depthWrite = globalOpacity > 0.45;
-    titaniumFrameMat.opacity = globalOpacity;
-    titaniumFrameMat.depthWrite = globalOpacity > 0.45;
+    titaniumFrameMat.color
+      .copy(VOID_OBSIDIAN_COLOR)
+      .lerp(TITANIUM_FRAME_BASE_COLOR, globalOpacity);
+    titaniumFrameMat.envMapIntensity = globalOpacity;
 
     const hoverLerpFactor = 1 - Math.exp(-10 * dt);
 
@@ -783,6 +860,10 @@ export function createGalleryColumnAssembly(
       panel.root.position.set(x, y, z);
       panel.root.rotation.set(0, lerp(rotY, 0, dissolveT), 0);
       panel.root.scale.set(scaleX, scaleY, scaleZ);
+      panel.root.updateMatrix();
+
+      frameInstancedMesh.setMatrixAt(i, panel.root.matrix);
+      claspInstancedMesh.setMatrixAt(i, panel.root.matrix);
 
       // Plate emissive & opacity
       panel.frontMat.opacity = globalOpacity;
@@ -796,6 +877,9 @@ export function createGalleryColumnAssembly(
         lerp(0.24, 0.82, panel.hoverAmount * hoverActiveWeight) * globalOpacity;
     }
 
+    frameInstancedMesh.instanceMatrix.needsUpdate = true;
+    claspInstancedMesh.instanceMatrix.needsUpdate = true;
+
     // Subtle pointer parallax across the entire sculpture
     const parallaxStrength = (pointer.active ? 1 : 0.45) * (1 - dissolveT);
     group.rotation.y = pointer.smoothX * 0.052 * parallaxStrength;
@@ -803,6 +887,8 @@ export function createGalleryColumnAssembly(
   }
 
   function dispose(): void {
+    frameInstancedMesh.dispose();
+    claspInstancedMesh.dispose();
     for (const geo of geometries) {
       geo.dispose();
     }

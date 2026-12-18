@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const ENTRY_START = 0.612;
@@ -34,11 +35,6 @@ interface SmdInstanceSpec {
   rotationY: number;
   phase: number;
   isComputePillar: boolean;
-}
-
-interface ConduitSpec {
-  mesh: THREE.Mesh<THREE.TubeGeometry, THREE.ShaderMaterial>;
-  phase: number;
 }
 
 function clamp01(value: number): number {
@@ -412,7 +408,8 @@ const CONDUIT_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec3 viewDir = normalize(vViewPos);
-    float fresnel = pow(1.0 - abs(dot(normalize(vNormalView), viewDir)), 2.2);
+    float ndotv = clamp(abs(dot(normalize(vNormalView), viewDir)), 0.0, 1.0);
+    float fresnel = pow(max(1.0 - ndotv, 0.0), 2.2);
 
     // Base smoked-obsidian glass optical fiber body
     vec3 baseColor = vec3(0.086, 0.075, 0.165);
@@ -445,7 +442,7 @@ const CONDUIT_FRAGMENT_SHADER = /* glsl */ `
     vec3 signal = mix(irisGlow, violetPeak, smoothstep(0.35, 0.95, packet1));
     vec3 peakTint = mix(violetPeak, softPeak, 0.45);
     vec3 color = mix(body, signal, clamp(pulse * 0.72, 0.0, 0.88));
-    color = mix(color, peakTint, clamp(pow(packet1, 2.2) * 0.55 * uPulseBoost, 0.0, 0.65));
+    color = mix(color, peakTint, clamp(pow(max(packet1, 0.0), 2.2) * 0.55 * uPulseBoost, 0.0, 0.65));
 
     float alpha = (0.72 + pulse * 0.28 + fresnel * 0.18) * endFade * uOpacity;
     gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
@@ -497,7 +494,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.035,
       bevelSize: 0.035,
-      bevelSegments: 3,
+      bevelSegments: 2,
       curveSegments: 1,
     }),
   );
@@ -560,7 +557,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.025,
       bevelSize: 0.025,
-      bevelSegments: 3,
+      bevelSegments: 2,
     }),
   );
   midTerraceGeo.rotateX(-Math.PI / 2);
@@ -607,7 +604,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.022,
       bevelSize: 0.022,
-      bevelSegments: 3,
+      bevelSegments: 2,
     }),
   );
   interposerGeo.rotateX(-Math.PI / 2);
@@ -652,7 +649,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.005,
       bevelSize: 0.005,
-      bevelSegments: 2,
+      bevelSegments: 1,
     }),
   );
   subDieTrimGeo.rotateX(-Math.PI / 2);
@@ -717,7 +714,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.005,
       bevelSize: 0.005,
-      bevelSegments: 2,
+      bevelSegments: 1,
     }),
   );
   coreTrimGeo.rotateX(-Math.PI / 2);
@@ -747,7 +744,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.018,
       bevelSize: 0.018,
-      bevelSegments: 3,
+      bevelSegments: 2,
     }),
   );
   glassCapGeo.rotateX(-Math.PI / 2);
@@ -755,18 +752,13 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
   const smokedGlassMaterial = registerMat(
     new THREE.MeshPhysicalMaterial({
       color: 0x1c1738,
-      metalness: 0.08,
+      metalness: 0.12,
       roughness: 0.09,
-      transmission: 0.64,
-      thickness: 0.45,
-      ior: 1.52,
       reflectivity: 0.92,
       clearcoat: 1.0,
       clearcoatRoughness: 0.06,
-      attenuationColor: new THREE.Color(0x6e56cf),
-      attenuationDistance: 1.35,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.62,
       depthWrite: false,
     }),
   );
@@ -783,7 +775,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
       bevelEnabled: true,
       bevelThickness: 0.008,
       bevelSize: 0.008,
-      bevelSegments: 2,
+      bevelSegments: 1,
     }),
   );
   capBezelGeo.rotateX(-Math.PI / 2);
@@ -891,11 +883,10 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
         uPulseBoost: { value: 1.0 },
       },
       transparent: true,
-      depthWrite: true,
+      depthWrite: false,
     }),
   );
 
-  const conduits: ConduitSpec[] = [];
   const conduitCount = Math.min(CONDUIT_COUNT, conduitCurves.length);
   const viaPadGeo = registerGeo(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 12));
   viaPadGeo.translate(0, 0.006, 0);
@@ -915,12 +906,13 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
 
   const viaPadInstancedMesh = new THREE.InstancedMesh(viaPadGeo, viaPadMaterial, conduitCount);
   const padDummy = new THREE.Object3D();
+  const conduitPartGeos: THREE.BufferGeometry[] = [];
 
   for (let i = 0; i < conduitCount; i++) {
     const isPrimary = i % 4 === 1 || i % 4 === 2;
     const radius = isPrimary ? 0.022 : 0.015;
     const curve = conduitCurves[i];
-    const tubeGeo = registerGeo(new THREE.TubeGeometry(curve, 56, radius, 8, false));
+    const tubeGeo = new THREE.TubeGeometry(curve, 28, radius, 6, false);
 
     const vertCount = tubeGeo.getAttribute('position').count;
     const phase = (i / CONDUIT_COUNT) * 1.7 + (i % 2) * 0.35;
@@ -930,10 +922,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     const dirAttr = new Float32Array(vertCount).fill(direction);
     tubeGeo.setAttribute('aPhase', new THREE.BufferAttribute(phaseAttr, 1));
     tubeGeo.setAttribute('aDirection', new THREE.BufferAttribute(dirAttr, 1));
-
-    const tubeMesh = new THREE.Mesh(tubeGeo, conduitShaderMaterial);
-    conduitGroup.add(tubeMesh);
-    conduits.push({ mesh: tubeMesh, phase });
+    conduitPartGeos.push(tubeGeo);
 
     const endPt = curve.getPoint(1);
     padDummy.position.set(endPt.x, sampleWaferSurfaceY(endPt.x, endPt.z) - 0.001, endPt.z);
@@ -942,11 +931,20 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     padDummy.updateMatrix();
     viaPadInstancedMesh.setMatrixAt(i, padDummy.matrix);
   }
+  if (conduitPartGeos.length > 0) {
+    const mergedConduitGeo = registerGeo(mergeGeometries(conduitPartGeos, false));
+    for (const partGeo of conduitPartGeos) {
+      partGeo.dispose();
+    }
+    const mergedConduitMesh = new THREE.Mesh(mergedConduitGeo, conduitShaderMaterial);
+    conduitGroup.add(mergedConduitMesh);
+  }
   viaPadInstancedMesh.instanceMatrix.needsUpdate = true;
   waferGroup.add(viaPadInstancedMesh);
 
-  // Reusable helper objects (zero per-frame allocations)
+  // Reusable helper objects & cached state (zero per-frame allocations)
   const dummyObj = new THREE.Object3D();
+  let lastDieReveal = -1;
 
   const solidMaterials: {
     mat: THREE.MeshStandardMaterial;
@@ -966,9 +964,11 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
   ];
 
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-    const isVisible = progress >= VISIBLE_MIN && progress <= VISIBLE_MAX;
-    group.visible = isVisible;
-    if (!isVisible) return;
+    const inRange = progress >= VISIBLE_MIN && progress <= VISIBLE_MAX;
+    if (!inRange) {
+      group.visible = false;
+      return;
+    }
 
     // Choreography phases:
     // 0.610-0.655: progressive assembly reveal & unfold from flattened Chronometer Ring plane
@@ -981,19 +981,25 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     const exitT = smoothstep(HOLD_END, EXIT_END, progress);
 
     const visibilityFactor = enterFade * (1.0 - exitT);
+    const isVisible = visibilityFactor > 0.002;
+    group.visible = isVisible;
+    if (!isVisible) return;
 
     // Overall scale & responsive placement (desktop copy-anchor clearance vs mobile upper band)
+    // Entry/exit scale + depth drift smoothly into obsidian fog so solid materials stay permanently opaque (zero shader recompiles)
     const baseScale = isMobile ? 0.52 : 0.78;
+    const entryScale = lerp(0.02, 1.0, enterFade);
     const unfoldRadial = lerp(0.84, 1.0, unfoldT);
-    const exitScale = lerp(1.0, 0.9, exitT);
-    group.scale.setScalar(baseScale * unfoldRadial * exitScale);
+    const exitScale = lerp(1.0, 0.02, exitT);
+    group.scale.setScalar(baseScale * entryScale * unfoldRadial * exitScale);
 
     const baseOffsetX = isMobile ? 0.0 : 0.86;
     const baseOffsetY = isMobile ? 0.56 : 0.42;
-    const riseY = lerp(-0.92, 0.0, unfoldT);
+    const riseY = lerp(-1.25, 0.0, unfoldT);
     const hoverY = Math.sin(time * 0.55) * 0.035 * unfoldT * (1.0 - exitT);
-    const lowerY = lerp(0.0, -1.55, exitT);
-    group.position.set(baseOffsetX, baseOffsetY + riseY + hoverY + lowerY, 0);
+    const lowerY = lerp(0.0, -2.0, exitT);
+    const depthZ = lerp(-2.4, 0.0, enterFade) + lerp(0.0, -3.0, exitT);
+    group.position.set(baseOffsetX, baseOffsetY + riseY + hoverY + lowerY, depthZ);
 
     // Architectural axonometric tilt & slow sweep rotation + pointer responsiveness
     const pointerX = pointer.active ? pointer.smoothX : pointer.smoothX * 0.45;
@@ -1026,42 +1032,55 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     gridGroup.scale.setScalar(lerp(0.85, 1.0, terraceUnfold));
     conduitGroup.scale.y = lerp(0.25, 1.0, dieReveal);
 
-    // Update 64 Instanced Architectural SMD Packages & Brushed Titanium End-Caps
-    for (let i = 0; i < smdSpecs.length; i++) {
-      const spec = smdSpecs[i];
-      const smdStart = (i / VIA_COUNT) * 0.35;
-      const smdUnfold = smoothstep(smdStart, 1.0, dieReveal);
-      const s = spec.scale;
-      const sy = s * Math.max(0.05, smdUnfold);
+    // Update 64 Instanced Architectural SMD Packages & Brushed Titanium End-Caps only when dieReveal changes
+    if (Math.abs(dieReveal - lastDieReveal) > 1e-4) {
+      lastDieReveal = dieReveal;
+      for (let i = 0; i < smdSpecs.length; i++) {
+        const spec = smdSpecs[i];
+        const smdStart = (i / VIA_COUNT) * 0.35;
+        const smdUnfold = smoothstep(smdStart, 1.0, dieReveal);
+        const s = spec.scale;
+        const sy = s * Math.max(0.05, smdUnfold);
 
-      dummyObj.position.set(spec.x, spec.baseY, spec.z);
-      dummyObj.rotation.set(0, spec.rotationY, 0);
-      dummyObj.scale.set(s, sy, s);
-      dummyObj.updateMatrix();
-      smdBodyInstancedMesh.setMatrixAt(i, dummyObj.matrix);
-      smdCapInstancedMesh.setMatrixAt(i, dummyObj.matrix);
+        dummyObj.position.set(spec.x, spec.baseY, spec.z);
+        dummyObj.rotation.set(0, spec.rotationY, 0);
+        dummyObj.scale.set(s, sy, s);
+        dummyObj.updateMatrix();
+        smdBodyInstancedMesh.setMatrixAt(i, dummyObj.matrix);
+        smdCapInstancedMesh.setMatrixAt(i, dummyObj.matrix);
+      }
+      smdBodyInstancedMesh.instanceMatrix.needsUpdate = true;
+      smdCapInstancedMesh.instanceMatrix.needsUpdate = true;
     }
-    smdBodyInstancedMesh.instanceMatrix.needsUpdate = true;
-    smdCapInstancedMesh.instanceMatrix.needsUpdate = true;
 
-    // Update Material Dimming & Emissive Energy
-    const pulseBoost = lerp(0.65, 1.12, smoothstep(0.620, 0.665, progress)) * (1.0 - exitT * 0.85);
-    conduitShaderMaterial.uniforms.uProgress.value = progress;
-    conduitShaderMaterial.uniforms.uTime.value = time;
-    conduitShaderMaterial.uniforms.uOpacity.value = visibilityFactor * dieReveal;
-    conduitShaderMaterial.uniforms.uPulseBoost.value = pulseBoost;
+    // Update Material Dimming, Visibility Gating & Emissive Energy
+    const traceAlpha = visibilityFactor * dieReveal;
+    conduitGroup.visible = traceAlpha > 0.002;
+    if (conduitGroup.visible) {
+      const pulseBoost = lerp(0.65, 1.12, smoothstep(0.620, 0.665, progress)) * (1.0 - exitT * 0.85);
+      conduitShaderMaterial.uniforms.uProgress.value = progress;
+      conduitShaderMaterial.uniforms.uTime.value = time;
+      conduitShaderMaterial.uniforms.uOpacity.value = traceAlpha;
+      conduitShaderMaterial.uniforms.uPulseBoost.value = pulseBoost;
+    }
 
-    quadGridMaterial.opacity = 0.25 * visibilityFactor * terraceUnfold;
+    const gridOpacity = 0.25 * visibilityFactor * terraceUnfold;
+    gridGroup.visible = gridOpacity > 0.002;
+    if (gridGroup.visible) {
+      quadGridMaterial.opacity = gridOpacity;
+    }
 
-    smokedGlassMaterial.opacity = 0.86 * visibilityFactor * capUnfold;
-    smokedGlassMaterial.transmission = 0.64 * visibilityFactor;
+    const glassOpacity = 0.62 * visibilityFactor * capUnfold;
+    glassCapMesh.visible = glassOpacity > 0.002;
+    if (glassCapMesh.visible) {
+      smokedGlassMaterial.opacity = glassOpacity;
+    }
 
-    const isTransparentSolid = visibilityFactor < 0.995;
+    const pulseMod = visibilityFactor * (0.85 + 0.15 * Math.sin(time * 1.4));
     for (const entry of solidMaterials) {
-      entry.mat.transparent = isTransparentSolid;
-      entry.mat.opacity = visibilityFactor;
-      entry.mat.depthWrite = !isTransparentSolid || visibilityFactor > 0.45;
-      entry.mat.emissiveIntensity = entry.baseEmissive * visibilityFactor * (0.85 + 0.15 * Math.sin(time * 1.4));
+      if (entry.baseEmissive > 0) {
+        entry.mat.emissiveIntensity = entry.baseEmissive * pulseMod;
+      }
     }
   }
 
@@ -1074,7 +1093,6 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     }
     geometries.length = 0;
     materials.length = 0;
-    conduits.length = 0;
   }
 
   return {

@@ -13,6 +13,11 @@ interface TextureOptions {
   colorSpace?: THREE.ColorSpace;
 }
 
+function clampAnisotropy(maxAnisotropy = 4): number {
+  if (!Number.isFinite(maxAnisotropy)) return 4;
+  return Math.max(1, Math.min(4, Math.floor(maxAnisotropy)));
+}
+
 /**
  * Deterministic 32-bit PRNG (Mulberry32) so procedural textures remain consistent across loads.
  */
@@ -40,7 +45,33 @@ function createCanvas2D(width: number, height: number): {
   return { canvas, ctx };
 }
 
-function finalizeTexture(
+function finalizeDataTexture(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  { wrapS, wrapT, anisotropy = 4, colorSpace = THREE.NoColorSpace }: TextureOptions
+): THREE.CanvasTexture {
+  const texture = new THREE.DataTexture(
+    data,
+    width,
+    height,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType
+  );
+  texture.wrapS = wrapS;
+  texture.wrapT = wrapT;
+  texture.anisotropy = anisotropy;
+  texture.colorSpace = colorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.flipY = false;
+  texture.unpackAlignment = 4;
+  texture.needsUpdate = true;
+  return texture as unknown as THREE.CanvasTexture;
+}
+
+function finalizeCanvasTexture(
   canvas: HTMLCanvasElement,
   { wrapS, wrapT, anisotropy = 4, colorSpace = THREE.NoColorSpace }: TextureOptions
 ): THREE.CanvasTexture {
@@ -53,6 +84,14 @@ function finalizeTexture(
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
+
+  const baseDispose = texture.dispose.bind(texture);
+  texture.dispose = () => {
+    baseDispose();
+    canvas.width = 0;
+    canvas.height = 0;
+  };
+
   return texture;
 }
 
@@ -200,10 +239,12 @@ function buildBrushedMetalField(size: number): Float32Array {
   return field;
 }
 
-function createBrushedNormalTexture(field: Float32Array, size: number): THREE.CanvasTexture {
-  const { canvas, ctx } = createCanvas2D(size, size);
-  const imageData = ctx.createImageData(size, size);
-  const data = imageData.data;
+function createBrushedNormalTexture(
+  field: Float32Array,
+  size: number,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const data = new Uint8Array(size * size * 4);
   const mask = size - 1;
 
   // Low-slope anisotropic tangent-space weights prevent stipple aliasing on curved bevels
@@ -214,6 +255,8 @@ function createBrushedNormalTexture(field: Float32Array, size: number): THREE.Ca
     const row = y * size;
     const rowUp = ((y - 1) & mask) * size;
     const rowDown = ((y + 1) & mask) * size;
+    // Flip row index so flipY=false DataTexture matches CanvasTexture UV orientation
+    const outRow = (size - 1 - y) * size;
 
     for (let x = 0; x < size; x++) {
       const xLeft = (x - 1) & mask;
@@ -228,7 +271,7 @@ function createBrushedNormalTexture(field: Float32Array, size: number): THREE.Ca
       const ny = -dY * invLen;
       const nz = invLen;
 
-      const idx = (row + x) * 4;
+      const idx = (outRow + x) * 4;
       data[idx] = clampByte(128 + nx * 127);
       data[idx + 1] = clampByte(128 + ny * 127);
       data[idx + 2] = clampByte(128 + nz * 127);
@@ -236,34 +279,45 @@ function createBrushedNormalTexture(field: Float32Array, size: number): THREE.Ca
     }
   }
 
-  ctx.putImageData(imageData, 0, 0);
-  return finalizeTexture(canvas, {
+  return finalizeDataTexture(data, size, size, {
     wrapS: THREE.RepeatWrapping,
     wrapT: THREE.RepeatWrapping,
-    anisotropy: 4,
+    anisotropy,
     colorSpace: THREE.NoColorSpace,
   });
 }
 
-function createBrushedRoughnessTexture(field: Float32Array, size: number): THREE.CanvasTexture {
-  const { canvas, ctx } = createCanvas2D(size, size);
-  const imageData = ctx.createImageData(size, size);
-  const data = imageData.data;
+function createBrushedRoughnessTexture(
+  field: Float32Array,
+  fieldSize: number,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const mask = fieldSize - 1;
 
   // Narrow satin titanium roughness variation strictly in [0.28, 0.38] for silky studio highlights
   const minRoughness = 0.28;
   const spanRoughness = 0.1;
 
   for (let y = 0; y < size; y++) {
-    const row = y * size;
+    const sy0 = (y * 2) & mask;
+    const sy1 = (sy0 + 1) & mask;
+    const row0 = sy0 * fieldSize;
+    const row1 = sy1 * fieldSize;
     const sheetBand = 0.5 + 0.5 * Math.sin((2 * Math.PI * 2 * y) / size + 0.8);
+    const bandOffset = (sheetBand - 0.5) * 0.2;
+    const outRow = (size - 1 - y) * size;
 
     for (let x = 0; x < size; x++) {
-      const h = field[row + x];
-      const normalized = Math.max(0, Math.min(1, 0.5 + h * 0.35 + (sheetBand - 0.5) * 0.2));
+      const sx0 = (x * 2) & mask;
+      const sx1 = (sx0 + 1) & mask;
+      const h =
+        (field[row0 + sx0] + field[row0 + sx1] + field[row1 + sx0] + field[row1 + sx1]) * 0.25;
+      const normalized = Math.max(0, Math.min(1, 0.5 + h * 0.35 + bandOffset));
       const byteVal = clampByte((minRoughness + normalized * spanRoughness) * 255);
 
-      const idx = (row + x) * 4;
+      const idx = (outRow + x) * 4;
       data[idx] = byteVal;
       data[idx + 1] = byteVal;
       data[idx + 2] = byteVal;
@@ -271,11 +325,10 @@ function createBrushedRoughnessTexture(field: Float32Array, size: number): THREE
     }
   }
 
-  ctx.putImageData(imageData, 0, 0);
-  return finalizeTexture(canvas, {
+  return finalizeDataTexture(data, size, size, {
     wrapS: THREE.RepeatWrapping,
     wrapT: THREE.RepeatWrapping,
-    anisotropy: 4,
+    anisotropy,
     colorSpace: THREE.NoColorSpace,
   });
 }
@@ -284,7 +337,7 @@ function createBrushedRoughnessTexture(field: Float32Array, size: number): THREE
  * Draws an architectural grayscale micro-circuit bump map with orthogonal + 45-deg
  * chamfered bus lines, micro-via pads, and IC pad clusters.
  */
-function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
+function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTexture {
   const { canvas, ctx } = createCanvas2D(size, size);
   const rand = createSeededRandom(0xc14c01);
 
@@ -304,10 +357,18 @@ function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
   }
   ctx.stroke();
 
-  // Helper to repeat primitives across tile boundaries for clean RepeatWrapping
-  const withTileWrap = (draw: (ox: number, oy: number) => void) => {
+  // Repeat primitives across tile boundaries only when bounding box intersects wrapped tile
+  const withTileWrap = (
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+    draw: (ox: number, oy: number) => void
+  ) => {
     for (let oy = -size; oy <= size; oy += size) {
+      if (maxY + oy < 0 || minY + oy > size) continue;
       for (let ox = -size; ox <= size; ox += size) {
+        if (maxX + ox < 0 || minX + ox > size) continue;
         draw(ox, oy);
       }
     }
@@ -349,9 +410,21 @@ function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
     ctx.lineJoin = 'miter';
     ctx.lineCap = 'square';
 
+    let baseMinX = Infinity;
+    let baseMinY = Infinity;
+    let baseMaxX = -Infinity;
+    let baseMaxY = -Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const [px, py] = points[i];
+      if (px < baseMinX) baseMinX = px;
+      if (py < baseMinY) baseMinY = py;
+      if (px > baseMaxX) baseMaxX = px;
+      if (py > baseMaxY) baseMaxY = py;
+    }
+
     const halfSpan = ((lanes - 1) * pitch) / 2;
     const drawVia = (vx: number, vy: number) => {
-      withTileWrap((ox, oy) => {
+      withTileWrap(vx - 4, vy - 4, vx + 4, vy + 4, (ox, oy) => {
         ctx.fillStyle = 'rgb(208, 208, 208)';
         ctx.beginPath();
         ctx.arc(vx + ox, vy + oy, 3.6, 0, Math.PI * 2);
@@ -366,17 +439,24 @@ function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
 
     for (let lane = 0; lane < lanes; lane++) {
       const offset = lane * pitch - halfSpan;
-      withTileWrap((ox, oy) => {
-        ctx.beginPath();
-        for (let i = 0; i < points.length; i++) {
-          const [px, py] = points[i];
-          const x = px + offset + ox;
-          const y = py + offset + oy;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+      const pad = width;
+      withTileWrap(
+        baseMinX + offset - pad,
+        baseMinY + offset - pad,
+        baseMaxX + offset + pad,
+        baseMaxY + offset + pad,
+        (ox, oy) => {
+          ctx.beginPath();
+          for (let i = 0; i < points.length; i++) {
+            const [px, py] = points[i];
+            const x = px + offset + ox;
+            const y = py + offset + oy;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
-      });
+      );
 
       const [sx, sy] = points[0];
       const [ex, ey] = points[points.length - 1];
@@ -539,10 +619,10 @@ function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  return finalizeTexture(canvas, {
+  return finalizeCanvasTexture(canvas, {
     wrapS: THREE.RepeatWrapping,
     wrapT: THREE.RepeatWrapping,
-    anisotropy: 4,
+    anisotropy,
     colorSpace: THREE.NoColorSpace,
   });
 }
@@ -552,12 +632,14 @@ function createCircuitBumpTexture(size = 512): THREE.CanvasTexture {
  * retinal bands (RNFL/GCL/INL/ELM/RPE), Gaussian drusen elevation ridges near center,
  * and subtle interferometric speckle grain in cool mist-indigo (#9B87F5 / #ECEAF4).
  */
-function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
-  const { canvas, ctx } = createCanvas2D(width, height);
-  const imageData = ctx.createImageData(width, height);
-  const data = imageData.data;
+function createOctSliceTexture(
+  width = 512,
+  height = 256,
+  anisotropy = 4
+): THREE.CanvasTexture {
+  const data = new Uint8Array(width * height * 4);
 
-  // Precompute 1D anatomical laminar contours along x
+  // Precompute 1D anatomical laminar contours and edge fade LUTs along x
   const yRNFL = new Float32Array(width);
   const yGCL = new Float32Array(width);
   const yINL = new Float32Array(width);
@@ -565,20 +647,39 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
   const yEZ = new Float32Array(width);
   const yRPE = new Float32Array(width);
   const yBruch = new Float32Array(width);
-  const drusenCore = new Float32Array(width);
+  const drusenStrength = new Float32Array(width);
+  const hFadeTable = new Float32Array(width);
+  const vFadeTable = new Float32Array(height);
 
+  // Precompute 1D trig LUTs for choroidMottle so inner loop uses zero sin/cos calls
+  const sinAx = new Float32Array(width);
+  const cosAx = new Float32Array(width);
+  const cosBx = new Float32Array(width);
+  const sinBx = new Float32Array(width);
+
+  const invWidthMinus1 = 1 / (width - 1);
   for (let x = 0; x < width; x++) {
-    const u = x / (width - 1);
+    const u = x * invWidthMinus1;
     const centered = u - 0.5;
+    const c2 = centered * centered;
+
+    hFadeTable[x] = smoothstep(0.02, 0.14, u) * (1 - smoothstep(0.86, 0.98, u));
+    sinAx[x] = Math.sin(x * 0.14);
+    cosAx[x] = Math.cos(x * 0.14);
+    cosBx[x] = Math.cos(x * 0.08);
+    sinBx[x] = Math.sin(x * 0.08);
 
     // Gentle physiological retinal curvature & shallow central foveal pit
-    const maculaCurve = 12 * centered * centered;
-    const fovealPit = 16 * Math.exp(-(centered * centered) / 0.011);
+    const maculaCurve = 12 * c2;
+    const fovealPit = 16 * Math.exp(-c2 / 0.011);
 
     // Smooth Gaussian drusen elevation domes near the center beneath RPE
-    const d1 = 15 * Math.exp(-((u - 0.435) * (u - 0.435)) / 0.0011);
-    const d2 = 21 * Math.exp(-((u - 0.515) * (u - 0.515)) / 0.0015);
-    const d3 = 11 * Math.exp(-((u - 0.595) * (u - 0.595)) / 0.0009);
+    const du1 = u - 0.435;
+    const du2 = u - 0.515;
+    const du3 = u - 0.595;
+    const d1 = 15 * Math.exp(-(du1 * du1) / 0.0011);
+    const d2 = 21 * Math.exp(-(du2 * du2) / 0.0015);
+    const d3 = 11 * Math.exp(-(du3 * du3) / 0.0009);
     const drusenBump = d1 + d2 + d3;
 
     // Subtle organic undulation
@@ -587,8 +688,8 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
 
     const baseUpper = 68 + maculaCurve + fovealPit + organic * 0.55;
     yRNFL[x] = baseUpper;
-    yGCL[x] = baseUpper + 18 * (1 - 0.68 * Math.exp(-(centered * centered) / 0.009));
-    yINL[x] = yGCL[x] + 15 * (1 - 0.45 * Math.exp(-(centered * centered) / 0.012));
+    yGCL[x] = baseUpper + 18 * (1 - 0.68 * Math.exp(-c2 / 0.009));
+    yINL[x] = yGCL[x] + 15 * (1 - 0.45 * Math.exp(-c2 / 0.012));
     yOPL[x] = yINL[x] + 14 - drusenBump * 0.12;
 
     // Bruch's membrane stays smooth underneath; RPE and EZ drape over the drusen domes
@@ -596,8 +697,29 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
     yBruch[x] = bruchBase;
     yRPE[x] = bruchBase - 2.5 - drusenBump;
     yEZ[x] = yRPE[x] - 11.5;
-    drusenCore[x] = drusenBump;
+    drusenStrength[x] = drusenBump > 1.5 ? Math.min(1, drusenBump / 16) : 0;
   }
+
+  for (let y = 0; y < height; y++) {
+    vFadeTable[y] = smoothstep(14, 52, y) * (1 - smoothstep(height - 54, height - 10, y));
+  }
+
+  // Inverse squared Gaussian widths and 11*sigma^2 cutoff thresholds (exp(-11) < 2e-5)
+  const invRnfl2 = 1 / (4.8 * 4.8);
+  const maxRnfl2 = 11 * (4.8 * 4.8);
+  const invGcl2 = 1 / (6.2 * 6.2);
+  const maxGcl2 = 11 * (6.2 * 6.2);
+  const invInl2 = 1 / (4.5 * 4.5);
+  const maxInl2 = 11 * (4.5 * 4.5);
+  const invOpl2 = 1 / (3.8 * 3.8);
+  const maxOpl2 = 11 * (3.8 * 3.8);
+  const invEz2 = 1 / (2.6 * 2.6);
+  const maxEz2 = 11 * (2.6 * 2.6);
+  const invRpe2 = 1 / (3.6 * 3.6);
+  const maxRpe2 = 11 * (3.6 * 3.6);
+  const invBruch2 = 1 / (2.0 * 2.0);
+  const maxBruch2 = 11 * (2.0 * 2.0);
+  const invChoroidDepth = 1 / 24;
 
   // Fast inline xorshift32 PRNG for OCT interferometric speckle grain
   let rng = 0x9e3779b9;
@@ -609,16 +731,18 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
   };
 
   for (let y = 0; y < height; y++) {
-    // Soft vertical envelope so top & bottom edges fade to alpha = 0
-    const vFade = smoothstep(14, 52, y) * (1 - smoothstep(height - 54, height - 10, y));
+    const vFade = vFadeTable[y];
+    const sinAy = Math.sin(y * 0.19);
+    const cosAy = Math.cos(y * 0.19);
+    const cosBy = Math.cos(y * 0.11);
+    const sinBy = Math.sin(y * 0.11);
+    // Flip row index so flipY=false DataTexture matches CanvasTexture UV orientation
+    const outRow = (height - 1 - y) * width;
 
     for (let x = 0; x < width; x++) {
-      const u = x / (width - 1);
-      // Soft horizontal vignette for ClampToEdge floating glass presentation
-      const hFade = smoothstep(0.02, 0.14, u) * (1 - smoothstep(0.86, 0.98, u));
-      const edgeAlpha = vFade * hFade;
+      const edgeAlpha = vFade * hFadeTable[x];
+      const idx = (outRow + x) * 4;
 
-      const idx = (y * width + x) * 4;
       if (edgeAlpha <= 0.002) {
         data[idx] = 14;
         data[idx + 1] = 15;
@@ -627,31 +751,54 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
         continue;
       }
 
-      // Gaussian laminar reflectance bands
-      const rnfl = Math.exp(-Math.pow((y - yRNFL[x]) / 4.8, 2));
-      const gcl = Math.exp(-Math.pow((y - yGCL[x]) / 6.2, 2));
-      const inl = Math.exp(-Math.pow((y - yINL[x]) / 4.5, 2));
-      const opl = Math.exp(-Math.pow((y - yOPL[x]) / 3.8, 2));
-      const ez = Math.exp(-Math.pow((y - yEZ[x]) / 2.6, 2));
-      const rpe = Math.exp(-Math.pow((y - yRPE[x]) / 3.6, 2));
-      const bruch = Math.exp(-Math.pow((y - yBruch[x]) / 2.0, 2));
+      const rnflY = yRNFL[x];
+      const gclY = yGCL[x];
+      const inlY = yINL[x];
+      const oplY = yOPL[x];
+      const ezY = yEZ[x];
+      const rpeY = yRPE[x];
+      const bruchY = yBruch[x];
+
+      const dRnfl2 = (y - rnflY) * (y - rnflY);
+      const dGcl2 = (y - gclY) * (y - gclY);
+      const dInl2 = (y - inlY) * (y - inlY);
+      const dOpl2 = (y - oplY) * (y - oplY);
+      const dEz2 = (y - ezY) * (y - ezY);
+      const dRpe2 = (y - rpeY) * (y - rpeY);
+      const dBruch2 = (y - bruchY) * (y - bruchY);
+
+      const rnfl = dRnfl2 < maxRnfl2 ? Math.exp(-dRnfl2 * invRnfl2) : 0;
+      const gcl = dGcl2 < maxGcl2 ? Math.exp(-dGcl2 * invGcl2) : 0;
+      const inl = dInl2 < maxInl2 ? Math.exp(-dInl2 * invInl2) : 0;
+      const opl = dOpl2 < maxOpl2 ? Math.exp(-dOpl2 * invOpl2) : 0;
+      const ez = dEz2 < maxEz2 ? Math.exp(-dEz2 * invEz2) : 0;
+      const rpe = dRpe2 < maxRpe2 ? Math.exp(-dRpe2 * invRpe2) : 0;
+      const bruch = dBruch2 < maxBruch2 ? Math.exp(-dBruch2 * invBruch2) : 0;
 
       // Sub-retinal drusen deposit dome fill between RPE and Bruch's membrane
+      const drusenWeight = drusenStrength[x];
       const inDrusen =
-        drusenCore[x] > 1.5 && y > yRPE[x] && y < yBruch[x]
-          ? smoothstep(yRPE[x], yRPE[x] + 3, y) *
-            (1 - smoothstep(yBruch[x] - 2.5, yBruch[x], y)) *
-            Math.min(1, drusenCore[x] / 16)
+        drusenWeight > 0 && y > rpeY && y < bruchY
+          ? smoothstep(rpeY, rpeY + 3, y) *
+            (1 - smoothstep(bruchY - 2.5, bruchY, y)) *
+            drusenWeight
           : 0;
 
       // Subtle inner-retinal parenchymal haze between RNFL and EZ
       const tissueSpan =
-        smoothstep(yRNFL[x] - 4, yRNFL[x] + 6, y) * (1 - smoothstep(yEZ[x] - 2, yRPE[x] + 4, y));
+        y > rnflY - 4 && y < rpeY + 4
+          ? smoothstep(rnflY - 4, rnflY + 6, y) * (1 - smoothstep(ezY - 2, rpeY + 4, y))
+          : 0;
 
       // Faint mottled choroidal stroma beneath Bruch's membrane
-      const belowBruch = y > yBruch[x] ? Math.exp(-(y - yBruch[x]) / 24) : 0;
-      const choroidMottle =
-        0.5 + 0.5 * Math.sin(x * 0.14 + y * 0.19) * Math.cos(x * 0.08 - y * 0.11);
+      let deepMistBase = 0;
+      if (y > bruchY) {
+        const belowBruch = Math.exp(-(y - bruchY) * invChoroidDepth);
+        const sinTerm = sinAx[x] * cosAy + cosAx[x] * sinAy;
+        const cosTerm = cosBx[x] * cosBy + sinBx[x] * sinBy;
+        const choroidMottle = 0.5 + 0.5 * sinTerm * cosTerm;
+        deepMistBase = belowBruch * (0.28 + 0.25 * choroidMottle);
+      }
 
       const speckle = 0.8 + 0.4 * (nextRand() * 0.65 + nextRand() * 0.35);
 
@@ -660,7 +807,7 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
         1,
         (gcl * 0.52 + inl * 0.38 + opl * 0.46 + inDrusen * 0.55 + tissueSpan * 0.16) * speckle
       );
-      const deepMist = belowBruch * (0.28 + 0.25 * choroidMottle) * speckle;
+      const deepMist = deepMistBase * speckle;
 
       // Palette blend: dark indigo base (#0E0F1F) -> electric iris (#9B87F5) -> cool mist pearl (#ECEAF4)
       const irisMix = Math.min(1, midBand * 0.9 + deepMist * 0.7);
@@ -679,42 +826,44 @@ function createOctSliceTexture(width = 512, height = 256): THREE.CanvasTexture {
     }
   }
 
-  ctx.putImageData(imageData, 0, 0);
-  return finalizeTexture(canvas, {
+  return finalizeDataTexture(data, width, height, {
     wrapS: THREE.ClampToEdgeWrapping,
     wrapT: THREE.ClampToEdgeWrapping,
-    anisotropy: 4,
+    anisotropy,
     colorSpace: THREE.SRGBColorSpace,
   });
 }
 
 /**
- * Generates a crisp 128x128 radial soft-falloff luminous orb sprite (#FFFFFF core
+ * Generates a crisp 64x64 radial soft-falloff luminous orb sprite (#FFFFFF core
  * fading smoothly to alpha = 0 at the radius edge) for WebGL Points.
  */
-function createParticleTexture(size = 128): THREE.CanvasTexture {
-  const { canvas, ctx } = createCanvas2D(size, size);
-  const imageData = ctx.createImageData(size, size);
-  const data = imageData.data;
+function createParticleTexture(size = 64): THREE.CanvasTexture {
+  const data = new Uint8Array(size * size * 4);
   const center = (size - 1) / 2;
   const invRadius = 1 / (size * 0.48);
+  const invRadiusSq = invRadius * invRadius;
 
   for (let y = 0; y < size; y++) {
     const dy = y - center;
+    const dy2 = dy * dy;
+    const row = y * size;
+
     for (let x = 0; x < size; x++) {
       const dx = x - center;
-      const dist = Math.sqrt(dx * dx + dy * dy) * invRadius;
+      const distSq = (dx * dx + dy2) * invRadiusSq;
 
       let alpha = 0;
-      if (dist < 1) {
+      if (distSq < 1) {
+        const dist = Math.sqrt(distSq);
         // Combine bright central pinpoint core with smooth outer halo reaching 0 at edge
-        const core = Math.exp(-dist * dist * 18);
+        const core = Math.exp(-distSq * 18);
         const halo = Math.pow(1 - dist, 2.4) * 0.65;
         const edgeClip = 1 - smoothstep(0.84, 1.0, dist);
         alpha = Math.min(1, (core + halo) * edgeClip);
       }
 
-      const idx = (y * size + x) * 4;
+      const idx = (row + x) * 4;
       data[idx] = 255;
       data[idx + 1] = 255;
       data[idx + 2] = 255;
@@ -722,27 +871,28 @@ function createParticleTexture(size = 128): THREE.CanvasTexture {
     }
   }
 
-  ctx.putImageData(imageData, 0, 0);
-  return finalizeTexture(canvas, {
+  return finalizeDataTexture(data, size, size, {
     wrapS: THREE.ClampToEdgeWrapping,
     wrapT: THREE.ClampToEdgeWrapping,
-    anisotropy: 4,
+    anisotropy: 1,
     colorSpace: THREE.SRGBColorSpace,
   });
 }
 
 /**
- * Procedurally synthesizes all studio PBR & translucent WebGL textures using HTMLCanvasElement.
+ * Procedurally synthesizes all studio PBR & translucent WebGL textures using direct
+ * typed-array DataTextures where possible and bounded canvas cleanup for vector maps.
  */
-export function createPBRTextures(): PBRTextureSet {
+export function createPBRTextures(maxAnisotropy = 4): PBRTextureSet {
+  const anisotropy = clampAnisotropy(maxAnisotropy);
   const metalSize = 512;
   const metalField = buildBrushedMetalField(metalSize);
 
   return {
-    brushedNormal: createBrushedNormalTexture(metalField, metalSize),
-    brushedRoughness: createBrushedRoughnessTexture(metalField, metalSize),
-    circuitBump: createCircuitBumpTexture(512),
-    octSlice: createOctSliceTexture(512, 256),
-    particle: createParticleTexture(128),
+    brushedNormal: createBrushedNormalTexture(metalField, metalSize, anisotropy),
+    brushedRoughness: createBrushedRoughnessTexture(metalField, metalSize, anisotropy),
+    circuitBump: createCircuitBumpTexture(512, anisotropy),
+    octSlice: createOctSliceTexture(512, 256, anisotropy),
+    particle: createParticleTexture(64),
   };
 }

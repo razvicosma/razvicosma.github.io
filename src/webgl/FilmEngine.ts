@@ -24,6 +24,7 @@ const INTERACTION_MAX_P = 0.91;
 const QUALITY_WINDOW_FRAMES = 45;
 const QUALITY_THRESHOLD_MS = 30;
 const BLEND_HALF_WINDOW = 0.022;
+const SEGMENT_ENDS = [0.3, 0.46, 0.61, 0.75, 0.9, 1.01] as const;
 
 interface CameraPose {
   x: number;
@@ -47,15 +48,89 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function lerpPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
-  return {
-    x: lerp(a.x, b.x, t),
-    y: lerp(a.y, b.y, t),
-    z: lerp(a.z, b.z, t),
-    lookX: lerp(a.lookX, b.lookX, t),
-    lookY: lerp(a.lookY, b.lookY, t),
-    lookZ: lerp(a.lookZ, b.lookZ, t),
-  };
+function lerpPoseInPlace(
+  a: CameraPose,
+  b: CameraPose,
+  t: number,
+  out: CameraPose
+): void {
+  out.x = lerp(a.x, b.x, t);
+  out.y = lerp(a.y, b.y, t);
+  out.z = lerp(a.z, b.z, t);
+  out.lookX = lerp(a.lookX, b.lookX, t);
+  out.lookY = lerp(a.lookY, b.lookY, t);
+  out.lookZ = lerp(a.lookZ, b.lookZ, t);
+}
+
+function evalSegmentPose(
+  segmentIndex: number,
+  p: number,
+  elapsedTime: number,
+  isMobile: boolean,
+  out: CameraPose
+): void {
+  switch (segmentIndex) {
+    case 0: {
+      out.x = 0;
+      out.y = (isMobile ? 0.15 : 0.12) + Math.sin(elapsedTime * 0.45) * 0.025;
+      out.z = isMobile ? 6.4 : 6.85;
+      out.lookX = 0;
+      out.lookY = isMobile ? 0.08 : 0.04;
+      out.lookZ = 0;
+      return;
+    }
+    case 1: {
+      const t = smoothstep(0.3, 0.46, p);
+      out.x = lerp(-0.6, 0.5, t);
+      out.y = isMobile ? lerp(0.45, 0.72, t) : lerp(-0.35, 0.25, t);
+      out.z = isMobile ? lerp(6.7, 6.3, t) : lerp(6.2, 5.85, t);
+      out.lookX = isMobile ? 0 : -0.1;
+      out.lookY = isMobile ? -0.16 : 0.04;
+      out.lookZ = 0;
+      return;
+    }
+    case 2: {
+      const t = smoothstep(0.46, 0.61, p);
+      out.x = 0;
+      out.y = 0.05;
+      out.z = isMobile ? lerp(8.4, 8.1, t) : lerp(7.25, 7.05, t);
+      out.lookX = 0;
+      out.lookY = isMobile ? 0.05 : 0.0;
+      out.lookZ = 0;
+      return;
+    }
+    case 3: {
+      const t = smoothstep(0.61, 0.75, p);
+      out.x = isMobile ? lerp(0.24, -0.18, t) : 0.0;
+      out.y = isMobile ? 2.15 : 2.25;
+      out.z = isMobile ? 9.5 : 7.3;
+      out.lookX = isMobile ? 0 : -0.58;
+      out.lookY = isMobile ? -0.42 : -0.22;
+      out.lookZ = 0;
+      return;
+    }
+    case 4: {
+      const t = smoothstep(0.75, 0.9, p);
+      const spiral = Math.sin((1 - t) * Math.PI * 0.5) * 0.45;
+      out.x = spiral;
+      out.y = lerp(-0.12, 0.22, t);
+      out.z = isMobile ? lerp(8.4, 8.8, t) : lerp(7.1, 7.6, t);
+      out.lookX = 0;
+      out.lookY = isMobile ? -0.3 : -0.26;
+      out.lookZ = 0;
+      return;
+    }
+    default: {
+      const t = smoothstep(0.9, 1.0, p);
+      out.x = 0;
+      out.y = isMobile ? 1.55 : lerp(1.05, 0.62, t);
+      out.z = isMobile ? 7.5 : lerp(6.0, 5.4, t);
+      out.lookX = 0;
+      out.lookY = isMobile ? -0.35 : -0.02;
+      out.lookZ = 0;
+      return;
+    }
+  }
 }
 
 function yieldToPaint(): Promise<void> {
@@ -76,6 +151,7 @@ export class FilmEngine {
   private readonly camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
+  private readonly hitScratch: THREE.Intersection[] = [];
 
   private readonly pointer: PointerState = {
     x: 0,
@@ -95,37 +171,57 @@ export class FilmEngine {
   private textures: StudioTextures | null = null;
   private assemblies: SceneAssembly[] = [];
   private galleryAssembly: InteractiveGalleryAssembly | null = null;
+  private interactiveMeshes: THREE.Object3D[] = [];
 
   private progress = 0;
+  private lastAtmosphereProgress = -1;
   private elapsedTime = 0;
   private lastTimestamp = 0;
   private rafId = 0;
   private paused = false;
   private disposed = false;
   private initialized = false;
+  private renderNeeded = true;
 
   private isMobile = false;
-  private bloomEnabled = true;
-  private currentFps = 60;
-  private readonly frameDeltas: number[] = [];
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private currentDpr = 0;
+  private canvasRect: DOMRect | null = null;
 
+  private bloomEnabled = true;
+  private qualityTier = 0;
+  private currentFps = 60;
+  private readonly frameDeltaRing = new Float64Array(QUALITY_WINDOW_FRAMES);
+  private frameRingIndex = 0;
+  private frameRingCount = 0;
+  private frameDeltaSum = 0;
+
+  private hoverRaycastPending = false;
   private pointerHoveredIndex = -1;
   private pointerHoveredProjectId: string | null = null;
   private uiHoveredIndex = -1;
 
-  private readonly cameraPosTarget = new THREE.Vector3(0, 0.08, 6.8);
-  private readonly cameraLookTarget = new THREE.Vector3(0, 0, 0);
+  private readonly currentPose: CameraPose = {
+    x: 0,
+    y: 0.12,
+    z: 6.85,
+    lookX: 0,
+    lookY: 0.04,
+    lookZ: 0,
+  };
+  private readonly blendPoseScratch: CameraPose = {
+    x: 0,
+    y: 0.12,
+    z: 6.85,
+    lookX: 0,
+    lookY: 0.04,
+    lookZ: 0,
+  };
   private readonly cameraLookCurrent = new THREE.Vector3(0, 0, 0);
 
-  private readonly handleMouseMove = (event: MouseEvent): void => {
-    this.onPointerSurfaceMove(event.clientX, event.clientY);
-  };
-
-  private readonly handlePointerMove = (event: PointerEvent): void => {
-    this.onPointerSurfaceMove(event.clientX, event.clientY);
-  };
-
   private readonly handlePointerLeave = (): void => {
+    this.hoverRaycastPending = false;
     this.clearPointerHover();
   };
 
@@ -133,7 +229,7 @@ export class FilmEngine {
     if (this.disposed || !this.galleryAssembly) return;
     if (this.progress < INTERACTION_MIN_P || this.progress > INTERACTION_MAX_P) return;
 
-    const hit = this.pickGalleryPanel(event.clientX, event.clientY);
+    const hit = this.pickGalleryPanelAtClient(event.clientX, event.clientY);
     if (hit) {
       this.callbacks.onPanelSelect?.(hit.projectId);
     }
@@ -165,19 +261,19 @@ export class FilmEngine {
     const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
     this.isMobile = window.innerWidth < 768;
+    const initialPixelRatio = this.computeTargetDpr();
 
-    // 15% Renderer
+    // 15% Renderer (antialias disabled since EffectComposer renders offscreen)
     THREE.ColorManagement.enabled = true;
     const renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
       alpha: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    const initialPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(initialPixelRatio);
     renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
@@ -209,23 +305,30 @@ export class FilmEngine {
     const horizon = createHorizonAssembly(this.textures);
 
     this.galleryAssembly = gallery;
+    this.interactiveMeshes = gallery.getInteractiveMeshes();
     this.assemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon];
-    for (const assembly of this.assemblies) {
-      this.scene.add(assembly.group);
+    for (let i = 0; i < this.assemblies.length; i++) {
+      this.scene.add(this.assemblies[i].group);
     }
 
-    // Post-processing pipeline
+    // Post-processing pipeline with half-resolution UnrealBloomPass
     const composer = new EffectComposer(renderer);
-    composer.setPixelRatio(initialPixelRatio);
-    composer.setSize(width, height);
-
     const renderPass = new RenderPass(this.scene, this.camera);
+    const initialHalfW = Math.max(1, Math.floor(width * initialPixelRatio * 0.5));
+    const initialHalfH = Math.max(1, Math.floor(height * initialPixelRatio * 0.5));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(width, height),
+      new THREE.Vector2(initialHalfW, initialHalfH),
       0.24,
       0.42,
       0.88
     );
+    const baseBloomSetSize = bloomPass.setSize.bind(bloomPass);
+    bloomPass.setSize = (effectiveWidth: number, effectiveHeight: number): void => {
+      const halfW = Math.max(1, Math.floor(effectiveWidth * 0.5));
+      const halfH = Math.max(1, Math.floor(effectiveHeight * 0.5));
+      bloomPass.resolution.set(halfW, halfH);
+      baseBloomSetSize(halfW, halfH);
+    };
     const outputPass = new OutputPass();
 
     composer.addPass(renderPass);
@@ -237,9 +340,7 @@ export class FilmEngine {
     this.bloomPass = bloomPass;
     this.outputPass = outputPass;
 
-    // Pointer & raycaster interactions on canvas
-    this.canvas.addEventListener('mousemove', this.handleMouseMove, { passive: true });
-    this.canvas.addEventListener('pointermove', this.handlePointerMove, { passive: true });
+    // Pointer leave & click interactions on canvas (pointermove is coalesced via setPointer)
     this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.addEventListener('click', this.handleCanvasClick);
 
@@ -248,11 +349,15 @@ export class FilmEngine {
     if (this.disposed) return;
 
     this.resize();
-    this.updateCamera(this.progress, this.isMobile, 1);
+    this.prewarmTexturesAndShaders(renderer);
+
+    this.updateCamera(this.progress, this.isMobile);
     this.studioRig.updateAtmosphere(this.scene, this.progress);
-    for (const assembly of this.assemblies) {
-      assembly.update(this.progress, 0, this.pointer, this.isMobile);
+    this.lastAtmosphereProgress = this.progress;
+    for (let i = 0; i < this.assemblies.length; i++) {
+      this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
     }
+    this.renderNeeded = true;
     this.renderFrame();
 
     this.initialized = true;
@@ -265,21 +370,49 @@ export class FilmEngine {
 
   setProgress(p: number): void {
     const next = clamp01(Number.isFinite(p) ? p : 0);
-    this.progress = next;
+    if (next !== this.progress) {
+      this.progress = next;
+      this.renderNeeded = true;
+    }
 
     if (next < INTERACTION_MIN_P || next > INTERACTION_MAX_P) {
+      this.hoverRaycastPending = false;
       this.clearPointerHover();
+    } else if (this.pointer.active) {
+      this.hoverRaycastPending = true;
     }
   }
 
   setPointer(nx: number, ny: number, active: boolean): void {
-    this.pointer.x = Number.isFinite(nx) ? Math.max(-1, Math.min(1, nx)) : 0;
-    this.pointer.y = Number.isFinite(ny) ? Math.max(-1, Math.min(1, ny)) : 0;
+    const clampedX = Number.isFinite(nx) ? Math.max(-1, Math.min(1, nx)) : 0;
+    const clampedY = Number.isFinite(ny) ? Math.max(-1, Math.min(1, ny)) : 0;
+    const changed =
+      clampedX !== this.pointer.x ||
+      clampedY !== this.pointer.y ||
+      active !== this.pointer.active;
+
+    this.pointer.x = clampedX;
+    this.pointer.y = clampedY;
     this.pointer.active = active;
+
+    if (changed) {
+      this.renderNeeded = true;
+    }
+
+    if (!active) {
+      this.hoverRaycastPending = false;
+      this.clearPointerHover();
+      return;
+    }
+
+    if (changed && this.progress >= INTERACTION_MIN_P && this.progress <= INTERACTION_MAX_P) {
+      this.hoverRaycastPending = true;
+    }
   }
 
   setHoveredPanelFromUI(index: number): void {
     this.uiHoveredIndex = index;
+    this.renderNeeded = true;
     if (!this.galleryAssembly) return;
     const effectiveIndex = index >= 0 ? index : this.pointerHoveredIndex;
     this.galleryAssembly.setHoveredIndex(effectiveIndex);
@@ -291,12 +424,26 @@ export class FilmEngine {
     const width = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const height = Math.max(1, this.canvas.clientHeight || window.innerHeight);
     this.isMobile = window.innerWidth < 768;
+    const targetRatio = this.computeTargetDpr();
+
+    this.canvasRect = this.canvas.getBoundingClientRect();
+
+    if (
+      width === this.viewportWidth &&
+      height === this.viewportHeight &&
+      targetRatio === this.currentDpr
+    ) {
+      return;
+    }
+
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+    this.currentDpr = targetRatio;
 
     this.camera.aspect = width / height;
     this.camera.fov = this.isMobile ? 48 : 42;
     this.camera.updateProjectionMatrix();
 
-    const targetRatio = this.bloomEnabled ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     this.renderer.setPixelRatio(targetRatio);
     this.renderer.setSize(width, height, false);
 
@@ -304,9 +451,8 @@ export class FilmEngine {
       this.composer.setPixelRatio(targetRatio);
       this.composer.setSize(width, height);
     }
-    if (this.bloomPass) {
-      this.bloomPass.setSize(width, height);
-    }
+
+    this.renderNeeded = true;
   }
 
   setPaused(paused: boolean): void {
@@ -321,6 +467,7 @@ export class FilmEngine {
 
     if (this.initialized && !this.disposed && this.rafId === 0) {
       this.lastTimestamp = performance.now();
+      this.renderNeeded = true;
       this.startLoop();
     }
   }
@@ -338,17 +485,16 @@ export class FilmEngine {
       this.rafId = 0;
     }
 
-    this.canvas.removeEventListener('mousemove', this.handleMouseMove);
-    this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.removeEventListener('click', this.handleCanvasClick);
     this.canvas.style.cursor = '';
 
-    for (const assembly of this.assemblies) {
-      this.scene.remove(assembly.group);
-      assembly.dispose();
+    for (let i = 0; i < this.assemblies.length; i++) {
+      this.scene.remove(this.assemblies[i].group);
+      this.assemblies[i].dispose();
     }
     this.assemblies = [];
+    this.interactiveMeshes = [];
     this.galleryAssembly = null;
 
     this.studioRig?.dispose();
@@ -370,11 +516,65 @@ export class FilmEngine {
     this.renderer = null;
   }
 
+  private computeTargetDpr(): number {
+    if (this.qualityTier >= 2) {
+      return 1;
+    }
+    const coarse =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    const isMobileDevice = this.isMobile || coarse;
+    return Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2);
+  }
+
+  private prewarmTexturesAndShaders(renderer: THREE.WebGLRenderer): void {
+    if (this.textures) {
+      renderer.initTexture(this.textures.brushedNormal);
+      renderer.initTexture(this.textures.brushedRoughness);
+      renderer.initTexture(this.textures.circuitBump);
+      renderer.initTexture(this.textures.octSlice);
+      renderer.initTexture(this.textures.particle);
+
+      const plateTextures = Object.values(this.textures.panelTextures);
+      for (let i = 0; i < plateTextures.length; i++) {
+        renderer.initTexture(plateTextures[i]);
+      }
+    }
+
+    const savedVisibility: Array<{ node: THREE.Object3D; visible: boolean }> = [];
+    this.scene.traverse((node) => {
+      savedVisibility.push({ node, visible: node.visible });
+      node.visible = true;
+    });
+
+    try {
+      this.updateCamera(this.progress, this.isMobile);
+      this.studioRig?.updateAtmosphere(this.scene, this.progress);
+      renderer.compile(this.scene, this.camera);
+      if (this.composer) {
+        this.composer.render();
+      } else {
+        renderer.render(this.scene, this.camera);
+      }
+    } finally {
+      for (let i = 0; i < savedVisibility.length; i++) {
+        savedVisibility[i].node.visible = savedVisibility[i].visible;
+      }
+    }
+  }
+
   private startLoop(): void {
     this.lastTimestamp = performance.now();
     const tick = (now: number): void => {
       if (this.disposed || this.paused) {
         this.rafId = 0;
+        return;
+      }
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.lastTimestamp = now;
+        this.rafId = window.requestAnimationFrame(tick);
         return;
       }
 
@@ -393,221 +593,177 @@ export class FilmEngine {
     this.rafId = window.requestAnimationFrame(tick);
   }
 
+  private resetQualityWindow(): void {
+    this.frameRingIndex = 0;
+    this.frameRingCount = 0;
+    this.frameDeltaSum = 0;
+  }
+
   private recordPerformanceSample(rawDeltaMs: number): void {
     // Ignore large pauses caused by tab switches
     if (rawDeltaMs > 250) return;
 
-    this.frameDeltas.push(rawDeltaMs);
-    if (this.frameDeltas.length > QUALITY_WINDOW_FRAMES) {
-      this.frameDeltas.shift();
+    if (this.frameRingCount < QUALITY_WINDOW_FRAMES) {
+      this.frameDeltaRing[this.frameRingIndex] = rawDeltaMs;
+      this.frameDeltaSum += rawDeltaMs;
+      this.frameRingCount++;
+    } else {
+      this.frameDeltaSum -= this.frameDeltaRing[this.frameRingIndex];
+      this.frameDeltaRing[this.frameRingIndex] = rawDeltaMs;
+      this.frameDeltaSum += rawDeltaMs;
     }
 
-    let sum = 0;
-    for (let i = 0; i < this.frameDeltas.length; i++) {
-      sum += this.frameDeltas[i];
-    }
-    const avgMs = sum / this.frameDeltas.length;
+    this.frameRingIndex = (this.frameRingIndex + 1) % QUALITY_WINDOW_FRAMES;
+
+    const avgMs = this.frameDeltaSum / this.frameRingCount;
     this.currentFps = avgMs > 0 ? Math.min(144, Math.round(1000 / avgMs)) : 60;
 
-    if (
-      this.bloomEnabled &&
-      this.frameDeltas.length >= QUALITY_WINDOW_FRAMES &&
-      avgMs > QUALITY_THRESHOLD_MS
-    ) {
-      this.bloomEnabled = false;
-      if (this.bloomPass) {
-        this.bloomPass.enabled = false;
-      }
-      if (this.renderer) {
-        this.renderer.setPixelRatio(1);
-      }
-      if (this.composer) {
-        this.composer.setPixelRatio(1);
+    if (this.frameRingCount >= QUALITY_WINDOW_FRAMES && avgMs > QUALITY_THRESHOLD_MS) {
+      if (this.qualityTier === 0) {
+        // Tier 1: disable UnrealBloomPass first before touching DPR
+        this.qualityTier = 1;
+        this.bloomEnabled = false;
+        if (this.bloomPass) {
+          this.bloomPass.enabled = false;
+        }
+        this.resetQualityWindow();
+      } else if (this.qualityTier === 1) {
+        // Tier 2: drop DPR to 1 and resize both renderer and composer
+        this.qualityTier = 2;
+        this.currentDpr = 1;
+        const w =
+          this.viewportWidth || Math.max(1, this.canvas.clientWidth || window.innerWidth);
+        const h =
+          this.viewportHeight || Math.max(1, this.canvas.clientHeight || window.innerHeight);
+        if (this.renderer) {
+          this.renderer.setPixelRatio(1);
+          this.renderer.setSize(w, h, false);
+        }
+        if (this.composer) {
+          this.composer.setPixelRatio(1);
+          this.composer.setSize(w, h);
+        }
+        this.resetQualityWindow();
       }
     }
   }
 
   private stepSimulation(dt: number): void {
-    const pointerEase = 1 - Math.exp(-dt * 7.5);
+    const pointerEase = 1 - Math.exp(-dt * 8.5);
     const targetX = this.pointer.active ? this.pointer.x : 0;
     const targetY = this.pointer.active ? this.pointer.y : 0;
     this.pointer.smoothX = lerp(this.pointer.smoothX, targetX, pointerEase);
     this.pointer.smoothY = lerp(this.pointer.smoothY, targetY, pointerEase);
 
     this.studioRig?.updatePointer(this.pointer.smoothX, this.pointer.smoothY);
-    this.studioRig?.updateAtmosphere(this.scene, this.progress);
+    if (this.progress !== this.lastAtmosphereProgress) {
+      this.lastAtmosphereProgress = this.progress;
+      this.studioRig?.updateAtmosphere(this.scene, this.progress);
+    }
 
-    const camEase = 1 - Math.exp(-dt * 8.5);
-    this.updateCamera(this.progress, this.isMobile, camEase);
+    // Phase-lock camera 1:1 with scrubbed scroll progress (zero double-lerp lag)
+    this.updateCamera(this.progress, this.isMobile);
 
     for (let i = 0; i < this.assemblies.length; i++) {
       this.assemblies[i].update(this.progress, this.elapsedTime, this.pointer, this.isMobile);
     }
+
+    if (this.hoverRaycastPending) {
+      this.hoverRaycastPending = false;
+      this.updateHoverFromPointerNdc();
+    }
+
+    this.renderNeeded = true;
   }
 
   private renderFrame(): void {
-    if (!this.renderer) return;
+    if (
+      !this.renderNeeded ||
+      !this.renderer ||
+      this.disposed ||
+      this.paused ||
+      (this.initialized && typeof document !== 'undefined' && document.hidden)
+    ) {
+      return;
+    }
 
     if (this.bloomEnabled && this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+
+    this.renderNeeded = false;
   }
 
-  private evaluateScenePose(p: number, isMobile: boolean): CameraPose {
-    const scene12 = (): CameraPose => {
-      return {
-        x: 0,
-        y: (isMobile ? 0.15 : 0.12) + Math.sin(this.elapsedTime * 0.45) * 0.025,
-        z: isMobile ? 6.4 : 6.85,
-        lookX: 0,
-        lookY: isMobile ? 0.08 : 0.04,
-        lookZ: 0,
-      };
-    };
-
-    const scene3 = (): CameraPose => {
-      const t = smoothstep(0.3, 0.46, p);
-      return {
-        x: lerp(-0.6, 0.5, t),
-        y: isMobile ? lerp(0.45, 0.72, t) : lerp(-0.35, 0.25, t),
-        z: isMobile ? lerp(6.7, 6.3, t) : lerp(6.2, 5.85, t),
-        lookX: isMobile ? 0 : -0.1,
-        lookY: isMobile ? -0.16 : 0.04,
-        lookZ: 0,
-      };
-    };
-
-    const scene4 = (): CameraPose => {
-      const t = smoothstep(0.46, 0.61, p);
-      return {
-        x: 0,
-        y: 0.05,
-        z: isMobile ? lerp(8.4, 8.1, t) : lerp(7.25, 7.05, t),
-        lookX: 0,
-        lookY: isMobile ? 0.05 : 0.0,
-        lookZ: 0,
-      };
-    };
-
-    const scene5 = (): CameraPose => {
-      const t = smoothstep(0.61, 0.75, p);
-      return {
-        x: isMobile ? lerp(0.24, -0.18, t) : 0.0,
-        y: isMobile ? 2.15 : 2.25,
-        z: isMobile ? 9.5 : 7.3,
-        lookX: isMobile ? 0 : -0.58,
-        lookY: isMobile ? -0.42 : -0.22,
-        lookZ: 0,
-      };
-    };
-
-    const scene6 = (): CameraPose => {
-      const t = smoothstep(0.75, 0.9, p);
-      const spiral = Math.sin((1 - t) * Math.PI * 0.5) * 0.45;
-      return {
-        x: spiral,
-        y: lerp(-0.12, 0.22, t),
-        z: isMobile ? lerp(8.4, 8.8, t) : lerp(7.1, 7.6, t),
-        lookX: 0,
-        lookY: isMobile ? -0.3 : -0.26,
-        lookZ: 0,
-      };
-    };
-
-    const scene7 = (): CameraPose => {
-      const t = smoothstep(0.9, 1.0, p);
-      return {
-        x: 0,
-        y: isMobile ? 1.55 : lerp(1.05, 0.62, t),
-        z: isMobile ? 7.5 : lerp(6.0, 5.4, t),
-        lookX: 0,
-        lookY: isMobile ? -0.35 : -0.02,
-        lookZ: 0,
-      };
-    };
-
-    const segments: Array<{ end: number; evalFn: () => CameraPose }> = [
-      { end: 0.3, evalFn: scene12 },
-      { end: 0.46, evalFn: scene3 },
-      { end: 0.61, evalFn: scene4 },
-      { end: 0.75, evalFn: scene5 },
-      { end: 0.9, evalFn: scene6 },
-      { end: 1.01, evalFn: scene7 },
-    ];
-
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      if (p <= seg.end) {
-        let pose = seg.evalFn();
+  private evaluateScenePose(p: number, isMobile: boolean): void {
+    for (let i = 0; i < SEGMENT_ENDS.length; i++) {
+      const end = SEGMENT_ENDS[i];
+      if (p <= end) {
+        evalSegmentPose(i, p, this.elapsedTime, isMobile, this.currentPose);
 
         // Cross-fade smoothly across segment boundaries so camera never snaps
-        if (i < segments.length - 1 && p > seg.end - BLEND_HALF_WINDOW) {
+        if (i < SEGMENT_ENDS.length - 1 && p > end - BLEND_HALF_WINDOW) {
           const blendT = smoothstep(
-            seg.end - BLEND_HALF_WINDOW,
-            seg.end + BLEND_HALF_WINDOW,
+            end - BLEND_HALF_WINDOW,
+            end + BLEND_HALF_WINDOW,
             p
           );
-          pose = lerpPose(pose, segments[i + 1].evalFn(), blendT);
+          evalSegmentPose(i + 1, p, this.elapsedTime, isMobile, this.blendPoseScratch);
+          lerpPoseInPlace(this.currentPose, this.blendPoseScratch, blendT, this.currentPose);
         } else if (i > 0) {
-          const prevEnd = segments[i - 1].end;
+          const prevEnd = SEGMENT_ENDS[i - 1];
           if (p < prevEnd + BLEND_HALF_WINDOW) {
             const blendT = smoothstep(
               prevEnd - BLEND_HALF_WINDOW,
               prevEnd + BLEND_HALF_WINDOW,
               p
             );
-            pose = lerpPose(segments[i - 1].evalFn(), pose, blendT);
+            evalSegmentPose(i - 1, p, this.elapsedTime, isMobile, this.blendPoseScratch);
+            lerpPoseInPlace(this.blendPoseScratch, this.currentPose, blendT, this.currentPose);
           }
         }
 
-        return pose;
+        return;
       }
     }
 
-    return scene7();
+    evalSegmentPose(SEGMENT_ENDS.length - 1, p, this.elapsedTime, isMobile, this.currentPose);
   }
 
-  private updateCamera(p: number, isMobile: boolean, dampAlpha = 1): void {
-    const pose = this.evaluateScenePose(p, isMobile);
+  private updateCamera(p: number, isMobile: boolean): void {
+    this.evaluateScenePose(p, isMobile);
 
     // Restrained cursor parallax on camera position
     const parallaxX = this.pointer.smoothX * 0.16;
     const parallaxY = this.pointer.smoothY * 0.1;
 
-    this.cameraPosTarget.set(pose.x + parallaxX, pose.y + parallaxY, pose.z);
-    this.cameraLookTarget.set(pose.lookX, pose.lookY, pose.lookZ);
-
-    if (dampAlpha >= 1) {
-      this.camera.position.copy(this.cameraPosTarget);
-      this.cameraLookCurrent.copy(this.cameraLookTarget);
-    } else {
-      this.camera.position.lerp(this.cameraPosTarget, dampAlpha);
-      this.cameraLookCurrent.lerp(this.cameraLookTarget, dampAlpha);
-    }
-
+    this.camera.position.set(
+      this.currentPose.x + parallaxX,
+      this.currentPose.y + parallaxY,
+      this.currentPose.z
+    );
+    this.cameraLookCurrent.set(
+      this.currentPose.lookX,
+      this.currentPose.lookY,
+      this.currentPose.lookZ
+    );
     this.camera.lookAt(this.cameraLookCurrent);
   }
 
-  private pickGalleryPanel(
-    clientX: number,
-    clientY: number
+  private pickGalleryPanelFromNdc(
+    ndcX: number,
+    ndcY: number
   ): { projectId: string; panelIndex: number } | null {
-    if (!this.galleryAssembly) return null;
+    if (!this.galleryAssembly || this.interactiveMeshes.length === 0) return null;
 
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-
-    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
+    this.pointerNdc.set(ndcX, ndcY);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const meshes = this.galleryAssembly.getInteractiveMeshes();
-    const hits = this.raycaster.intersectObjects(meshes, false);
-    if (hits.length === 0) return null;
+    this.hitScratch.length = 0;
+    this.raycaster.intersectObjects(this.interactiveMeshes, false, this.hitScratch);
+    if (this.hitScratch.length === 0) return null;
 
-    const data = hits[0].object.userData as {
+    const data = this.hitScratch[0].object.userData as {
       projectId?: unknown;
       panelIndex?: unknown;
     };
@@ -618,17 +774,31 @@ export class FilmEngine {
     return { projectId: data.projectId, panelIndex: data.panelIndex };
   }
 
-  private onPointerSurfaceMove(clientX: number, clientY: number): void {
-    if (this.disposed || !this.galleryAssembly) return;
+  private pickGalleryPanelAtClient(
+    clientX: number,
+    clientY: number
+  ): { projectId: string; panelIndex: number } | null {
+    const rect = this.canvasRect ?? (this.canvasRect = this.canvas.getBoundingClientRect());
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+    return this.pickGalleryPanelFromNdc(ndcX, ndcY);
+  }
+
+  private updateHoverFromPointerNdc(): void {
+    if (this.disposed || !this.galleryAssembly || !this.pointer.active) return;
 
     if (this.progress < INTERACTION_MIN_P || this.progress > INTERACTION_MAX_P) {
       this.clearPointerHover();
       return;
     }
 
-    const hit = this.pickGalleryPanel(clientX, clientY);
+    const hit = this.pickGalleryPanelFromNdc(this.pointer.x, this.pointer.y);
     if (hit) {
-      this.canvas.style.cursor = 'pointer';
+      if (this.canvas.style.cursor !== 'pointer') {
+        this.canvas.style.cursor = 'pointer';
+      }
       if (
         hit.panelIndex !== this.pointerHoveredIndex ||
         hit.projectId !== this.pointerHoveredProjectId

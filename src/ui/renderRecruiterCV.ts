@@ -140,7 +140,8 @@ function renderTimelineEntry(entry: TimelineEntry): string {
               alt="${escapeHtml(entry.logoAlt)}"
               width="32"
               height="32"
-              loading="eager"
+              loading="lazy"
+              decoding="async"
             />
           </div>
           <div class="timeline-heading-group">

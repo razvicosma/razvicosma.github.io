@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const SLICE_COUNT = 24;
-const SPARSE_SLICE_INDICES = new Set<number>([0, 5, 11, 17, 23]);
+const SPARSE_SLICE_COUNT = 5;
+const MOBILE_SLICE_COUNT = 16;
+
+// Reordered so the 5 sparse anchor slices occupy slots 0..4, followed by 11 evenly
+// interleaved slices in slots 5..15 (mobile count = 16), and the remaining 8 in slots 16..23.
+const SLICE_ORDER: readonly number[] = [
+  0, 5, 11, 17, 23,
+  2, 3, 6, 8, 9, 12, 14, 15, 18, 20, 21,
+  1, 4, 7, 10, 13, 16, 19, 22,
+];
 
 const VOLUME_WIDTH = 4.2;
 const VOLUME_HEIGHT = 1.52;
@@ -194,7 +203,8 @@ const SLICE_FRAGMENT_SHADER = /* glsl */ `
 
     // Architectural smoked-obsidian glass pane
     float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
-    float grazing = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.4);
+    float g = 1.0 - clamp(ndotv, 0.0, 1.0);
+    float grazing = g * g * sqrt(max(g, 1e-5));
 
     vec3 glassBase = vec3(0.0549, 0.0588, 0.1216); // #0E0F1F
     vec3 amethyst = vec3(0.4314, 0.3373, 0.8118);  // #6E56CF
@@ -269,18 +279,15 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vViewDir;
 
   void main() {
-    if (uOpacity <= 0.002) discard;
-
     // Scroll-driven reconstruction scanline sweep across X in [-2.1, +2.1]
     float scanX = mix(-2.28, 2.28, uReveal);
     float distToScan = vLocalPos.x - scanX;
     float revealed = 1.0 - smoothstep(-0.04, 0.16, distToScan);
-    float scanWave = exp(-pow(distToScan / 0.028, 2.0)) * smoothstep(0.005, 0.04, uReveal) * (1.0 - smoothstep(0.95, 0.998, uReveal));
+    float dScan = distToScan / 0.028;
+    float scanWave = exp(-(dScan * dScan)) * smoothstep(0.005, 0.04, uReveal) * (1.0 - smoothstep(0.95, 0.998, uReveal));
 
     // Faint unrevealed topological grid hint right ahead of the scanline
     float preRevealFade = (1.0 - smoothstep(0.0, 0.48, distToScan)) * 0.055 * smoothstep(0.01, 0.08, uReveal);
-
-    if (revealed + preRevealFade + scanWave <= 0.003) discard;
 
     // Palette
     vec3 deepBase = vec3(0.08235, 0.07059, 0.16863);   // #15122b
@@ -291,15 +298,17 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
 
     // Fresnel rim glow
     float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
-    float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.35);
+    float f = 1.0 - clamp(ndotv, 0.0, 1.0);
+    float fresnel = f * f * sqrt(max(f, 1e-5));
 
     // Topographic iso-elevation contour lines via screen-space derivatives
     float majorCoord = vElevation * 11.0;
-    float majorDist = abs(fract(majorCoord - 0.5) - 0.5) / max(fwidth(majorCoord), 0.0005);
+    float majorFw = max(fwidth(majorCoord), 0.0005);
+    float majorDist = abs(fract(majorCoord - 0.5) - 0.5) / majorFw;
     float majorLine = 1.0 - smoothstep(0.0, 1.35, majorDist);
 
     float minorCoord = vElevation * 33.0;
-    float minorDist = abs(fract(minorCoord - 0.5) - 0.5) / max(fwidth(minorCoord), 0.0005);
+    float minorDist = abs(fract(minorCoord - 0.5) - 0.5) / (majorFw * 3.0);
     float minorLine = (1.0 - smoothstep(0.0, 1.1, minorDist)) * 0.45;
 
     // Subtle segmented mesh coordinate grid
@@ -313,7 +322,7 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
 
     // Add Fresnel smoked-amethyst rim
     surfaceColor += amethyst * fresnel * 0.92;
-    surfaceColor += iris * pow(fresnel, 2.0) * 0.35;
+    surfaceColor += iris * (fresnel * fresnel) * 0.35;
 
     // Add subtle coordinate grid + topographic contours
     surfaceColor += amethyst * gridLine * 0.16;
@@ -335,7 +344,6 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
     float surfaceAlpha = 0.54 + fresnel * 0.34 + majorLine * 0.38 + minorLine * 0.18 + gridLine * 0.08;
     float alpha = (surfaceAlpha * revealed + preRevealFade * (gridLine + majorLine * 0.5) + scanWave * 0.65);
     alpha *= edgeFade * uOpacity;
-    if (alpha <= 0.003) discard;
 
     gl_FragColor = vec4(surfaceColor, clamp(alpha, 0.0, 0.96));
   }
@@ -399,8 +407,6 @@ const MOTE_FRAGMENT_SHADER = /* glsl */ `
   varying float vAlpha;
 
   void main() {
-    if (uOpacity <= 0.003) discard;
-
     vec4 tex = texture2D(uParticleMap, gl_PointCoord);
     float alpha = tex.a * vAlpha * uOpacity * 0.18;
     if (alpha <= 0.002) discard;
@@ -431,9 +437,22 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
   const sliceAlphas = new Float32Array(SLICE_COUNT);
   const sliceIndices = new Float32Array(SLICE_COUNT);
   const sliceSparse = new Float32Array(SLICE_COUNT);
-  for (let i = 0; i < SLICE_COUNT; i++) {
-    sliceIndices[i] = i / (SLICE_COUNT - 1);
-    sliceSparse[i] = SPARSE_SLICE_INDICES.has(i) ? 1.0 : 0.0;
+  const sliceBaseZ = new Float32Array(SLICE_COUNT);
+  const sliceSparseRiseAmp = new Float32Array(SLICE_COUNT);
+  const sliceMistSpreadAmp = new Float32Array(SLICE_COUNT);
+  const sliceStagger = new Float32Array(SLICE_COUNT);
+
+  for (let slot = 0; slot < SLICE_COUNT; slot++) {
+    const physIdx = SLICE_ORDER[slot];
+    const normIdx = physIdx / (SLICE_COUNT - 1);
+    const isSparse = slot < SPARSE_SLICE_COUNT;
+
+    sliceIndices[slot] = normIdx;
+    sliceSparse[slot] = isSparse ? 1.0 : 0.0;
+    sliceBaseZ[slot] = -SLICE_Z_SPAN * 0.5 + normIdx * SLICE_Z_SPAN;
+    sliceSparseRiseAmp[slot] = isSparse ? 0.22 * Math.sin(physIdx * 1.9) : 0.0;
+    sliceMistSpreadAmp[slot] = isSparse ? (normIdx - 0.5) * 0.75 : 0.0;
+    sliceStagger[slot] = isSparse ? 0.0 : normIdx * 0.036;
   }
 
   const sliceAlphaAttr = new THREE.InstancedBufferAttribute(sliceAlphas, 1);
@@ -452,15 +471,15 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     transparent: true,
     blending: THREE.NormalBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
 
   const sliceMesh = new THREE.InstancedMesh(sliceGeo, sliceMaterial, SLICE_COUNT);
   sliceMesh.frustumCulled = false;
   sliceMesh.renderOrder = 2;
+  sliceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   volumeRoot.add(sliceMesh);
 
-  const SPARSE_SLICE_COUNT = SPARSE_SLICE_INDICES.size;
   const railGeo = new THREE.BoxGeometry(VOLUME_WIDTH + 0.02, 0.014, 0.018);
   const railMaterial = new THREE.MeshStandardMaterial({
     color: 0x24203d,
@@ -478,12 +497,13 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
   const railMesh = new THREE.InstancedMesh(railGeo, railMaterial, SPARSE_SLICE_COUNT * 2);
   railMesh.frustumCulled = false;
   railMesh.renderOrder = 1;
+  railMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   volumeRoot.add(railMesh);
 
   // ---------------------------------------------------------------------------
   // 2. Segmented 3D RPE Surface with Gaussian Drusen Domes
   // ---------------------------------------------------------------------------
-  const rpeGeo = new THREE.PlaneGeometry(VOLUME_WIDTH, VOLUME_DEPTH, 96, 64);
+  const rpeGeo = new THREE.PlaneGeometry(VOLUME_WIDTH, VOLUME_DEPTH, 64, 44);
   rpeGeo.rotateX(-Math.PI / 2);
 
   const rpePos = rpeGeo.attributes.position as THREE.BufferAttribute;
@@ -521,8 +541,8 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     fragmentShader: RPE_FRAGMENT_SHADER,
     transparent: true,
     blending: THREE.NormalBlending,
-    depthWrite: true,
-    side: THREE.DoubleSide,
+    depthWrite: false,
+    side: THREE.FrontSide,
   });
 
   const rpeMesh = new THREE.Mesh(rpeGeo, rpeMaterial);
@@ -542,11 +562,13 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     emissive: new THREE.Color(0x6e56cf),
     emissiveIntensity: 0.08,
     transparent: true,
+    depthWrite: false,
     opacity: 0,
   });
 
   const bracketMesh = new THREE.InstancedMesh(bracketGeo, bracketMaterial, 8);
   bracketMesh.frustumCulled = false;
+  bracketMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
   const caliperGeo = createCaliperLinesGeometry();
   const caliperMaterial = new THREE.LineBasicMaterial({
@@ -615,8 +637,52 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
   motePoints.renderOrder = 4;
   volumeRoot.add(motePoints);
 
-  // Reusable transform helper (zero per-frame allocations)
+  // Populate valid non-degenerate initial instance matrices before first update()
+  // so startup renderer.compile() pre-compiles all 5 shaders cleanly.
   const dummy = new THREE.Object3D();
+  const railHalfHeight = VOLUME_HEIGHT * 0.5 + 0.008;
+  const cornerX = VOLUME_WIDTH * 0.5 + CORNER_OFFSET;
+  const cornerY = VOLUME_HEIGHT * 0.5 + CORNER_OFFSET;
+  const cornerZ = VOLUME_DEPTH * 0.5 + CORNER_OFFSET;
+
+  for (let slot = 0; slot < SLICE_COUNT; slot++) {
+    const zPos = sliceBaseZ[slot];
+    dummy.position.set(0, 0, zPos);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    sliceMesh.setMatrixAt(slot, dummy.matrix);
+
+    if (slot < SPARSE_SLICE_COUNT) {
+      dummy.position.set(0, railHalfHeight, zPos);
+      dummy.updateMatrix();
+      railMesh.setMatrixAt(slot, dummy.matrix);
+
+      dummy.position.set(0, -railHalfHeight, zPos);
+      dummy.updateMatrix();
+      railMesh.setMatrixAt(SPARSE_SLICE_COUNT + slot, dummy.matrix);
+    }
+  }
+  sliceMesh.instanceMatrix.needsUpdate = true;
+  railMesh.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < bracketCorners.length; i++) {
+    const c = bracketCorners[i];
+    dummy.position.set(c.sx * cornerX, c.sy * cornerY, c.sz * cornerZ);
+    dummy.rotation.set(0, 0, c.rotZ);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    bracketMesh.setMatrixAt(i, dummy.matrix);
+  }
+  bracketMesh.instanceMatrix.needsUpdate = true;
+
+  const sliceMatrixArr = sliceMesh.instanceMatrix.array as Float32Array;
+  const railMatrixArr = railMesh.instanceMatrix.array as Float32Array;
+  const bracketMatrixArr = bracketMesh.instanceMatrix.array as Float32Array;
+
+  let lastSliceUpdateP = -1;
+  let lastSliceIsMobile = false;
+  let lastFrameExpand = -1;
 
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
     const isVisible = progress >= 0.292 && progress <= 0.468;
@@ -654,105 +720,116 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
       pointer.smoothX * -0.024
     );
 
-    // Radial compression factors during exit (0.44 -> 0.50)
-    const zCompress = 1.0 - 0.84 * exitProgress;
-    const xyCompress = 1.0 - 0.66 * exitProgress;
+    // CPU visibility gating replaces fragment-shader opacity discards
+    const slicesVisible = masterOpacity > 0.002;
+    const rpeOpacity = smoothstep(0.322, 0.348, progress) * exitFade;
+    const frameOpacity = smootherstep(0.292, 0.34, progress) * exitFade;
+    const frameVisible = frameOpacity > 0.002;
 
-    // Update 24 OCT cross-section slices + 10 sparse anchor edge rails
-    const sparseFade = enterT * exitFade;
-    const railHalfHeight = VOLUME_HEIGHT * 0.5 + 0.008;
-    let sparseRailIdx = 0;
+    sliceMesh.visible = slicesVisible;
+    railMesh.visible = slicesVisible;
+    rpeMesh.visible = rpeOpacity > 0.002;
+    bracketMesh.visible = frameVisible;
+    caliperLines.visible = frameVisible;
+    motePoints.visible = masterOpacity > 0.003;
 
-    for (let i = 0; i < SLICE_COUNT; i++) {
-      const isSparse = SPARSE_SLICE_INDICES.has(i);
-      const normIdx = i / (SLICE_COUNT - 1);
+    // Update OCT cross-section slices + 10 sparse anchor edge rails only when progress or layout changes
+    const targetSliceCount = progress < 0.33
+      ? SPARSE_SLICE_COUNT
+      : (isMobile ? MOBILE_SLICE_COUNT : SLICE_COUNT);
+    sliceMesh.count = targetSliceCount;
 
-      let alpha: number;
-      let riseOffset = 0;
+    if (slicesVisible && (Math.abs(progress - lastSliceUpdateP) >= 1e-5 || isMobile !== lastSliceIsMobile)) {
+      lastSliceUpdateP = progress;
+      lastSliceIsMobile = isMobile;
 
-      if (isSparse) {
-        alpha = sparseFade;
-        // Coalesce smoothly from mist during 0.292-0.335
-        riseOffset = coalesceDisperse * (0.22 * Math.sin(i * 1.9));
-      } else {
-        // Interpolated 19 slices smoothly rise & fade in across p in [0.33, 0.41]
-        const stagger = normIdx * 0.036;
-        const interpIn = smoothstep(0.33 + stagger, 0.374 + stagger, progress);
-        alpha = interpIn * exitFade;
-        riseOffset = (1.0 - easeOutCubic(interpIn)) * -0.42;
+      const zCompress = 1.0 - 0.84 * exitProgress;
+      const xyCompress = 1.0 - 0.66 * exitProgress;
+      const railSpanScale = easeOutCubic(masterOpacity) * xyCompress;
+      const safeRailScale = railSpanScale > 0.002 ? railSpanScale : 0.0001;
+
+      for (let slot = 0; slot < targetSliceCount; slot++) {
+        const isSparse = slot < SPARSE_SLICE_COUNT;
+        let alpha: number;
+        let riseOffset: number;
+
+        if (isSparse) {
+          alpha = masterOpacity;
+          riseOffset = coalesceDisperse * sliceSparseRiseAmp[slot];
+        } else {
+          const stagger = sliceStagger[slot];
+          const interpIn = smoothstep(0.33 + stagger, 0.374 + stagger, progress);
+          alpha = interpIn * exitFade;
+          riseOffset = (1.0 - easeOutCubic(interpIn)) * -0.42;
+        }
+
+        sliceAlphas[slot] = alpha;
+
+        const zPos = (sliceBaseZ[slot] + coalesceDisperse * sliceMistSpreadAmp[slot]) * zCompress;
+        const mOff = slot * 16;
+        sliceMatrixArr[mOff] = xyCompress;
+        sliceMatrixArr[mOff + 5] = xyCompress;
+        sliceMatrixArr[mOff + 13] = riseOffset * xyCompress;
+        sliceMatrixArr[mOff + 14] = zPos;
+
+        // Top & bottom metallic edge rails ONLY on the 5 sparse anchor slices (slots 0..4)
+        if (isSparse) {
+          const topOff = mOff;
+          railMatrixArr[topOff] = safeRailScale;
+          railMatrixArr[topOff + 5] = xyCompress;
+          railMatrixArr[topOff + 13] = (riseOffset + railHalfHeight) * xyCompress;
+          railMatrixArr[topOff + 14] = zPos;
+
+          const botOff = (SPARSE_SLICE_COUNT + slot) * 16;
+          railMatrixArr[botOff] = safeRailScale;
+          railMatrixArr[botOff + 5] = xyCompress;
+          railMatrixArr[botOff + 13] = (riseOffset - railHalfHeight) * xyCompress;
+          railMatrixArr[botOff + 14] = zPos;
+        }
       }
 
-      sliceAlphas[i] = alpha;
-
-      const baseZ = -SLICE_Z_SPAN * 0.5 + normIdx * SLICE_Z_SPAN;
-      const mistSpreadZ = isSparse ? coalesceDisperse * (normIdx - 0.5) * 0.75 : 0;
-      const zPos = (baseZ + mistSpreadZ) * zCompress;
-
-      dummy.position.set(0, riseOffset * xyCompress, zPos);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(xyCompress, xyCompress, 1);
-      dummy.updateMatrix();
-      sliceMesh.setMatrixAt(i, dummy.matrix);
-
-      // Top & bottom metallic edge rails ONLY on the 5 sparse anchor slices
-      if (isSparse) {
-        const railSpanScale = easeOutCubic(alpha) * xyCompress;
-        const safeRailScale = railSpanScale > 0.002 ? railSpanScale : 0.0001;
-
-        // Top rail
-        dummy.position.set(0, (riseOffset + railHalfHeight) * xyCompress, zPos);
-        dummy.scale.set(safeRailScale, xyCompress, 1);
-        dummy.updateMatrix();
-        railMesh.setMatrixAt(sparseRailIdx, dummy.matrix);
-
-        // Bottom rail
-        dummy.position.set(0, (riseOffset - railHalfHeight) * xyCompress, zPos);
-        dummy.scale.set(safeRailScale, xyCompress, 1);
-        dummy.updateMatrix();
-        railMesh.setMatrixAt(SPARSE_SLICE_COUNT + sparseRailIdx, dummy.matrix);
-
-        sparseRailIdx++;
-      }
+      sliceAlphaAttr.needsUpdate = true;
+      sliceMesh.instanceMatrix.needsUpdate = true;
+      railMesh.instanceMatrix.needsUpdate = true;
     }
 
-    sliceAlphaAttr.needsUpdate = true;
-    sliceMesh.instanceMatrix.needsUpdate = true;
-    railMesh.instanceMatrix.needsUpdate = true;
     railMaterial.opacity = masterOpacity * 0.45;
     sliceMaterial.uniforms.uTime.value = time;
 
     // Update Segmented 3D RPE Surface
-    rpeMaterial.uniforms.uTime.value = time;
-    rpeMaterial.uniforms.uReveal.value = smoothstep(0.33, 0.43, progress);
-    rpeMaterial.uniforms.uOpacity.value = smoothstep(0.322, 0.348, progress) * exitFade;
-    rpeMaterial.uniforms.uCompress.value = exitProgress;
-
-    // Update Precision Measurement Corner Brackets & Caliper Lines
-    const frameOpacity = smootherstep(0.292, 0.34, progress) * exitFade;
-    const frameExpand = 1.0 + coalesceDisperse * 0.08 - exitProgress * 0.58;
-    const cornerX = VOLUME_WIDTH * 0.5 + CORNER_OFFSET;
-    const cornerY = VOLUME_HEIGHT * 0.5 + CORNER_OFFSET;
-    const cornerZ = VOLUME_DEPTH * 0.5 + CORNER_OFFSET;
-
-    for (let i = 0; i < bracketCorners.length; i++) {
-      const c = bracketCorners[i];
-      dummy.position.set(c.sx * cornerX * frameExpand, c.sy * cornerY * frameExpand, c.sz * cornerZ * frameExpand);
-      dummy.rotation.set(0, 0, c.rotZ);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      bracketMesh.setMatrixAt(i, dummy.matrix);
+    if (rpeMesh.visible) {
+      rpeMaterial.uniforms.uTime.value = time;
+      rpeMaterial.uniforms.uReveal.value = smoothstep(0.33, 0.43, progress);
+      rpeMaterial.uniforms.uOpacity.value = rpeOpacity;
+      rpeMaterial.uniforms.uCompress.value = exitProgress;
     }
-    bracketMesh.instanceMatrix.needsUpdate = true;
-    bracketMaterial.opacity = frameOpacity * 0.9;
 
-    caliperLines.scale.setScalar(frameExpand);
-    caliperMaterial.opacity = frameOpacity * 0.34;
+    // Update Precision Measurement Corner Brackets & Caliper Lines only when frameExpand changes
+    if (frameVisible) {
+      const frameExpand = 1.0 + coalesceDisperse * 0.08 - exitProgress * 0.58;
+      if (Math.abs(frameExpand - lastFrameExpand) >= 1e-5) {
+        lastFrameExpand = frameExpand;
+        for (let i = 0; i < bracketCorners.length; i++) {
+          const c = bracketCorners[i];
+          const off = i * 16;
+          bracketMatrixArr[off + 12] = c.sx * cornerX * frameExpand;
+          bracketMatrixArr[off + 13] = c.sy * cornerY * frameExpand;
+          bracketMatrixArr[off + 14] = c.sz * cornerZ * frameExpand;
+        }
+        bracketMesh.instanceMatrix.needsUpdate = true;
+        caliperLines.scale.setScalar(frameExpand);
+      }
+      bracketMaterial.opacity = frameOpacity * 0.9;
+      caliperMaterial.opacity = frameOpacity * 0.34;
+    }
 
     // Update 260 Atmospheric Dust Motes
-    moteMaterial.uniforms.uTime.value = time;
-    moteMaterial.uniforms.uOpacity.value = enterT * exitFade;
-    moteMaterial.uniforms.uDisperse.value = coalesceDisperse;
-    moteMaterial.uniforms.uCompress.value = exitProgress;
+    if (motePoints.visible) {
+      moteMaterial.uniforms.uTime.value = time;
+      moteMaterial.uniforms.uOpacity.value = masterOpacity;
+      moteMaterial.uniforms.uDisperse.value = coalesceDisperse;
+      moteMaterial.uniforms.uCompress.value = exitProgress;
+    }
   }
 
   function dispose(): void {

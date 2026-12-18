@@ -31,6 +31,7 @@ function steppedMilestoneCurve(t: number): number {
 export function createChronometerRingAssembly(textures: StudioTextures): SceneAssembly {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const solidMaterials: THREE.Material[] = [];
 
   const trackGeo = <T extends THREE.BufferGeometry>(geo: T): T => {
     geometries.push(geo);
@@ -38,6 +39,11 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   };
   const trackMat = <T extends THREE.Material>(mat: T): T => {
     materials.push(mat);
+    return mat;
+  };
+  const trackSolidMat = <T extends THREE.Material>(mat: T): T => {
+    materials.push(mat);
+    solidMaterials.push(mat);
     return mat;
   };
 
@@ -93,8 +99,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     new THREE.Vector2(1.66, -0.14),
   ];
 
-  const outerRingGeo = trackGeo(new THREE.LatheGeometry(outerProfile, 96));
-  const titaniumMat = trackMat(
+  const outerRingGeo = trackGeo(new THREE.LatheGeometry(outerProfile, 56));
+  const titaniumMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0x202034,
       metalness: 0.92,
@@ -102,7 +108,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.12, 0.12),
       roughnessMap: textures.brushedRoughness,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -112,15 +119,16 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   wheelGroup.add(outerRingMesh);
 
   // Subtle chamfered iris trim ring tucked along the inner flange edge
-  const trimRingGeo = trackGeo(new THREE.TorusGeometry(1.72, 0.012, 16, 96));
-  const trimMat = trackMat(
+  const trimRingGeo = trackGeo(new THREE.TorusGeometry(1.72, 0.012, 10, 56));
+  const trimMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0x6e56cf,
       emissive: new THREE.Color('#6E56CF'),
       emissiveIntensity: 0.45,
       metalness: 0.8,
       roughness: 0.22,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -143,21 +151,23 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     new THREE.Vector2(1.36, -0.075),
   ];
 
-  const glassGeo = trackGeo(new THREE.LatheGeometry(glassProfile, 96));
+  const glassGeo = trackGeo(new THREE.LatheGeometry(glassProfile, 56));
+  // Permanently translucent smoked-amethyst optical bezel (no transmission pass)
   const glassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: 0x2a2054,
-      transmission: 0.65,
+      emissive: new THREE.Color('#6E56CF'),
+      emissiveIntensity: 0.14,
+      roughness: 0.12,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
       ior: 1.5,
-      roughness: 0.22,
-      metalness: 0.04,
-      thickness: 0.45,
-      attenuationColor: new THREE.Color('#6E56CF'),
-      attenuationDistance: 1.15,
-      clearcoat: 0.2,
-      clearcoatRoughness: 0.3,
+      reflectivity: 0.9,
+      envMapIntensity: 1.45,
       transparent: true,
-      opacity: 1,
+      depthWrite: false,
+      opacity: 0.56,
     })
   );
 
@@ -171,12 +181,13 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   const TICK_COUNT = 60;
   const NON_CARDINAL_TICK_COUNT = TICK_COUNT - 4;
   const tickGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
-  const tickMat = trackMat(
+  const tickMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       metalness: 0.86,
       roughness: 0.24,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -215,13 +226,16 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   if (tickInstances.instanceColor) {
     tickInstances.instanceColor.needsUpdate = true;
   }
+  // Static relative to wheelGroup; wheelGroup handles rotation
+  tickInstances.matrixAutoUpdate = false;
+  tickInstances.updateMatrix();
   wheelGroup.add(tickInstances);
 
   // ---------------------------------------------------------------------------
   // 4. 4 Luminous Milestone Index Jewels (TUM -> NTT DATA -> Bosch -> TUCN/U.Porto)
   // ---------------------------------------------------------------------------
   const jewelGeo = trackGeo(new THREE.CylinderGeometry(0.06, 0.025, 0.05, 8));
-  const bezelSocketGeo = trackGeo(new THREE.CylinderGeometry(0.092, 0.112, 0.055, 18));
+  const bezelSocketGeo = trackGeo(new THREE.CylinderGeometry(0.092, 0.112, 0.055, 12));
   const jewelMats: THREE.MeshStandardMaterial[] = [];
   const jewelMeshes: THREE.Mesh[] = [];
   const jewelRadius = 2.045;
@@ -239,7 +253,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     socket.rotation.y = angle;
     wheelGroup.add(socket);
 
-    const jewelMat = trackMat(
+    const jewelMat = trackSolidMat(
       new THREE.MeshStandardMaterial({
         color: new THREE.Color('#9B87F5'),
         emissive: new THREE.Color('#9B87F5'),
@@ -247,7 +261,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
         metalness: 0.24,
         roughness: 0.14,
         flatShading: true,
-        transparent: true,
+        transparent: false,
+        depthWrite: true,
         opacity: 1,
       })
     );
@@ -264,7 +279,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
 
   // Stationary 12-o'clock sleek faceted architectural fiducial needle
   const pointerGeo = trackGeo(new THREE.ConeGeometry(0.032, 0.21, 4));
-  const pointerMat = trackMat(
+  const pointerMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0xeceaf4,
       emissive: new THREE.Color('#C4B5FD'),
@@ -272,7 +287,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       metalness: 0.85,
       roughness: 0.18,
       flatShading: true,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -284,15 +300,16 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   // ---------------------------------------------------------------------------
   // 5. Fine Inner Gimbal, Vernier Arc & Architectural Reticle Hub
   // ---------------------------------------------------------------------------
-  const gimbalRingGeo = trackGeo(new THREE.TorusGeometry(1.24, 0.026, 20, 96));
-  const gimbalMat = trackMat(
+  const gimbalRingGeo = trackGeo(new THREE.TorusGeometry(1.24, 0.026, 12, 56));
+  const gimbalMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0x26243d,
       metalness: 0.9,
       roughness: 0.28,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.12, 0.12),
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -300,15 +317,16 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   gimbalGroup.add(gimbalRingMesh);
 
   // Recessed smoked-obsidian dial disc (r < 0.92)
-  const dialDiscGeo = trackGeo(new THREE.CylinderGeometry(0.88, 0.92, 0.04, 64));
-  const dialDiscMat = trackMat(
+  const dialDiscGeo = trackGeo(new THREE.CylinderGeometry(0.88, 0.92, 0.04, 40));
+  const dialDiscMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0x121222,
       metalness: 0.85,
       roughness: 0.38,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.08, 0.08),
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -318,8 +336,9 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   innerGimbalGroup.add(dialDiscMesh);
 
   // Delicate concentric hairline calibration rings with subtle Z-step spacing (0.018)
-  const outerReticleGeo = trackGeo(new THREE.TorusGeometry(0.62, 0.008, 12, 64));
-  const innerReticleGeo = trackGeo(new THREE.TorusGeometry(0.34, 0.007, 12, 48));
+  const outerReticleGeo = trackGeo(new THREE.TorusGeometry(0.62, 0.008, 8, 40));
+  const innerReticleGeo = trackGeo(new THREE.TorusGeometry(0.34, 0.007, 8, 32));
+  // Permanently translucent reticle markings (never sets depthWrite = true)
   const reticleMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x9d9ab5,
@@ -328,6 +347,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       metalness: 0.85,
       roughness: 0.28,
       transparent: true,
+      depthWrite: false,
       opacity: 0.72,
     })
   );
@@ -349,19 +369,17 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     innerGimbalGroup.add(tick);
   }
 
-  // Central dark smoked amethyst glass cabochon jewel + machined titanium bezel collar
-  const cabochonGeo = trackGeo(new THREE.SphereGeometry(0.115, 32, 24));
-  const cabochonMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+  // Central dark smoked amethyst metallic cabochon jewel + machined titanium bezel collar
+  const cabochonGeo = trackGeo(new THREE.SphereGeometry(0.115, 20, 14));
+  const cabochonMat = trackSolidMat(
+    new THREE.MeshStandardMaterial({
       color: 0x2d1f5c,
       emissive: new THREE.Color('#6E56CF'),
-      emissiveIntensity: 0.22,
-      metalness: 0.12,
-      roughness: 0.10,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.12,
-      ior: 1.52,
-      transparent: true,
+      emissiveIntensity: 0.26,
+      metalness: 0.82,
+      roughness: 0.18,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -370,21 +388,22 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   cabochonMesh.scale.set(1, 1, 0.42);
   innerGimbalGroup.add(cabochonMesh);
 
-  const bezelCollarGeo = trackGeo(new THREE.TorusGeometry(0.125, 0.014, 16, 48));
+  const bezelCollarGeo = trackGeo(new THREE.TorusGeometry(0.125, 0.014, 10, 32));
   const bezelCollarMesh = new THREE.Mesh(bezelCollarGeo, titaniumMat);
   bezelCollarMesh.position.z = -0.048;
   innerGimbalGroup.add(bezelCollarMesh);
 
   // Slender iris-accented partial vernier arc inside the gimbal
-  const vernierArcGeo = trackGeo(new THREE.TorusGeometry(1.04, 0.015, 16, 84, Math.PI * 1.35));
-  const vernierMat = trackMat(
+  const vernierArcGeo = trackGeo(new THREE.TorusGeometry(1.04, 0.015, 10, 48, Math.PI * 1.35));
+  const vernierMat = trackSolidMat(
     new THREE.MeshStandardMaterial({
       color: 0x9b87f5,
       emissive: new THREE.Color('#6E56CF'),
       emissiveIntensity: 0.55,
       metalness: 0.72,
       roughness: 0.2,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     })
   );
@@ -415,10 +434,13 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   bottomPin.rotation.set(0, Math.PI * 0.25, 0);
   gimbalGroup.add(bottomPin);
 
-  // Reusable colors for smooth active jewel highlight
+  // Reusable colors and dirty-tracking state for zero idle property churn
   const baseJewelColor = new THREE.Color('#9B87F5');
   const activeJewelColor = new THREE.Color('#C4B5FD');
   const workColor = new THREE.Color();
+  let lastAlpha = -1;
+  let lastOpaque: boolean | null = null;
+  const lastJewelWeights = [-1, -1, -1, -1];
 
   // ---------------------------------------------------------------------------
   // Choreography Update
@@ -473,45 +495,67 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     root.scale.setScalar(finalScale);
     root.position.set(0, isMobile ? 0.70 : 0.08, lerp(-0.35, 0, enterT));
 
-    // Toggle depthWrite so a fading ring never writes invisible depth holes into Scene 3
-    const writeDepth = alpha > 0.92;
-    for (const mat of materials) {
-      mat.depthWrite = writeDepth;
+    // Keep solid materials cleanly opaque during plateau (alpha >= 0.995),
+    // and never toggle depthWrite on always-translucent glassMat / reticleMat.
+    const isOpaque = alpha >= 0.995;
+    const effectiveAlpha = isOpaque ? 1 : alpha;
+    const alphaChanged = Math.abs(effectiveAlpha - lastAlpha) > 1e-4;
+
+    if (isOpaque !== lastOpaque) {
+      for (const mat of solidMaterials) {
+        mat.transparent = !isOpaque;
+        mat.depthWrite = isOpaque;
+      }
+      lastOpaque = isOpaque;
     }
 
-    // Apply opacity dissolve across all materials
-    titaniumMat.opacity = alpha;
-    trimMat.opacity = alpha;
-    trimMat.emissiveIntensity = 0.45 * alpha;
-    glassMat.opacity = alpha;
-    glassMat.transmission = 0.65 * alpha;
-    tickMat.opacity = alpha;
-    pointerMat.opacity = alpha;
-    pointerMat.emissiveIntensity = 0.55 * alpha;
-    gimbalMat.opacity = alpha;
-    dialDiscMat.opacity = alpha;
-    reticleMat.opacity = 0.72 * alpha;
-    reticleMat.emissiveIntensity = 0.24 * alpha;
-    cabochonMat.opacity = alpha;
-    cabochonMat.emissiveIntensity = 0.22 * alpha;
-    vernierMat.opacity = alpha;
-    vernierMat.emissiveIntensity = 0.55 * alpha;
+    if (alphaChanged) {
+      titaniumMat.opacity = effectiveAlpha;
+      trimMat.opacity = effectiveAlpha;
+      trimMat.emissiveIntensity = 0.45 * effectiveAlpha;
+      glassMat.opacity = 0.56 * effectiveAlpha;
+      glassMat.emissiveIntensity = 0.14 * effectiveAlpha;
+      tickMat.opacity = effectiveAlpha;
+      pointerMat.opacity = effectiveAlpha;
+      pointerMat.emissiveIntensity = 0.55 * effectiveAlpha;
+      gimbalMat.opacity = effectiveAlpha;
+      dialDiscMat.opacity = effectiveAlpha;
+      reticleMat.opacity = 0.72 * effectiveAlpha;
+      reticleMat.emissiveIntensity = 0.24 * effectiveAlpha;
+      cabochonMat.opacity = effectiveAlpha;
+      cabochonMat.emissiveIntensity = 0.26 * effectiveAlpha;
+      vernierMat.opacity = effectiveAlpha;
+      vernierMat.emissiveIntensity = 0.55 * effectiveAlpha;
+      lastAlpha = effectiveAlpha;
+    }
 
     // Highlight active milestone jewel as it aligns with the front-camera index
+    const pulseWave = 0.14 + 0.04 * Math.sin(time * 2.6);
     for (let i = 0; i < 4; i++) {
       const dist = Math.abs(milestoneIndex - i);
       const activeWeight = clamp01(1 - dist * 1.45);
+      const weightChanged = Math.abs(activeWeight - lastJewelWeights[i]) > 1e-4;
+
+      if (activeWeight === 0 && !weightChanged && !alphaChanged) {
+        continue;
+      }
+
       const mat = jewelMats[i];
       const mesh = jewelMeshes[i];
 
-      workColor.copy(baseJewelColor).lerp(activeJewelColor, activeWeight);
-      mat.color.copy(workColor);
-      mat.emissive.copy(workColor);
-      mat.emissiveIntensity = lerp(0.35, 0.95, activeWeight) * alpha;
-      mat.opacity = alpha;
+      if (weightChanged || alphaChanged) {
+        workColor.copy(baseJewelColor).lerp(activeJewelColor, activeWeight);
+        mat.color.copy(workColor);
+        mat.emissive.copy(workColor);
+        mat.emissiveIntensity = lerp(0.35, 0.95, activeWeight) * effectiveAlpha;
+        mat.opacity = effectiveAlpha;
+        lastJewelWeights[i] = activeWeight;
+      }
 
-      const pulse = 1 + activeWeight * (0.14 + 0.04 * Math.sin(time * 2.6));
-      mesh.scale.set(0.92 * pulse, 1.0 * pulse, 1.28 * pulse);
+      if (activeWeight > 0 || weightChanged) {
+        const pulse = 1 + activeWeight * pulseWave;
+        mesh.scale.set(0.92 * pulse, 1.0 * pulse, 1.28 * pulse);
+      }
     }
   }
 

@@ -4,10 +4,7 @@ export interface StudioRig {
   envMap: THREE.Texture;
   keyRim: THREE.DirectionalLight;
   counterRim: THREE.DirectionalLight;
-  fillLight: THREE.DirectionalLight;
-  lowerRim: THREE.DirectionalLight;
   cursorLight: THREE.PointLight;
-  ambient: THREE.HemisphereLight;
   updatePointer(smoothX: number, smoothY: number): void;
   updateAtmosphere(scene: THREE.Scene, progress: number): void;
   dispose(): void;
@@ -27,21 +24,24 @@ const ATMOSPHERE_STOPS: readonly AtmosphereStop[] = [
   { progress: 1.0, color: new THREE.Color('#080810'), fogDensity: 0.022 },
 ];
 
+// Pre-allocated scratch color so per-frame atmosphere sampling allocates nothing.
 const _scratchColor = new THREE.Color();
 
 function createEmissiveStrip(
+  geometry: THREE.PlaneGeometry,
   width: number,
   height: number,
   hex: string,
   intensity: number
 ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
-  const geometry = new THREE.PlaneGeometry(width, height);
   const material = new THREE.MeshBasicMaterial({
     color: new THREE.Color(hex).multiplyScalar(intensity),
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  return new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.set(width, height, 1);
+  return mesh;
 }
 
 function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
@@ -79,61 +79,66 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
   rightWallRib.position.set(11.2, 0, 0);
   studioScene.add(rightWallRib);
 
+  // Single unit PlaneGeometry shared across all emissive softbox strips via mesh.scale.
+  const stripGeo = new THREE.PlaneGeometry(1, 1);
+  disposableGeometries.push(stripGeo);
+
+  const addStrip = (
+    width: number,
+    height: number,
+    hex: string,
+    intensity: number
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> => {
+    const strip = createEmissiveStrip(stripGeo, width, height, hex, intensity);
+    studioScene.add(strip);
+    disposableMaterials.push(strip.material);
+    return strip;
+  };
+
   // 1. Overhead cool mist pearl strip (#ECEAF4, modest HDR intensity 3.2).
-  const overheadStrip = createEmissiveStrip(14, 3.2, '#ECEAF4', 3.2);
+  const overheadStrip = addStrip(14, 3.2, '#ECEAF4', 3.2);
   overheadStrip.position.set(0, 7.2, -1.0);
   overheadStrip.rotation.x = Math.PI / 2;
-  studioScene.add(overheadStrip);
-  disposableGeometries.push(overheadStrip.geometry);
-  disposableMaterials.push(overheadStrip.material);
 
   // 2. Left smoked amethyst vertical strip (#6E56CF, intensity 2.8).
-  const leftAmethystStrip = createEmissiveStrip(3.2, 10.5, '#6E56CF', 2.8);
+  const leftAmethystStrip = addStrip(3.2, 10.5, '#6E56CF', 2.8);
   leftAmethystStrip.position.set(-9.2, 1.0, -1.6);
   leftAmethystStrip.rotation.y = Math.PI / 2.2;
-  studioScene.add(leftAmethystStrip);
-  disposableGeometries.push(leftAmethystStrip.geometry);
-  disposableMaterials.push(leftAmethystStrip.material);
 
   // 3. Right soft violet-silver rim strip (#C4B5FD, intensity 3.6).
-  const rightRimStrip = createEmissiveStrip(2.8, 11.0, '#C4B5FD', 3.6);
+  const rightRimStrip = addStrip(2.8, 11.0, '#C4B5FD', 3.6);
   rightRimStrip.position.set(9.2, 1.6, -2.4);
   rightRimStrip.rotation.y = -Math.PI / 2.3;
-  studioScene.add(rightRimStrip);
-  disposableGeometries.push(rightRimStrip.geometry);
-  disposableMaterials.push(rightRimStrip.material);
 
   // 4. Broad front-quarter studio bounce/diffuser panels so metallic obsidian faces
   //    reflect sculptural obsidian-indigo gradients instead of black void.
-  const frontLeftDiffuser = createEmissiveStrip(10.5, 11.5, '#3f3a70', 2.7);
+  const frontLeftDiffuser = addStrip(10.5, 11.5, '#3f3a70', 2.7);
   frontLeftDiffuser.position.set(-7.2, 0.8, 8.6);
   frontLeftDiffuser.lookAt(0, 0.4, 0);
-  studioScene.add(frontLeftDiffuser);
-  disposableGeometries.push(frontLeftDiffuser.geometry);
-  disposableMaterials.push(frontLeftDiffuser.material);
 
-  const frontRightDiffuser = createEmissiveStrip(10.5, 11.5, '#4b457d', 2.8);
+  const frontRightDiffuser = addStrip(10.5, 11.5, '#4b457d', 2.8);
   frontRightDiffuser.position.set(7.2, 1.0, 8.6);
   frontRightDiffuser.lookAt(0, 0.4, 0);
-  studioScene.add(frontRightDiffuser);
-  disposableGeometries.push(frontRightDiffuser.geometry);
-  disposableMaterials.push(frontRightDiffuser.material);
 
   // Subtle oblique silver-lavender softbox for bevel sheen gradients.
-  const obliqueSoftbox = createEmissiveStrip(5.0, 6.5, '#9d9ab5', 1.5);
+  const obliqueSoftbox = addStrip(5.0, 6.5, '#9d9ab5', 1.5);
   obliqueSoftbox.position.set(4.5, 2.2, 8.5);
   obliqueSoftbox.lookAt(0, 0, 0);
-  studioScene.add(obliqueSoftbox);
-  disposableGeometries.push(obliqueSoftbox.geometry);
-  disposableMaterials.push(obliqueSoftbox.material);
 
-  // 5. Lower deep midnight indigo bounce plane (#18142C, intensity 1.1).
-  const lowerBounce = createEmissiveStrip(16, 16, '#18142C', 1.1);
+  // 5. Consolidated cool indigo / silver-lavender fill softbox (replaces dynamic fillLight).
+  const coolIndigoFillStrip = addStrip(7.5, 6.2, '#9a96c4', 1.95);
+  coolIndigoFillStrip.position.set(-3.2, 3.2, 8.8);
+  coolIndigoFillStrip.lookAt(0, 0, 0);
+
+  // 6. Consolidated soft lower smoked-amethyst rim kicker (replaces dynamic lowerRim).
+  const lowerRimStrip = addStrip(8.5, 4.2, '#6E56CF', 2.1);
+  lowerRimStrip.position.set(2.4, -5.8, 6.4);
+  lowerRimStrip.lookAt(0, 0, 0);
+
+  // 7. Lower deep midnight indigo bounce plane (#18142C) providing diffuse hemisphere floor return.
+  const lowerBounce = addStrip(16, 16, '#18142C', 1.35);
   lowerBounce.position.set(0, -6.8, 0);
   lowerBounce.rotation.x = -Math.PI / 2;
-  studioScene.add(lowerBounce);
-  disposableGeometries.push(lowerBounce.geometry);
-  disposableMaterials.push(lowerBounce.material);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const pmremTarget = pmremGenerator.fromScene(studioScene, 0.035);
@@ -165,7 +170,7 @@ function sampleAtmosphere(
       const linearT = Math.max(0, Math.min(1, (clamped - start.progress) / span));
       const smoothT = linearT * linearT * (3 - 2 * linearT);
 
-      targetColor.copy(start.color).lerp(end.color, smoothT);
+      targetColor.lerpColors(start.color, end.color, smoothT);
       return start.fogDensity + (end.fogDensity - start.fogDensity) * smoothT;
     }
   }
@@ -182,27 +187,28 @@ export function createStudioRig(
   const { pmremTarget, envMap } = buildStudioEnvironment(renderer);
 
   scene.environment = envMap;
-  scene.environmentIntensity = 1.15;
+  // Slightly lifted to preserve diffuse hemisphere irradiance from consolidated PMREM strips.
+  scene.environmentIntensity = 1.25;
 
   const initialBg = new THREE.Color('#07070D');
   const initialFog = new THREE.FogExp2(0x07070d, ATMOSPHERE_STOPS[0].fogDensity);
   scene.background = initialBg;
   scene.fog = initialFog;
 
-  // Key rim directional light from high rear-right casting soft shadows.
+  // Key rim directional light from high rear-right casting tight soft shadows.
   const keyRim = new THREE.DirectionalLight(0xd8ceff, 2.4);
   keyRim.position.set(5, 6, -4);
   keyRim.castShadow = true;
-  keyRim.shadow.mapSize.set(2048, 2048);
+  keyRim.shadow.mapSize.set(1024, 1024);
   keyRim.shadow.camera.near = 1;
-  keyRim.shadow.camera.far = 26;
-  keyRim.shadow.camera.left = -7;
-  keyRim.shadow.camera.right = 7;
-  keyRim.shadow.camera.top = 7;
-  keyRim.shadow.camera.bottom = -7;
+  keyRim.shadow.camera.far = 20;
+  keyRim.shadow.camera.left = -4;
+  keyRim.shadow.camera.right = 4;
+  keyRim.shadow.camera.top = 4;
+  keyRim.shadow.camera.bottom = -4;
   keyRim.shadow.bias = -0.0005;
   keyRim.shadow.normalBias = 0.02;
-  keyRim.shadow.radius = 3;
+  keyRim.shadow.camera.updateProjectionMatrix();
   scene.add(keyRim);
 
   // Smoked amethyst counter-rim from left-rear.
@@ -210,46 +216,75 @@ export function createStudioRig(
   counterRim.position.set(-6, 2.5, -3.5);
   scene.add(counterRim);
 
-  // Controlled cool silver-lavender fill so lower-left chamfers separate cleanly from void.
-  const fillLight = new THREE.DirectionalLight(0xb8b4d4, 1.35);
-  fillLight.position.set(-2.2, 2.4, 6.5);
-  scene.add(fillLight);
-
-  // Subtle lower rim kicker to separate the bottom third and lower bevels from void.
-  const lowerRim = new THREE.DirectionalLight(0x6e56cf, 1.25);
-  lowerRim.position.set(1.5, -4.2, 4.2);
-  scene.add(lowerRim);
-
-  // Subtle hemisphere bounce between midnight violet sky and obsidian floor.
-  const ambient = new THREE.HemisphereLight(0x231d42, 0x07070d, 0.55);
-  scene.add(ambient);
-
   // Interactive soft violet-silver cursor light offset from optical axis for delicate rim shimmer.
   const cursorLight = new THREE.PointLight(0xc4b5fd, 1.5, 14, 1.8);
   cursorLight.position.set(1.6, 1.1, 4.4);
   scene.add(cursorLight);
 
+  let lastPointerX = Number.NaN;
+  let lastPointerY = Number.NaN;
+
   const updatePointer = (smoothX: number, smoothY: number): void => {
     const safeX = Number.isFinite(smoothX) ? smoothX : 0;
     const safeY = Number.isFinite(smoothY) ? smoothY : 0;
+    if (
+      Math.abs(safeX - lastPointerX) < 1e-4 &&
+      Math.abs(safeY - lastPointerY) < 1e-4
+    ) {
+      return;
+    }
+
+    lastPointerX = safeX;
+    lastPointerY = safeY;
     cursorLight.position.set(safeX * 3.5 + 1.6, safeY * 2.2 + 1.1, 4.4);
   };
 
+  let lastAtmosphereP = Number.NaN;
+  let lastBgHex = -1;
+  let lastAtmosphereScene: THREE.Scene | null = null;
+
   const updateAtmosphere = (targetScene: THREE.Scene, progress: number): void => {
-    const density = sampleAtmosphere(progress, _scratchColor);
+    const safeProgress = Number.isFinite(progress)
+      ? Math.max(0, Math.min(1, progress))
+      : 0;
+
+    if (
+      targetScene === lastAtmosphereScene &&
+      Math.abs(safeProgress - lastAtmosphereP) < 1e-4
+    ) {
+      return;
+    }
+
+    if (targetScene !== lastAtmosphereScene) {
+      lastBgHex = -1;
+      lastAtmosphereScene = targetScene;
+    }
+    lastAtmosphereP = safeProgress;
+
+    const density = sampleAtmosphere(safeProgress, _scratchColor);
+    const nextHex = _scratchColor.getHex();
 
     if (targetScene.background instanceof THREE.Color) {
-      targetScene.background.copy(_scratchColor);
+      if (nextHex !== lastBgHex) {
+        targetScene.background.copy(_scratchColor);
+      }
     } else {
-      targetScene.background = _scratchColor.clone();
+      initialBg.copy(_scratchColor);
+      targetScene.background = initialBg;
     }
 
     if (targetScene.fog instanceof THREE.FogExp2) {
-      targetScene.fog.color.copy(_scratchColor);
+      if (nextHex !== lastBgHex) {
+        targetScene.fog.color.copy(_scratchColor);
+      }
       targetScene.fog.density = density;
     } else {
-      targetScene.fog = new THREE.FogExp2(_scratchColor.getHex(), density);
+      initialFog.color.copy(_scratchColor);
+      initialFog.density = density;
+      targetScene.fog = initialFog;
     }
+
+    lastBgHex = nextHex;
   };
 
   const dispose = (): void => {
@@ -257,25 +292,21 @@ export function createStudioRig(
       scene.environment = null;
     }
 
-    keyRim.shadow.map?.dispose();
-    const lights: THREE.Light[] = [keyRim, counterRim, fillLight, lowerRim, cursorLight, ambient];
+    const lights: THREE.Light[] = [keyRim, counterRim, cursorLight];
     for (const light of lights) {
       scene.remove(light);
       light.dispose();
     }
 
+    // Disposing pmremTarget also disposes pmremTarget.texture (envMap).
     pmremTarget.dispose();
-    envMap.dispose();
   };
 
   return {
     envMap,
     keyRim,
     counterRim,
-    fillLight,
-    lowerRim,
     cursorLight,
-    ambient,
     updatePointer,
     updateAtmosphere,
     dispose,

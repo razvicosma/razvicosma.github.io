@@ -62,26 +62,61 @@ function wireMagneticHover(cvRoot: HTMLElement): void {
   const maxOffset = 4.5;
 
   targets.forEach((el) => {
-    const resetTransform = (): void => {
-      el.style.transform = 'translate3d(0,0,0)';
-    };
+    let cachedRect: DOMRect | null = null;
+    let rafId = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
 
-    el.addEventListener('mousemove', (event: MouseEvent) => {
-      if (!finePointerMq.matches || reducedMotionMq.matches) {
-        resetTransform();
-        return;
-      }
+    const applyTransform = (): void => {
+      rafId = 0;
+      if (!cachedRect || cachedRect.width === 0 || cachedRect.height === 0) return;
 
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-
-      const nx = clamp((event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2), -1, 1);
-      const ny = clamp((event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2), -1, 1);
+      const nx = clamp((lastClientX - (cachedRect.left + cachedRect.width / 2)) / (cachedRect.width / 2), -1, 1);
+      const ny = clamp((lastClientY - (cachedRect.top + cachedRect.height / 2)) / (cachedRect.height / 2), -1, 1);
       const dx = clamp(nx * maxOffset, -5, 5);
       const dy = clamp(ny * maxOffset, -5, 5);
 
       el.style.transform = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0)`;
+    };
+
+    const resetTransform = (): void => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      cachedRect = null;
+      el.classList.remove('is-magnetic-tracking');
+      el.style.transitionProperty = '';
+      el.style.transform = '';
+    };
+
+    el.addEventListener('mouseenter', () => {
+      if (!finePointerMq.matches || reducedMotionMq.matches) return;
+      cachedRect = el.getBoundingClientRect();
+      el.classList.add('is-magnetic-tracking');
+      el.style.transitionProperty = 'background-color, border-color, color';
     });
+
+    el.addEventListener(
+      'mousemove',
+      (event: MouseEvent) => {
+        if (!finePointerMq.matches || reducedMotionMq.matches) {
+          resetTransform();
+          return;
+        }
+        if (!cachedRect) {
+          cachedRect = el.getBoundingClientRect();
+          el.classList.add('is-magnetic-tracking');
+          el.style.transitionProperty = 'background-color, border-color, color';
+        }
+        lastClientX = event.clientX;
+        lastClientY = event.clientY;
+        if (rafId === 0) {
+          rafId = window.requestAnimationFrame(applyTransform);
+        }
+      },
+      { passive: true }
+    );
 
     el.addEventListener('mouseleave', resetTransform);
     el.addEventListener('blur', resetTransform);
@@ -142,14 +177,18 @@ export function initInteractions(cvRoot: HTMLElement, onOpenProject: (projectId:
       const filterValue = (btn.dataset.timelineFilter ?? 'all').trim().toLowerCase();
 
       timelineFilters.forEach((filterBtn) => {
-        filterBtn.setAttribute('aria-pressed', filterBtn === btn ? 'true' : 'false');
+        const isSelected = filterBtn === btn;
+        filterBtn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        filterBtn.classList.toggle('is-active', isSelected);
       });
 
       timelineEntries.forEach((entry) => {
         const kind = (entry.dataset.kind ?? '').trim().toLowerCase();
         const visible = filterValue === 'all' || kind === filterValue;
-        entry.hidden = !visible;
-        entry.style.display = visible ? '' : 'none';
+        const shouldHide = !visible;
+        if (entry.hidden !== shouldHide) {
+          entry.hidden = shouldHide;
+        }
       });
     });
   });
@@ -190,7 +229,9 @@ export function initInteractions(cvRoot: HTMLElement, onOpenProject: (projectId:
       const normalizedFilter = rawFilter.toLowerCase();
 
       projectFilters.forEach((filterBtn) => {
-        filterBtn.setAttribute('aria-pressed', filterBtn === btn ? 'true' : 'false');
+        const isSelected = filterBtn === btn;
+        filterBtn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        filterBtn.classList.toggle('is-active', isSelected);
       });
 
       let visibleCount = 0;
@@ -200,8 +241,10 @@ export function initInteractions(cvRoot: HTMLElement, onOpenProject: (projectId:
           normalizedFilter === 'all' ||
           category === rawFilter ||
           category.toLowerCase() === normalizedFilter;
-        entry.hidden = !visible;
-        entry.style.display = visible ? '' : 'none';
+        const shouldHide = !visible;
+        if (entry.hidden !== shouldHide) {
+          entry.hidden = shouldHide;
+        }
         if (visible) {
           visibleCount += 1;
         }

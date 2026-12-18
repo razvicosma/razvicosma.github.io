@@ -196,6 +196,9 @@
 
 .cv-section {
   margin-top: clamp(4rem, 7vw, 6rem);
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
 }
 
 .cv-section-header {
@@ -1014,6 +1017,7 @@
    -------------------------------------------------------------------------- */
 body.modal-open {
   overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 #project-modal-root {
@@ -1025,9 +1029,7 @@ body.modal-open {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(7, 7, 13, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(7, 7, 13, 0.92);
 }
 
 .project-modal {
@@ -1039,6 +1041,7 @@ body.modal-open {
   width: min(720px, calc(100vw - 1.5rem));
   max-height: 90dvh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   background: var(--midnight-indigo);
   color: var(--mist-pearl);
@@ -1490,5 +1493,11 @@ body.modal-open {
   .project-modal-backdrop,
   .project-modal {
     animation: none;
+  }
+}
+
+@media print {
+  .cv-section {
+    content-visibility: visible !important;
   }
 }
