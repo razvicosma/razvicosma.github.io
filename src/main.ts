@@ -24,26 +24,54 @@ declare global {
 
 const ARC_CIRCUMFERENCE = 2 * Math.PI * 52; // ~326.73
 
+interface LoaderElements {
+  loader: HTMLElement | null;
+  percent: HTMLElement | null;
+  label: HTMLElement | null;
+  arc: HTMLElement | null;
+}
+
+let cachedLoaderEls: LoaderElements | null = null;
+let lastLoaderPercent = -1;
+let lastLoaderLabel = '';
+
+function getLoaderElements(): LoaderElements {
+  if (!cachedLoaderEls) {
+    cachedLoaderEls = {
+      loader: document.getElementById('loader'),
+      percent: document.getElementById('loader-percent'),
+      label: document.getElementById('loader-label'),
+      arc: document.getElementById('loader-arc'),
+    };
+  }
+  return cachedLoaderEls;
+}
+
 function setLoaderProgress(percent: number, label: string): void {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  const percentEl = document.getElementById('loader-percent');
-  const labelEl = document.getElementById('loader-label');
-  const arcEl = document.getElementById('loader-arc');
+  const els = getLoaderElements();
 
-  if (percentEl) {
-    percentEl.textContent = String(clamped).padStart(3, '0');
+  if (clamped !== lastLoaderPercent) {
+    lastLoaderPercent = clamped;
+    if (els.percent) {
+      els.percent.textContent = String(clamped).padStart(3, '0');
+    }
+    if (els.arc) {
+      const offset = ARC_CIRCUMFERENCE * (1 - clamped / 100);
+      els.arc.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    }
   }
-  if (labelEl) {
-    labelEl.textContent = label;
-  }
-  if (arcEl) {
-    const offset = ARC_CIRCUMFERENCE * (1 - clamped / 100);
-    arcEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
+
+  if (label !== lastLoaderLabel) {
+    lastLoaderLabel = label;
+    if (els.label) {
+      els.label.textContent = label;
+    }
   }
 }
 
 function dismissLoader(): void {
-  const loader = document.getElementById('loader');
+  const { loader } = getLoaderElements();
   if (loader) {
     loader.classList.add('is-loaded');
   }
@@ -115,11 +143,14 @@ async function bootstrap(): Promise<void> {
   const replayBtn = document.getElementById('replay-film-btn');
 
   const scrollToCV = (): void => {
-    cvRoot.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
+    const top = Math.max(0, cvRoot.getBoundingClientRect().top + window.scrollY);
+    window.scrollTo({ top, behavior });
   };
 
   const scrollToTop = (): void => {
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: 0, behavior });
   };
 
   const eagerDecodeImages = async (): Promise<void> => {
@@ -167,9 +198,22 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('beforeprint', () => {
     void eagerDecodeImages();
   });
-  window.addEventListener('afterprint', () => ScrollTrigger.refresh());
+
+  let printRefreshPending = false;
+  let lastPrintRefreshAt = -Infinity;
+  const schedulePrintExitRefresh = (): void => {
+    const now = performance.now();
+    if (printRefreshPending || now - lastPrintRefreshAt < 250) return;
+    printRefreshPending = true;
+    requestAnimationFrame(() => {
+      printRefreshPending = false;
+      lastPrintRefreshAt = performance.now();
+      ScrollTrigger.refresh();
+    });
+  };
+  window.addEventListener('afterprint', schedulePrintExitRefresh);
   window.matchMedia('print').addEventListener('change', (e) => {
-    if (!e.matches) ScrollTrigger.refresh();
+    if (!e.matches) schedulePrintExitRefresh();
   });
 
   // Initialize WebGL Film Engine if enabled
@@ -221,62 +265,131 @@ async function bootstrap(): Promise<void> {
   if (engine) {
     engine.setProgress(0);
 
-    // Smooth pointer tracking for subtle rim light & parallax
-    const handlePointerMove = (e: PointerEvent): void => {
+    // Smooth pointer tracking for subtle rim light & parallax (coalesced to rAF)
+    let pointerRaf = 0;
+    let pendingPointerX = 0;
+    let pendingPointerY = 0;
+
+    const flushPointerMove = (): void => {
+      pointerRaf = 0;
       if (!engine || isPaused) return;
-      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      const nx = (pendingPointerX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = -((pendingPointerY / Math.max(1, window.innerHeight)) * 2 - 1);
       engine.setPointer(nx, ny, true);
     };
+
+    const handlePointerMove = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch' || !engine || isPaused) return;
+      pendingPointerX = e.clientX;
+      pendingPointerY = e.clientY;
+      if (pointerRaf === 0) {
+        pointerRaf = requestAnimationFrame(flushPointerMove);
+      }
+    };
+
     const handlePointerLeave = (): void => {
+      if (pointerRaf !== 0) {
+        cancelAnimationFrame(pointerRaf);
+        pointerRaf = 0;
+      }
       engine?.setPointer(0, 0, false);
     };
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    window.addEventListener('pointerleave', handlePointerLeave, { passive: true });
 
-    // Scrubbed GSAP ScrollTrigger timeline — native scroll never hijacked
-    ScrollTrigger.create({
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    rootEl.addEventListener('pointerleave', handlePointerLeave, { passive: true });
+    window.addEventListener('blur', handlePointerLeave);
+  }
+
+  // Scrubbed GSAP ScrollTrigger timeline — native scroll never hijacked
+  const scrollProxy = { p: 0 };
+  gsap.to(scrollProxy, {
+    p: 1,
+    ease: 'none',
+    scrollTrigger: {
       trigger: filmStage,
       start: 'top top',
       end: 'bottom bottom',
-      scrub: 0.75,
-      onUpdate: (self) => {
-        currentProgress = self.progress;
-        engine?.setProgress(currentProgress);
-        updateFilmHUD(currentProgress, currentHoveredPanel);
-      },
-    });
+      scrub: reducedMotion ? true : 0.65,
+      invalidateOnRefresh: true,
+    },
+    onUpdate: () => {
+      currentProgress = scrollProxy.p;
+      engine?.setProgress(currentProgress);
+      updateFilmHUD(currentProgress, currentHoveredPanel);
+    },
+  });
 
-    // Pause WebGL RAF when #film-stage is scrolled offscreen (inside #cv)
+  if (engine) {
+    // Pause WebGL RAF when #film-stage is offscreen, tab is hidden, or modal is open
+    let stageOffscreen = false;
+    const syncEnginePause = (): void => {
+      const shouldPause = stageOffscreen || document.hidden || modal.isOpen();
+      if (shouldPause === isPaused) return;
+      isPaused = shouldPause;
+      engine?.setPaused(shouldPause);
+    };
+
     const stageObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const offscreen = !entry.isIntersecting;
-          isPaused = offscreen;
-          engine?.setPaused(offscreen);
+          stageOffscreen = !entry.isIntersecting;
         }
+        syncEnginePause();
       },
-      { threshold: 0.01 }
+      { threshold: 0 }
     );
     stageObserver.observe(filmStage);
 
-    // Resize sync
-    let resizeRaf = 0;
-    window.addEventListener('resize', () => {
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
-      resizeRaf = requestAnimationFrame(() => {
-        engine?.resize();
-        ScrollTrigger.refresh();
-      });
+    document.addEventListener('visibilitychange', syncEnginePause);
+
+    const modalObserver = new MutationObserver(syncEnginePause);
+    modalObserver.observe(modalRoot, {
+      attributes: true,
+      attributeFilter: ['data-modal-open'],
     });
+
+    syncEnginePause();
   }
 
-  // Toggle chrome CV mode when #cv enters viewport
+  // Debounced resize sync (ignores minor coarse-pointer URL-bar height wiggles)
+  const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+  let lastViewportW = window.innerWidth;
+  let lastViewportH = window.innerHeight;
+  let resizeTimer: number | undefined;
+
+  window.addEventListener('resize', () => {
+    if (resizeTimer !== undefined) {
+      window.clearTimeout(resizeTimer);
+    }
+    resizeTimer = window.setTimeout(() => {
+      resizeTimer = undefined;
+      const newW = window.innerWidth;
+      const newH = window.innerHeight;
+      const isCoarse = coarsePointerQuery.matches;
+      if (
+        Math.abs(newW - lastViewportW) < 2 &&
+        Math.abs(newH - lastViewportH) < 110 &&
+        isCoarse
+      ) {
+        return;
+      }
+      lastViewportW = newW;
+      lastViewportH = newH;
+      engine?.resize();
+      ScrollTrigger.refresh();
+    }, 150);
+  });
+
+  // Toggle chrome CV mode when #cv enters viewport (dirty-checked on #site-chrome only)
+  let lastIsCvMode: boolean | null = null;
   const cvObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        rootEl.classList.toggle('cv-active', entry.isIntersecting);
-        siteChrome?.classList.toggle('is-cv-mode', entry.isIntersecting);
+        const isCvMode = entry.isIntersecting;
+        if (isCvMode !== lastIsCvMode) {
+          lastIsCvMode = isCvMode;
+          siteChrome?.classList.toggle('is-cv-mode', isCvMode);
+        }
       }
     },
     { rootMargin: '-2% 0px -75% 0px', threshold: 0 }

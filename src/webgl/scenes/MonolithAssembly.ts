@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
-const PARTICLE_COUNT = 4000;
+const PARTICLE_COUNT = 2400;
 const LAMELLA_COUNT = 18;
 
 function clamp01(v: number): number {
@@ -96,7 +96,7 @@ function createShellGeometry(side: 1 | -1): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.14,
     bevelSize: 0.085,
-    bevelSegments: 5,
+    bevelSegments: 2,
     curveSegments: 8,
   });
   // Center along Z and scale Y to ~3.80 units total height including bevels
@@ -110,7 +110,6 @@ function createShellGeometry(side: 1 | -1): THREE.ExtrudeGeometry {
       geometry.scale(1, scaleY, 1);
     }
   }
-  geometry.computeVertexNormals();
   normalizeGeometryUVs(geometry);
   return geometry;
 }
@@ -140,7 +139,6 @@ function createHexCoreGeometry(): THREE.ExtrudeGeometry {
   });
   geometry.translate(0, 0, -1.16);
   geometry.rotateX(Math.PI / 2);
-  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -191,8 +189,7 @@ function createSteppedRingGeometry(
     new THREE.Vector2(innerR + bevel, -halfHeight)
   );
 
-  const geometry = new THREE.LatheGeometry(profile, 64);
-  geometry.computeVertexNormals();
+  const geometry = new THREE.LatheGeometry(profile, 40);
   normalizeGeometryUVs(geometry);
   return geometry;
 }
@@ -214,12 +211,11 @@ function createLamellaGeometry(): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.004,
     bevelSize: 0.008,
-    bevelSegments: 2,
+    bevelSegments: 1,
     curveSegments: 1,
   });
   geometry.translate(0, 0, -0.011);
   geometry.rotateX(Math.PI / 2);
-  geometry.computeVertexNormals();
   normalizeGeometryUVs(geometry);
   return geometry;
 }
@@ -443,7 +439,6 @@ const DISSOLVE_FRAGMENT_SHADER = /* glsl */ `
     vec3 color = mix(electricIris, coolMistPearl, vColorMix);
 
     float alpha = min(sprite.a * vAlpha * 1.15, 1.0);
-    if (alpha < 0.008) discard;
 
     gl_FragColor = vec4(color * alpha, alpha);
   }
@@ -479,8 +474,9 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     normalScale: new THREE.Vector2(0.20, 0.20),
     roughnessMap: textures.brushedRoughness,
     envMapIntensity: 1.6,
-    transparent: false,
+    transparent: true,
     opacity: 1,
+    depthWrite: true,
   });
   materials.push(shellMaterial);
 
@@ -490,34 +486,28 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   shellLeft.name = 'MonolithShellLeft';
   solidGroup.add(shellLeft, shellRight);
 
-  // 2. Refractive Smoked-Amethyst Optical Glass Core + Internal Optical Filament
+  // 2. Smoked-Amethyst Optical Glass Core + Internal Optical Filament (single-pass translucent PBR)
   const hexCoreGeo = createHexCoreGeometry();
   geometries.push(hexCoreGeo);
 
   const glassCoreMaterial = new THREE.MeshPhysicalMaterial({
     color: 0x513fa0,
     emissive: new THREE.Color('#2a1f58'),
-    emissiveIntensity: 0.28,
-    transmission: 0.78,
-    thickness: 0.9,
-    ior: 1.52,
-    roughness: 0.1,
-    attenuationColor: new THREE.Color(0x8b74f5),
-    attenuationDistance: 1.8,
+    emissiveIntensity: 0.32,
+    roughness: 0.12,
+    metalness: 0.08,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
-    sheen: 0.6,
-    sheenColor: new THREE.Color('#9B87F5'),
-    iridescence: 0.35,
-    iridescenceIOR: 1.35,
-    envMapIntensity: 1.8,
-    transparent: false,
-    opacity: 1,
+    envMapIntensity: 1.9,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
   });
   materials.push(glassCoreMaterial);
 
   const glassCore = new THREE.Mesh(hexCoreGeo, glassCoreMaterial);
   glassCore.name = 'OpticalGlassCore';
+  glassCore.renderOrder = 2;
   solidGroup.add(glassCore);
 
   const filamentGeo = new THREE.CylinderGeometry(0.025, 0.025, 2.75, 16);
@@ -529,20 +519,21 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     emissiveIntensity: 0.95,
     roughness: 0.15,
     metalness: 0.1,
-    transparent: false,
+    transparent: true,
     opacity: 1,
+    depthWrite: true,
   });
   materials.push(filamentMaterial);
 
   const opticalFilament = new THREE.Mesh(filamentGeo, filamentMaterial);
   opticalFilament.name = 'OpticalCoreFilament';
+  opticalFilament.renderOrder = 1;
   glassCore.add(opticalFilament);
 
-  // 3. Precision-Lathed Titanium Calibration Rings (3 pure sculpted concentric rings)
+  // 3. Precision-Lathed Titanium Calibration Rings (3 pure sculpted concentric rings, shared top/bottom geo)
   const ringTopGeo = createSteppedRingGeometry(0.45, 0.62, 0.11, false);
   const ringMidGeo = createSteppedRingGeometry(0.49, 0.74, 0.15, true);
-  const ringBotGeo = createSteppedRingGeometry(0.45, 0.62, 0.11, false);
-  geometries.push(ringTopGeo, ringMidGeo, ringBotGeo);
+  geometries.push(ringTopGeo, ringMidGeo);
 
   const ringMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#2b2844'),
@@ -552,8 +543,9 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     normalScale: new THREE.Vector2(0.12, 0.12),
     roughnessMap: textures.brushedRoughness,
     envMapIntensity: 1.3,
-    transparent: false,
+    transparent: true,
     opacity: 1,
+    depthWrite: true,
   });
   materials.push(ringMaterial);
 
@@ -571,7 +563,7 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
 
   const ringTop = buildCalibrationRing('CalibrationRingTop', ringTopGeo, 0.76);
   const ringMid = buildCalibrationRing('CalibrationRingMid', ringMidGeo, 0.0);
-  const ringBot = buildCalibrationRing('CalibrationRingBottom', ringBotGeo, -0.76);
+  const ringBot = buildCalibrationRing('CalibrationRingBottom', ringTopGeo, -0.76);
 
   // 4. Instanced Signal Lamellae (18 sleek dark-metallic + iris-rimmed optical wafers)
   const lamellaGeo = createLamellaGeometry();
@@ -585,15 +577,13 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     emissiveIntensity: 0.08,
     clearcoat: 1.0,
     clearcoatRoughness: 0.14,
-    sheen: 0.7,
-    sheenRoughness: 0.25,
-    sheenColor: new THREE.Color('#9B87F5'),
     normalMap: textures.brushedNormal,
     normalScale: new THREE.Vector2(0.08, 0.08),
     roughnessMap: textures.brushedRoughness,
     envMapIntensity: 1.65,
-    transparent: false,
+    transparent: true,
     opacity: 1,
+    depthWrite: true,
   });
   materials.push(lamellaMaterial);
 
@@ -602,7 +592,28 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   lamellaeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   solidGroup.add(lamellaeMesh);
 
-  // 5. Dissolve Particle Cloud (4,000 facet-bound points -> Scene 3 OCT bounds)
+  // Precomputed static lookup tables for the 18 lamellae
+  const lamellaNormIdx = new Float32Array(LAMELLA_COUNT);
+  const lamellaCosFan = new Float32Array(LAMELLA_COUNT);
+  const lamellaSinFan = new Float32Array(LAMELLA_COUNT);
+  const lamellaYRest = new Float32Array(LAMELLA_COUNT);
+  const lamellaYExplode = new Float32Array(LAMELLA_COUNT);
+  const lamellaFanYaw = new Float32Array(LAMELLA_COUNT);
+  const lamellaRestYawBase = new Float32Array(LAMELLA_COUNT);
+
+  for (let i = 0; i < LAMELLA_COUNT; i++) {
+    const norm = i / (LAMELLA_COUNT - 1) - 0.5;
+    const fanAngle = (i / LAMELLA_COUNT) * Math.PI * 2 + 0.35;
+    lamellaNormIdx[i] = norm;
+    lamellaCosFan[i] = Math.cos(fanAngle);
+    lamellaSinFan[i] = Math.sin(fanAngle);
+    lamellaYRest[i] = norm * 1.64;
+    lamellaYExplode[i] = norm * 2.42;
+    lamellaFanYaw[i] = -fanAngle + Math.PI * 0.5;
+    lamellaRestYawBase[i] = norm * 0.32;
+  }
+
+  // 5. Dissolve Particle Cloud (2,400 facet-bound points -> Scene 3 OCT bounds)
   const identityMat = new THREE.Matrix4();
   const topRingMat = new THREE.Matrix4().makeTranslation(0, 0.76, 0);
   const botRingMat = new THREE.Matrix4().makeTranslation(0, -0.76, 0);
@@ -639,7 +650,7 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       weight: 1.2,
     },
     {
-      geometry: ringBotGeo,
+      geometry: ringTopGeo,
       baseMatrix: botRingMat,
       explodeOffset: new THREE.Vector3(0, -0.58, 0),
       weight: 1.15,
@@ -648,16 +659,15 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
 
   // Include representative lamellae slices in the facet cloud
   for (let i = 0; i < LAMELLA_COUNT; i += 3) {
-    const t = i / (LAMELLA_COUNT - 1) - 0.5;
-    const angle = (i / LAMELLA_COUNT) * Math.PI * 2 + 0.35;
-    const baseMatrix = new THREE.Matrix4().makeTranslation(0, t * 1.64, 0);
+    const t = lamellaNormIdx[i];
+    const baseMatrix = new THREE.Matrix4().makeTranslation(0, lamellaYRest[i], 0);
     facetSources.push({
       geometry: lamellaGeo,
       baseMatrix,
       explodeOffset: new THREE.Vector3(
-        Math.cos(angle) * 1.05,
+        lamellaCosFan[i] * 1.05,
         t * 0.78,
-        Math.sin(angle) * 1.05
+        lamellaSinFan[i] * 1.05
       ),
       weight: 0.85,
     });
@@ -690,8 +700,11 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   dissolvePoints.frustumCulled = false;
   pivotGroup.add(dissolvePoints);
 
-  // Pre-allocated scratch object for zero-GC instanced matrix updates
+  // Pre-allocated scratch object & cached state for zero-GC updates
   const lamellaDummy = new THREE.Object3D();
+  let lastTime = Number.NaN;
+  let lastExplodeT = Number.NaN;
+  let lastIsMobile: boolean | null = null;
 
   function update(
     progress: number,
@@ -710,12 +723,23 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     // Scene 2 radial/vertical deconstruction & 180-degree rotation (p in [0.11, 0.225])
     const explodeT = smootherstep(0.11, 0.225, p);
 
+    if (isMobile !== lastIsMobile) {
+      particleGeo.setDrawRange(0, isMobile ? 1600 : PARTICLE_COUNT);
+    }
+
     // Desktop: generous top/bottom headroom clearing SCROLL TO EXPLORE;
     // Mobile: high & scaled down cleanly so exploded shells clear the 2x2 Scene 2 pillar grid
-    group.position.set(0, isMobile ? 0.92 + 0.14 * explodeT : 0.06, 0);
-    group.scale.setScalar(isMobile ? 0.72 - 0.18 * explodeT : 0.90);
+    if (isMobile) {
+      group.position.set(0, 0.92 + 0.14 * explodeT, 0);
+      group.scale.setScalar(0.72 - 0.18 * explodeT);
+      lastIsMobile = true;
+    } else if (lastIsMobile !== false) {
+      group.position.set(0, 0.06, 0);
+      group.scale.setScalar(0.90);
+      lastIsMobile = false;
+    }
 
-    // Early core + filament fade (0.245-0.285) before shells/rings dissolve to avoid transmission sorting noise
+    // Early core + filament fade (0.245-0.285) before shells/rings dissolve
     const coreFade = 1.0 - smootherstep(0.245, 0.285, p);
     // Transition dissolve into OCT volume stream (p in [0.255, 0.335])
     const dissolveT = smootherstep(0.255, 0.335, p);
@@ -747,19 +771,11 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       const solidScale = 0.88 + 0.12 * solidFade;
       solidGroup.scale.setScalar(solidScale);
 
-      const isDissolving = solidFade < 0.995;
-      if (shellMaterial.transparent !== isDissolving) {
-        shellMaterial.transparent = isDissolving;
-        shellMaterial.needsUpdate = true;
-      }
-      if (ringMaterial.transparent !== isDissolving) {
-        ringMaterial.transparent = isDissolving;
-        ringMaterial.needsUpdate = true;
-      }
-      if (lamellaMaterial.transparent !== isDissolving) {
-        lamellaMaterial.transparent = isDissolving;
-        lamellaMaterial.needsUpdate = true;
-      }
+      // Only toggle depthWrite (gl.depthMask) — never flip .transparent or .needsUpdate
+      const solidDepthWrite = solidFade >= 0.995;
+      shellMaterial.depthWrite = solidDepthWrite;
+      ringMaterial.depthWrite = solidDepthWrite;
+      lamellaMaterial.depthWrite = solidDepthWrite;
 
       shellMaterial.opacity = solidFade;
       shellMaterial.emissiveIntensity = 0.22 * solidFade;
@@ -767,17 +783,14 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       lamellaMaterial.opacity = solidFade;
       lamellaMaterial.emissiveIntensity = 0.08 * solidFade;
 
-      // Keep glassCoreMaterial.transmission = 0.78 fixed and opaque; fade core + filament via scale & early fade
+      // Single-pass smoked-amethyst optical glass core; fade opacity, emissive & scale cleanly
       const coreVisible = coreFade > 0.004;
       glassCore.visible = coreVisible;
       if (coreVisible) {
         glassCore.scale.setScalar(Math.max(0.001, coreFade));
-        glassCoreMaterial.emissiveIntensity = 0.28 * coreFade;
-        const filamentDissolving = coreFade < 0.995;
-        if (filamentMaterial.transparent !== filamentDissolving) {
-          filamentMaterial.transparent = filamentDissolving;
-          filamentMaterial.needsUpdate = true;
-        }
+        glassCoreMaterial.opacity = 0.72 * coreFade;
+        glassCoreMaterial.emissiveIntensity = 0.32 * coreFade;
+        filamentMaterial.depthWrite = coreFade >= 0.995;
         filamentMaterial.opacity = coreFade;
         filamentMaterial.emissiveIntensity = 0.95 * coreFade;
       }
@@ -808,34 +821,44 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       ringBot.rotation.set(0.22 * explodeT, time * 0.16, 0.14 * explodeT);
 
       // Stratum 4: 18 instanced optical lamellae fan outward helically (radius capped at 1.05)
-      for (let i = 0; i < LAMELLA_COUNT; i++) {
-        const normIdx = i / (LAMELLA_COUNT - 1) - 0.5;
-        const fanAngle = (i / LAMELLA_COUNT) * Math.PI * 2 + 0.35;
+      const lamellaeDirty =
+        Math.abs(time - lastTime) >= 1e-5 || Math.abs(explodeT - lastExplodeT) >= 1e-5;
+      if (lamellaeDirty) {
         const lamellaRadius = 1.05 * explodeT;
-        const yRest = normIdx * 1.64;
-        const yExplode = normIdx * 2.42;
-        const yBreath = Math.sin(time * 1.4 + i * 0.45) * 0.014 * (1.0 - explodeT * 0.5);
-
-        lamellaDummy.position.set(
-          Math.cos(fanAngle) * lamellaRadius,
-          yRest + (yExplode - yRest) * explodeT + yBreath,
-          Math.sin(fanAngle) * lamellaRadius
-        );
-
-        const restYaw = normIdx * 0.32 + Math.sin(time * 0.7 + i * 0.25) * 0.04;
-        const fanYaw = -fanAngle + Math.PI * 0.5;
-        lamellaDummy.rotation.set(
-          0.18 + 0.10 * explodeT * Math.cos(fanAngle),
-          restYaw + (fanYaw - restYaw) * explodeT,
-          0.26 * explodeT * Math.sin(fanAngle)
-        );
-
         const bladeScale = 1.0 + 0.22 * explodeT;
-        lamellaDummy.scale.set(bladeScale, 1.0, bladeScale);
-        lamellaDummy.updateMatrix();
-        lamellaeMesh.setMatrixAt(i, lamellaDummy.matrix);
+        const lamellaBreathAmp = 0.014 * (1.0 - explodeT * 0.5);
+        const timeBreath = time * 1.4;
+        const timeYaw = time * 0.7;
+        const rotXExplode = 0.10 * explodeT;
+        const rotZExplode = 0.26 * explodeT;
+
+        for (let i = 0; i < LAMELLA_COUNT; i++) {
+          const cosFan = lamellaCosFan[i];
+          const sinFan = lamellaSinFan[i];
+          const yRest = lamellaYRest[i];
+          const yBreath = Math.sin(timeBreath + i * 0.45) * lamellaBreathAmp;
+
+          lamellaDummy.position.set(
+            cosFan * lamellaRadius,
+            yRest + (lamellaYExplode[i] - yRest) * explodeT + yBreath,
+            sinFan * lamellaRadius
+          );
+
+          const restYaw = lamellaRestYawBase[i] + Math.sin(timeYaw + i * 0.25) * 0.04;
+          lamellaDummy.rotation.set(
+            0.18 + rotXExplode * cosFan,
+            restYaw + (lamellaFanYaw[i] - restYaw) * explodeT,
+            rotZExplode * sinFan
+          );
+
+          lamellaDummy.scale.set(bladeScale, 1.0, bladeScale);
+          lamellaDummy.updateMatrix();
+          lamellaeMesh.setMatrixAt(i, lamellaDummy.matrix);
+        }
+        lamellaeMesh.instanceMatrix.needsUpdate = true;
+        lastTime = time;
+        lastExplodeT = explodeT;
       }
-      lamellaeMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Dissolve particle envelope: ignites around p = 0.245, streams through 0.335, fades by 0.35
@@ -845,6 +868,10 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
 
     dissolvePoints.visible = particleFade > 0.004;
     if (dissolvePoints.visible) {
+      const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+      if (particleMaterial.uniforms.uPixelRatio.value !== dpr) {
+        particleMaterial.uniforms.uPixelRatio.value = dpr;
+      }
       particleMaterial.uniforms.uTime.value = time;
       particleMaterial.uniforms.uExplode.value = explodeT;
       particleMaterial.uniforms.uDissolve.value = dissolveT;

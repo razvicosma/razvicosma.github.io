@@ -298,16 +298,20 @@ function drawOctDrusenDiagram(ctx: CanvasRenderingContext2D): void {
       const x = baseLeft + offsetX + u * baseWidth;
 
       // Drusen dome elevation concentrated around center-left & center-right macular peaks
-      const domeA = 34 * Math.exp(-Math.pow((u - 0.41) / 0.085, 2));
-      const domeB = 22 * Math.exp(-Math.pow((u - 0.62) / 0.075, 2));
-      const domeC = 12 * Math.exp(-Math.pow((u - 0.27) / 0.06, 2));
+      const da = (u - 0.41) / 0.085;
+      const db = (u - 0.62) / 0.075;
+      const dc = (u - 0.27) / 0.06;
+      const domeA = 34 * Math.exp(-(da * da));
+      const domeB = 22 * Math.exp(-(db * db));
+      const domeC = 12 * Math.exp(-(dc * dc));
       const sliceEnvelope = 0.35 + 0.65 * Math.sin(Math.PI * (0.15 + 0.72 * tSlice));
       const microRipple = Math.sin(u * 28 + s * 0.9) * 1.6;
 
       const rpeY = baseY - (domeA + domeB + domeC) * sliceEnvelope + microRipple;
 
       // Inner Limiting Membrane (foveal pit dip)
-      const foveaDip = 20 * Math.exp(-Math.pow((u - 0.5) / 0.14, 2));
+      const df = (u - 0.5) / 0.14;
+      const foveaDip = 20 * Math.exp(-(df * df));
       const ilmY = baseY - 34 + foveaDip * (0.5 + 0.5 * tSlice) + Math.cos(u * 18 + s) * 1.1;
 
       rpePoints.push([x, rpeY]);
@@ -709,9 +713,11 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
     const u = i / sampleCount;
     const x = scopeX + 8 + u * (scopeW - 16);
     const phase = (u * 4.4 + 0.85) % 1;
+    const p0 = (phase - 0.24) / 0.11;
+    const p1 = (phase - 0.48) / 0.14;
     const pulse =
-      Math.exp(-Math.pow((phase - 0.24) / 0.11, 2)) * 20 +
-      Math.exp(-Math.pow((phase - 0.48) / 0.14, 2)) * 8;
+      Math.exp(-(p0 * p0)) * 20 +
+      Math.exp(-(p1 * p1)) * 8;
     const y = plethBaseY - pulse;
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
@@ -1524,14 +1530,57 @@ const PLATE_SPECS: readonly PlateSpec[] = [
   },
 ];
 
-function renderPlateTexture(spec: PlateSpec): THREE.CanvasTexture {
+export interface GalleryPlateOptions {
+  isMobile?: boolean;
+  maxAnisotropy?: number;
+  resolutionScale?: number;
+}
+
+const MOBILE_PLATE_SCALE = 512 / PLATE_WIDTH;
+
+function resolvePlateScale(options: GalleryPlateOptions): number {
+  if (options.resolutionScale !== undefined && Number.isFinite(options.resolutionScale)) {
+    return Math.max(0.5, Math.min(1, options.resolutionScale));
+  }
+  if (options.isMobile !== undefined) {
+    return options.isMobile ? MOBILE_PLATE_SCALE : 1;
+  }
+  if (typeof window !== 'undefined') {
+    const isNarrowViewport = window.innerWidth < 768;
+    const isLowDprTouch =
+      typeof navigator !== 'undefined' &&
+      navigator.maxTouchPoints > 0 &&
+      (window.devicePixelRatio || 1) <= 1.5;
+    if (isNarrowViewport || isLowDprTouch) {
+      return MOBILE_PLATE_SCALE;
+    }
+  }
+  return 1;
+}
+
+function resolvePlateAnisotropy(maxAnisotropy = 4): number {
+  if (!Number.isFinite(maxAnisotropy)) return 4;
+  return Math.max(1, Math.min(4, Math.floor(maxAnisotropy)));
+}
+
+function renderPlateTexture(
+  spec: PlateSpec,
+  options: GalleryPlateOptions = {},
+): THREE.CanvasTexture {
+  const scale = resolvePlateScale(options);
+  const anisotropy = resolvePlateAnisotropy(options.maxAnisotropy);
+
   const canvas = document.createElement('canvas');
-  canvas.width = PLATE_WIDTH;
-  canvas.height = PLATE_HEIGHT;
+  canvas.width = Math.round(PLATE_WIDTH * scale);
+  canvas.height = Math.round(PLATE_HEIGHT * scale);
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error(`Unable to acquire 2D context for gallery plate "${spec.id}"`);
+  }
+
+  if (scale !== 1) {
+    ctx.scale(scale, scale);
   }
 
   createBackdropAndFrame(ctx, spec);
@@ -1539,17 +1588,38 @@ function renderPlateTexture(spec: PlateSpec): THREE.CanvasTexture {
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = anisotropy;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
+
+  const baseDispose = texture.dispose.bind(texture);
+  texture.dispose = () => {
+    baseDispose();
+    canvas.width = 0;
+    canvas.height = 0;
+  };
+
   return texture;
 }
 
-export function createPanelTextures(): Record<string, THREE.CanvasTexture> {
+export function createGalleryPlateTexture(
+  projectId: string,
+  options: GalleryPlateOptions = {},
+): THREE.CanvasTexture {
+  const spec = PLATE_SPECS.find((entry) => entry.id === projectId);
+  if (!spec) {
+    throw new Error(`Unknown gallery plate id "${projectId}"`);
+  }
+  return renderPlateTexture(spec, options);
+}
+
+export function createPanelTextures(
+  options: GalleryPlateOptions = {},
+): Record<string, THREE.CanvasTexture> {
   const textures: Record<string, THREE.CanvasTexture> = {};
   for (const spec of PLATE_SPECS) {
-    textures[spec.id] = renderPlateTexture(spec);
+    textures[spec.id] = renderPlateTexture(spec, options);
   }
   return textures;
 }

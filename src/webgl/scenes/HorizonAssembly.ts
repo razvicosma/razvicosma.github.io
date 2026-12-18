@@ -45,8 +45,8 @@ function createHorizonBladeGeometry(): THREE.ExtrudeGeometry {
     bevelThickness: 0.065,
     bevelSize: 0.055,
     bevelOffset: 0,
-    bevelSegments: 5,
-    curveSegments: 16,
+    bevelSegments: 2,
+    curveSegments: 12,
   });
 
   geometry.translate(0, 0, -0.58);
@@ -83,7 +83,7 @@ function createMonolithFinGeometry(): THREE.ExtrudeGeometry {
     bevelThickness: 0.022,
     bevelSize: 0.018,
     bevelOffset: 0,
-    bevelSegments: 4,
+    bevelSegments: 2,
   });
 
   geom.translate(0, 0, -0.1);
@@ -112,7 +112,7 @@ function createMonolithFinGeometry(): THREE.ExtrudeGeometry {
  * that hugs the monolith fin's front bevel without sub-pixel aliasing.
  */
 function createFrontTrimStripGeometry(): THREE.CylinderGeometry {
-  const geom = new THREE.CylinderGeometry(0.0095, 0.011, 0.74, 12, 6, false);
+  const geom = new THREE.CylinderGeometry(0.0095, 0.011, 0.74, 8, 2, false);
   geom.scale(1.0, 1.0, 0.65);
 
   const pos = geom.getAttribute('position');
@@ -129,8 +129,8 @@ function createFrontTrimStripGeometry(): THREE.CylinderGeometry {
 }
 
 /**
- * Radial alpha mask that smoothly fades to #000000 across r = 0.65..0.92 well inside the
- * inscribed circle so the 180x120 ground mirror plane never exhibits any visible edge or corner.
+ * Radial alpha mask that smoothly fades to #000000 across r = 0.45..0.90 well inside the
+ * inscribed circle so the 60x40 ground mirror plane never exhibits any visible edge or corner.
  */
 export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   const group = new THREE.Group();
@@ -142,18 +142,16 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
 
   // 1. Sculpted wide obsidian-titanium architectural horizon blade
   const bladeGeometry = createHorizonBladeGeometry();
-  const bladeMaterial = new THREE.MeshPhysicalMaterial({
+  const bladeMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0x161528),
     emissive: new THREE.Color(0x090814),
     emissiveIntensity: 0.12,
-    metalness: 0.86,
-    roughness: 0.24,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.22,
+    metalness: 0.88,
+    roughness: 0.19,
     normalMap: textures.brushedNormal,
     normalScale: new THREE.Vector2(0.18, 0.18),
     roughnessMap: textures.brushedRoughness,
-    envMapIntensity: 1.45,
+    envMapIntensity: 1.55,
   });
 
   const bladeMesh = new THREE.Mesh(bladeGeometry, bladeMaterial);
@@ -174,7 +172,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   bladeAnchor.add(spineMesh);
 
   // Light-immune deep obsidian ground plane (zero diffuse/specular glare hotspot or shadow streaks)
-  const apronGeometry = new THREE.PlaneGeometry(180, 120);
+  const apronGeometry = new THREE.PlaneGeometry(60, 40);
   apronGeometry.rotateX(-Math.PI / 2);
   const apronUniforms = {
     uOpacity: { value: 0.96 },
@@ -195,7 +193,6 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
         vec2 centered = (vUv - 0.5) * 2.0;
         float dist = length(centered);
         float alpha = (1.0 - smoothstep(0.45, 0.90, dist)) * uOpacity;
-        if (alpha <= 0.002) discard;
         gl_FragColor = vec4(0.027, 0.027, 0.051, alpha);
       }
     `,
@@ -246,14 +243,11 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
 
         float zStreak = exp(-z * z * 3.8);
 
-        // 7 subtle monolith reflection glints aligned with the compressed fin span
+        // 7 subtle monolith reflection glints aligned with the compressed fin span (analytical nearest-tick Gaussian)
         float tickNorm = vUv.x * 24.0 - 12.0;
-        float prismGlow = 0.0;
-        for (int i = -3; i <= 3; i++) {
-          float tx = float(i) * uTickStep;
-          float dx = (tickNorm - tx) * 4.0;
-          prismGlow += exp(-dx * dx) * 0.24;
-        }
+        float nearestIdx = clamp(floor(tickNorm / uTickStep + 0.5), -3.0, 3.0);
+        float dx = (tickNorm - nearestIdx * uTickStep) * 4.0;
+        float prismGlow = exp(-dx * dx) * 0.24;
 
         float intensity = (zStreak * 0.52 + prismGlow * zStreak) * edgeMask * uIntensity;
         vec3 col = mix(uDeepTint, uTint, zStreak * 0.65);
@@ -278,7 +272,6 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     uniforms: crestBandUniforms,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -310,12 +303,9 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
         float crestGlow = exp(-forwardOffset * forwardOffset * 7.2);
 
         float worldX = vUv.x * 18.0 - 9.0;
-        float finColumn = 0.0;
-        for (int i = -3; i <= 3; i++) {
-          float tx = float(i) * uTickStep;
-          float dx = (worldX - tx) * 4.8;
-          finColumn += exp(-dx * dx) * 0.26;
-        }
+        float nearestIdx = clamp(floor(worldX / uTickStep + 0.5), -3.0, 3.0);
+        float dx = (worldX - nearestIdx * uTickStep) * 4.8;
+        float finColumn = exp(-dx * dx) * 0.26;
 
         float combined = (crestGlow * 0.40 + finColumn * crestGlow * 0.55) * feather * uIntensity;
         vec3 col = mix(uBottomColor, uTopColor, smoothstep(0.15, 0.85, vUv.y));
@@ -343,7 +333,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     0.5
   );
 
-  const rimSlitGeometry = new THREE.TubeGeometry(crestCurve, 96, 0.017, 12, false);
+  const rimSlitGeometry = new THREE.TubeGeometry(crestCurve, 40, 0.017, 8, false);
   const rimUniforms = {
     uIntensity: { value: 0 },
     uOpacity: { value: 0.42 },
@@ -394,7 +384,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   bladeAnchor.add(rimSlitMesh);
 
   // Restrained physical specular crest filament nestled inside the additive rim (iris-to-pearl gradient)
-  const crestBarGeometry = new THREE.TubeGeometry(crestCurve, 96, 0.0075, 10, false);
+  const crestBarGeometry = new THREE.TubeGeometry(crestCurve, 40, 0.0075, 8, false);
   const crestBarMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0xc4b5fd),
     emissive: new THREE.Color(0x8b74f5),
@@ -407,20 +397,19 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
 
   // 3. Seven sculpted 3D obsidian-titanium monolith fins + base collars + chamfered trim strips
   const finGeometry = createMonolithFinGeometry();
-  const finMaterial = new THREE.MeshPhysicalMaterial({
+  const finMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0x1b1932),
     emissive: new THREE.Color(0x0b0918),
     emissiveIntensity: 0.14,
-    metalness: 0.86,
-    roughness: 0.24,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.2,
+    metalness: 0.88,
+    roughness: 0.18,
     normalMap: textures.brushedNormal,
     normalScale: new THREE.Vector2(0.18, 0.18),
-    envMapIntensity: 1.55,
+    envMapIntensity: 1.65,
   });
 
   const finInstanced = new THREE.InstancedMesh(finGeometry, finMaterial, MILESTONE_COUNT);
+  finInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   finInstanced.castShadow = false;
   finInstanced.receiveShadow = false;
   bladeAnchor.add(finInstanced);
@@ -433,6 +422,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     envMapIntensity: 1.5,
   });
   const collarInstanced = new THREE.InstancedMesh(collarGeo, collarMaterial, MILESTONE_COUNT);
+  collarInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(collarInstanced);
 
   const trimGeometry = createFrontTrimStripGeometry();
@@ -445,9 +435,14 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   });
 
   const trimInstanced = new THREE.InstancedMesh(trimGeometry, trimMaterial, MILESTONE_COUNT);
+  trimInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(trimInstanced);
 
-  // Soft forward ghost reflections lying flat on the mirror ground plane (y = -0.041)
+  // Soft forward ghost reflections lying flat on the mirror ground plane (2-tri PlaneGeometry, FrontSide upward)
+  const ghostGeometry = new THREE.PlaneGeometry(0.24, 1.0);
+  ghostGeometry.translate(0, 0.5, 0);
+  ghostGeometry.rotateY(Math.PI);
+
   const ghostUniforms = {
     uIntensity: { value: 0 },
     uColor: { value: new THREE.Color('#8B74F5') },
@@ -456,7 +451,6 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     uniforms: ghostUniforms,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       varying float vFade;
@@ -483,7 +477,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       }
     `,
   });
-  const ghostInstanced = new THREE.InstancedMesh(finGeometry, ghostMaterial, MILESTONE_COUNT);
+  const ghostInstanced = new THREE.InstancedMesh(ghostGeometry, ghostMaterial, MILESTONE_COUNT);
+  ghostInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(ghostInstanced);
 
   const tickXPositions = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6];
@@ -492,8 +487,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   const ghostDummy = new THREE.Object3D();
   ghostDummy.rotation.order = 'YXZ';
 
-  // 4. Calm drifting atmospheric motes (masked away from top-left HUD/chrome safe zone)
-  const motePositions = new Float32Array(MOTE_COUNT * 3);
+  let lastTickProgress = -1;
+  let lastIsMobile: boolean | null = null;
+
+  // 4. Calm drifting atmospheric motes (GPU vertex-animated, masked away from top-left HUD/chrome safe zone)
   const moteBasePositions = new Float32Array(MOTE_COUNT * 3);
   const motePhases = new Float32Array(MOTE_COUNT);
   const moteSpeeds = new Float32Array(MOTE_COUNT);
@@ -528,10 +525,6 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     moteBasePositions[i * 3 + 1] = y;
     moteBasePositions[i * 3 + 2] = z;
 
-    motePositions[i * 3] = x;
-    motePositions[i * 3 + 1] = y;
-    motePositions[i * 3 + 2] = z;
-
     motePhases[i] = pseudoRandom(i + 101) * Math.PI * 2;
     moteSpeeds[i] = 0.045 + pseudoRandom(i + 211) * 0.055;
 
@@ -542,19 +535,62 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   }
 
   const moteGeometry = new THREE.BufferGeometry();
-  const motePosAttr = new THREE.BufferAttribute(motePositions, 3);
-  moteGeometry.setAttribute('position', motePosAttr);
+  moteGeometry.setAttribute('position', new THREE.BufferAttribute(moteBasePositions, 3));
   moteGeometry.setAttribute('color', new THREE.BufferAttribute(moteColors, 3));
+  moteGeometry.setAttribute('aPhase', new THREE.BufferAttribute(motePhases, 1));
+  moteGeometry.setAttribute('aSpeed', new THREE.BufferAttribute(moteSpeeds, 1));
 
-  const moteMaterial = new THREE.PointsMaterial({
-    size: 0.095,
-    map: textures.particle,
-    vertexColors: true,
+  const moteDpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const moteUniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0 },
+    uPointScale: { value: 38.0 * moteDpr },
+    uParticleMap: { value: textures.particle },
+  };
+
+  const moteMaterial = new THREE.ShaderMaterial({
+    uniforms: moteUniforms,
     transparent: true,
-    opacity: 0,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aSpeed;
+      attribute vec3 color;
+
+      uniform float uTime;
+      uniform float uPointScale;
+
+      varying vec3 vColor;
+
+      void main() {
+        float span = position.x < -1.65 ? 1.3 : 2.4;
+        float wrappedY = mod(position.y + uTime * aSpeed + 0.45, span) - 0.45;
+        float swayX = sin(uTime * 0.32 + aPhase) * 0.14;
+        float swayZ = cos(uTime * 0.25 + aPhase) * 0.08;
+
+        float finalX = position.x + swayX;
+        if (finalX < -1.8 && wrappedY > 0.9) {
+          finalX = abs(finalX);
+        }
+
+        vec4 mvPosition = modelViewMatrix * vec4(finalX, wrappedY, position.z + swayZ, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(uPointScale / max(-mvPosition.z, 1.0), 1.5, 16.0);
+        vColor = color;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uParticleMap;
+      uniform float uOpacity;
+
+      varying vec3 vColor;
+
+      void main() {
+        vec4 tex = texture2D(uParticleMap, gl_PointCoord);
+        gl_FragColor = vec4(vColor * tex.rgb, tex.a * uOpacity);
+      }
+    `,
   });
 
   const motes = new THREE.Points(moteGeometry, moteMaterial);
@@ -609,15 +645,21 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       bladeMaterial.emissiveIntensity = 0.12 * enterT * tailDim;
 
       apronUniforms.uOpacity.value = 0.96 * enterT * tailDim;
+      groundPlane.visible = apronUniforms.uOpacity.value > 0.002;
 
       // Luminous twilight-indigo crest & mirror-plane reflection intensity
       const breathe = 0.94 + Math.sin(time * 1.15) * 0.06;
       const slitIntensity = enterT * breathe * tailDim;
+      const reflectionIntensity = slitIntensity * 0.78;
       rimUniforms.uIntensity.value = slitIntensity;
       rimUniforms.uOpacity.value = 0.42 * enterT * tailDim;
-      reflectionUniforms.uIntensity.value = slitIntensity * 0.78;
-      crestBandUniforms.uIntensity.value = slitIntensity * 0.78;
+      rimSlitMesh.visible = rimUniforms.uOpacity.value > 0.002;
+      reflectionUniforms.uIntensity.value = reflectionIntensity;
+      reflectionMesh.visible = reflectionIntensity > 0.002;
+      crestBandUniforms.uIntensity.value = reflectionIntensity;
+      crestBandMesh.visible = reflectionIntensity > 0.002;
       ghostUniforms.uIntensity.value = slitIntensity;
+      ghostInstanced.visible = slitIntensity > 0.002;
       crestBarMaterial.emissiveIntensity = enterT * 0.78 * breathe * tailDim;
       trimMaterial.emissiveIntensity = enterT * 0.62 * breathe * tailDim;
       finMaterial.emissiveIntensity = 0.14 * (0.65 + 0.35 * enterT) * tailDim;
@@ -627,68 +669,56 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       const tickStep = 1.2 * tickXSpread;
       reflectionUniforms.uTickStep.value = tickStep;
       crestBandUniforms.uTickStep.value = tickStep;
-      const finYaw = 0.32;
 
-      for (let i = 0; i < MILESTONE_COUNT; i++) {
-        const x = tickXPositions[i] * mobileSpanRatio * tickXSpread;
-        const distFromCenter = Math.abs(tickXPositions[i]) / 3.6;
-        const tickDelay = distFromCenter * 0.35;
-        const tickLocal = smootherstep(0.896 + tickDelay * 0.022, 0.942 + tickDelay * 0.018, progress);
-        const tickEased = easeOutExpo(tickLocal);
+      const effectiveTickProgress = Math.min(progress, 0.95);
+      if (
+        Math.abs(effectiveTickProgress - lastTickProgress) > 1e-5 ||
+        isMobile !== lastIsMobile
+      ) {
+        lastTickProgress = effectiveTickProgress;
+        lastIsMobile = isMobile;
+        const finYaw = 0.32;
 
-        const heightScale = tickBaseHeights[i] * Math.max(0.001, tickEased);
+        for (let i = 0; i < MILESTONE_COUNT; i++) {
+          const x = tickXPositions[i] * mobileSpanRatio * tickXSpread;
+          const distFromCenter = Math.abs(tickXPositions[i]) / 3.6;
+          const tickDelay = distFromCenter * 0.35;
+          const tickLocal = smootherstep(0.896 + tickDelay * 0.022, 0.942 + tickDelay * 0.018, progress);
+          const tickEased = easeOutExpo(tickLocal);
 
-        finDummy.position.set(x, 0.0, -0.02);
-        finDummy.rotation.set(0, finYaw, 0);
-        finDummy.scale.set(1, heightScale, 1);
-        finDummy.updateMatrix();
-        finInstanced.setMatrixAt(i, finDummy.matrix);
-        trimInstanced.setMatrixAt(i, finDummy.matrix);
+          const heightScale = tickBaseHeights[i] * Math.max(0.001, tickEased);
 
-        finDummy.position.set(x, 0.018, -0.02);
-        finDummy.rotation.set(0, finYaw, 0);
-        finDummy.scale.set(1, Math.max(0.001, tickEased), 1);
-        finDummy.updateMatrix();
-        collarInstanced.setMatrixAt(i, finDummy.matrix);
+          finDummy.position.set(x, 0.0, -0.02);
+          finDummy.rotation.set(0, finYaw, 0);
+          finDummy.scale.set(1, heightScale, 1);
+          finDummy.updateMatrix();
+          finInstanced.setMatrixAt(i, finDummy.matrix);
+          trimInstanced.setMatrixAt(i, finDummy.matrix);
 
-        // Soft forward reflection silhouette lying on the mirror ground plane (y = -0.012)
-        ghostDummy.position.set(x, -0.012, 0.56);
-        ghostDummy.rotation.set(Math.PI / 2, finYaw, 0);
-        ghostDummy.scale.set(1, heightScale * 0.9, 0.08);
-        ghostDummy.updateMatrix();
-        ghostInstanced.setMatrixAt(i, ghostDummy.matrix);
-      }
-      finInstanced.instanceMatrix.needsUpdate = true;
-      collarInstanced.instanceMatrix.needsUpdate = true;
-      trimInstanced.instanceMatrix.needsUpdate = true;
-      ghostInstanced.instanceMatrix.needsUpdate = true;
+          finDummy.position.set(x, 0.018, -0.02);
+          finDummy.rotation.set(0, finYaw, 0);
+          finDummy.scale.set(1, Math.max(0.001, tickEased), 1);
+          finDummy.updateMatrix();
+          collarInstanced.setMatrixAt(i, finDummy.matrix);
 
-      // Calm drifting atmospheric motes (keeping top-left HUD/chrome safe zone clear)
-      const attr = moteGeometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < MOTE_COUNT; i++) {
-        const bx = moteBasePositions[i * 3];
-        const by = moteBasePositions[i * 3 + 1];
-        const bz = moteBasePositions[i * 3 + 2];
-        const phase = motePhases[i];
-        const speed = moteSpeeds[i];
-
-        const wrappedY =
-          bx < -1.65
-            ? ((by + time * speed + 0.45) % 1.3) - 0.45
-            : ((by + time * speed + 0.45) % 2.4) - 0.45;
-        const swayX = Math.sin(time * 0.32 + phase) * 0.14;
-        const swayZ = Math.cos(time * 0.25 + phase) * 0.08;
-
-        let finalX = bx + swayX;
-        if (finalX < -1.8 && wrappedY > 0.9) {
-          finalX = Math.abs(finalX);
+          // Soft forward reflection silhouette lying on the mirror ground plane (y = -0.012)
+          ghostDummy.position.set(x, -0.012, 0.56);
+          ghostDummy.rotation.set(Math.PI / 2, finYaw, 0);
+          ghostDummy.scale.set(1, heightScale * 0.9, 1);
+          ghostDummy.updateMatrix();
+          ghostInstanced.setMatrixAt(i, ghostDummy.matrix);
         }
-
-        attr.setXYZ(i, finalX, wrappedY, bz + swayZ);
+        finInstanced.instanceMatrix.needsUpdate = true;
+        collarInstanced.instanceMatrix.needsUpdate = true;
+        trimInstanced.instanceMatrix.needsUpdate = true;
+        ghostInstanced.instanceMatrix.needsUpdate = true;
       }
-      attr.needsUpdate = true;
 
-      moteMaterial.opacity = enterT * 0.32 * tailDim;
+      // GPU-driven drifting atmospheric motes (zero CPU loop / vertex upload)
+      const moteOpacity = enterT * 0.32 * tailDim;
+      moteUniforms.uTime.value = time;
+      moteUniforms.uOpacity.value = moteOpacity;
+      motes.visible = moteOpacity > 0.002;
       motes.position.x = pointer.smoothX * 0.18;
       motes.position.y = pointer.smoothY * 0.08;
     },
@@ -714,6 +744,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       collarMaterial.dispose();
       trimGeometry.dispose();
       trimMaterial.dispose();
+      ghostGeometry.dispose();
       ghostMaterial.dispose();
       moteGeometry.dispose();
       moteMaterial.dispose();
