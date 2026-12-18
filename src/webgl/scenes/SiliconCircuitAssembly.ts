@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
-const ENTRY_START = 0.612;
-const UNFOLD_START = 0.618;
-const HOLD_START = 0.654;
-const HOLD_END = 0.715;
-const EXIT_END = 0.752;
-const VISIBLE_MIN = 0.608;
-const VISIBLE_MAX = 0.758;
+const ENTRY_START = 0.595;
+const UNFOLD_START = 0.608;
+const HOLD_START = 0.656;
+const HOLD_END = 0.706;
+const EXIT_END = 0.768;
+const VISIBLE_MIN = 0.592;
+const VISIBLE_MAX = 0.772;
+
+const _ambientEnterColor = new THREE.Color('#120F24');
+const _ambientExitColor = new THREE.Color('#0B0B19');
 
 const VIA_COUNT = 64;
 const CONDUIT_COUNT = 16;
@@ -44,6 +47,11 @@ function clamp01(value: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+function smootherstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -949,6 +957,8 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
   const solidMaterials: {
     mat: THREE.MeshStandardMaterial;
     baseEmissive: number;
+    baseColor: THREE.Color;
+    baseEnvMapIntensity: number;
   }[] = [
     { mat: waferMaterial, baseEmissive: 0.25 },
     { mat: subChassisMaterial, baseEmissive: 0.0 },
@@ -961,7 +971,15 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     { mat: smdBodyMaterial, baseEmissive: 0.16 },
     { mat: smdCapMaterial, baseEmissive: 0.1 },
     { mat: viaPadMaterial, baseEmissive: 0.14 },
-  ];
+  ].map((entry) => {
+    entry.mat.transparent = false;
+    entry.mat.depthWrite = true;
+    return {
+      ...entry,
+      baseColor: entry.mat.color.clone(),
+      baseEnvMapIntensity: entry.mat.envMapIntensity,
+    };
+  });
 
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
     const inRange = progress >= VISIBLE_MIN && progress <= VISIBLE_MAX;
@@ -971,14 +989,14 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     }
 
     // Choreography phases:
-    // 0.610-0.655: progressive assembly reveal & unfold from flattened Chronometer Ring plane
-    // 0.654-0.715: architectural hover & sweep as pulses illuminate pathways
-    // 0.715-0.752: lower & dim as Gallery Column ascends through center
-    const enterFade = smoothstep(ENTRY_START, UNFOLD_START + 0.012, progress);
-    const dieReveal = smoothstep(0.610, 0.655, progress);
-    const unfoldT = smoothstep(0.610, HOLD_START, progress);
+    // 0.595-0.656: progressive assembly reveal & unfold from flattened Chronometer Ring plane
+    // 0.656-0.706: architectural hover & sweep as pulses illuminate pathways
+    // 0.706-0.768: flatten into wide plinth & dim as Gallery Column ascends through center
+    const enterFade = smootherstep(ENTRY_START, 0.640, progress);
+    const dieReveal = smoothstep(UNFOLD_START, HOLD_START, progress);
+    const unfoldT = smootherstep(UNFOLD_START, HOLD_START, progress);
     const sweepT = clamp01((progress - HOLD_START) / (HOLD_END - HOLD_START));
-    const exitT = smoothstep(HOLD_END, EXIT_END, progress);
+    const exitT = smootherstep(HOLD_END, EXIT_END, progress);
 
     const visibilityFactor = enterFade * (1.0 - exitT);
     const isVisible = visibilityFactor > 0.002;
@@ -986,36 +1004,43 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     if (!isVisible) return;
 
     // Overall scale & responsive placement (desktop copy-anchor clearance vs mobile upper band)
-    // Entry/exit scale + depth drift smoothly into obsidian fog so solid materials stay permanently opaque (zero shader recompiles)
+    // Entry morphs smoothly without dot-pop; exit flattens into an anisotropic plinth while color-lerping into obsidian fog
     const baseScale = isMobile ? 0.52 : 0.78;
-    const entryScale = lerp(0.02, 1.0, enterFade);
+    const entryScale = lerp(0.62, 1.0, enterFade);
     const unfoldRadial = lerp(0.84, 1.0, unfoldT);
-    const exitScale = lerp(1.0, 0.02, exitT);
-    group.scale.setScalar(baseScale * entryScale * unfoldRadial * exitScale);
+    const baseUniformScale = baseScale * entryScale * unfoldRadial;
+    const scaleX = baseUniformScale * lerp(1.0, 1.14, exitT);
+    const scaleY = baseUniformScale * lerp(1.0, 0.12, exitT);
+    const scaleZ = baseUniformScale * lerp(1.0, 1.14, exitT);
+    group.scale.set(scaleX, scaleY, scaleZ);
 
-    const baseOffsetX = isMobile ? 0.0 : 0.86;
-    const baseOffsetY = isMobile ? 0.56 : 0.42;
-    const riseY = lerp(-1.25, 0.0, unfoldT);
+    const enterPosX = isMobile ? 0.0 : lerp(0.42, 0.86, unfoldT);
+    const enterPosY = isMobile ? lerp(0.64, 0.56, unfoldT) : lerp(0.18, 0.42, unfoldT);
+    const enterPosZ = lerp(-0.20, 0.0, enterFade);
     const hoverY = Math.sin(time * 0.55) * 0.035 * unfoldT * (1.0 - exitT);
-    const lowerY = lerp(0.0, -2.0, exitT);
-    const depthZ = lerp(-2.4, 0.0, enterFade) + lerp(0.0, -3.0, exitT);
-    group.position.set(baseOffsetX, baseOffsetY + riseY + hoverY + lowerY, depthZ);
+    const exitPosY = isMobile ? -0.45 : -0.65;
+
+    group.position.set(
+      lerp(enterPosX, 0.0, exitT),
+      lerp(enterPosY, exitPosY, exitT) + hoverY,
+      lerp(enterPosZ, 0.0, exitT),
+    );
 
     // Architectural axonometric tilt & slow sweep rotation + pointer responsiveness
     const pointerX = pointer.active ? pointer.smoothX : pointer.smoothX * 0.45;
     const pointerY = pointer.active ? pointer.smoothY : pointer.smoothY * 0.45;
 
-    const pitchUnfold = lerp(0.06, 0.4, unfoldT);
-    const pitchExit = lerp(pitchUnfold, 0.14, exitT);
+    const pitchUnfold = lerp(0.08, 0.40, unfoldT);
+    const pitchExit = lerp(pitchUnfold, 0.10, exitT);
     group.rotation.x = pitchExit + pointerY * 0.09;
 
     const baseSweepYaw = lerp(-0.34, 0.44, sweepT) + Math.sin(time * 0.22) * 0.04;
     group.rotation.y = baseSweepYaw + pointerX * 0.14;
     group.rotation.z = lerp(0.04, 0.0, unfoldT) - pointerX * 0.03;
 
-    // Staggered tier unfolding driven smoothly across 0.610-0.655
-    const waferUnfold = smoothstep(0.610, 0.642, progress);
-    const terraceUnfold = smoothstep(0.610, 0.648, progress);
+    // Staggered tier unfolding driven smoothly across 0.608-0.656
+    const waferUnfold = smoothstep(UNFOLD_START, 0.642, progress);
+    const terraceUnfold = smoothstep(UNFOLD_START, 0.648, progress);
     const dieUnfold = dieReveal;
     const capUnfold = dieReveal;
 
@@ -1078,6 +1103,11 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
 
     const pulseMod = visibilityFactor * (0.85 + 0.15 * Math.sin(time * 1.4));
     for (const entry of solidMaterials) {
+      entry.mat.color.copy(_ambientEnterColor).lerp(entry.baseColor, enterFade);
+      if (exitT > 0) {
+        entry.mat.color.lerp(_ambientExitColor, exitT);
+      }
+      entry.mat.envMapIntensity = entry.baseEnvMapIntensity * visibilityFactor;
       if (entry.baseEmissive > 0) {
         entry.mat.emissiveIntensity = entry.baseEmissive * pulseMod;
       }

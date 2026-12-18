@@ -123,7 +123,11 @@ function wireMagneticHover(cvRoot: HTMLElement): void {
   });
 }
 
-export function initInteractions(cvRoot: HTMLElement, onOpenProject: (projectId: string) => void): void {
+export function initInteractions(
+  cvRoot: HTMLElement,
+  onOpenProject: (projectId: string) => void,
+  onOpenCvPreview?: () => void
+): void {
   // 1. Copy Email
   const copyButtons = Array.from(cvRoot.querySelectorAll<HTMLElement>('.copy-email-btn'));
   const copyFeedback = cvRoot.querySelector<HTMLElement>('.copy-feedback');
@@ -160,11 +164,15 @@ export function initInteractions(cvRoot: HTMLElement, onOpenProject: (projectId:
     });
   });
 
-  // 2. Print / PDF CV
+  // 2. Preview / Download PDF CV
   const printButtons = Array.from(cvRoot.querySelectorAll<HTMLElement>('.print-cv-btn'));
   printButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      window.print();
+      if (onOpenCvPreview) {
+        onOpenCvPreview();
+      } else {
+        window.print();
+      }
     });
   });
 

@@ -22,14 +22,14 @@ const BASE_EMISSIVE = 0.58;
 const HOVER_EMISSIVE = 0.78;
 const HOVER_LIFT_Z = 0.28;
 
-const ENTER_START = 0.736;
-const RISE_END = 0.760;
-const UNFURL_START = 0.760;
-const UNFURL_END = 0.810;
+const ENTER_START = 0.720;
+const RISE_END = 0.768;
+const UNFURL_START = 0.768;
+const UNFURL_END = 0.816;
 const COLUMN_FADE_START = 0.775;
 const COLUMN_FADE_END = 0.815;
-const DISSOLVE_START = 0.88;
-const DISSOLVE_END = 0.93;
+const DISSOLVE_START = 0.874;
+const DISSOLVE_END = 0.935;
 
 const VOID_OBSIDIAN_COLOR = new THREE.Color(0x07070d);
 const OBSIDIAN_BASE_COLOR = new THREE.Color(0x151426);
@@ -49,6 +49,11 @@ function lerp(a: number, b: number, t: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+function smootherstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 /**
@@ -680,7 +685,7 @@ export function createGalleryColumnAssembly(
     pointer: PointerState,
     isMobile: boolean,
   ): void {
-    if (progress < ENTER_START || progress > 0.935) {
+    if (progress < ENTER_START || progress > DISSOLVE_END) {
       group.visible = false;
       lastTime = time;
       return;
@@ -696,28 +701,29 @@ export function createGalleryColumnAssembly(
     // -----------------------------------------------------------------------
     // Choreography envelopes
     // -----------------------------------------------------------------------
-    // 0.736 -> 0.760: Column rise from y = -6.5 to 0 with sweeping spiral rotation
-    const riseT = smoothstep(ENTER_START, RISE_END, progress);
-    const entryFade = smoothstep(ENTER_START, 0.750, progress);
+    // 0.720 -> 0.768: Column rise from y = -3.6 to 0 through Silicon plinth with spiral rotation
+    const riseT = smootherstep(ENTER_START, RISE_END, progress);
+    const entryFade = smootherstep(ENTER_START, 0.754, progress);
 
-    // 0.760 -> 0.810: Column recedes/dims behind panels while plates unfurl
+    // 0.768 -> 0.816: Column recedes/dims behind panels while plates unfurl
     const recedeT = smoothstep(UNFURL_START, UNFURL_END, progress);
 
     // 0.775 -> 0.815: Central fluted column & plinths fade smoothly to 0
     const columnFade = 1 - smoothstep(COLUMN_FADE_START, COLUMN_FADE_END, progress);
 
-    // 0.88 -> 0.93: Dissolve smoothly into a sharp horizontal horizon bar
+    // 0.874 -> 0.935: Dissolve smoothly into Horizon's exact blade crest
     const dissolveT = smoothstep(DISSOLVE_START, DISSOLVE_END, progress);
-    const dissolveFade = 1 - smoothstep(0.892, DISSOLVE_END, progress);
+    const dissolveFade = 1 - smootherstep(0.898, DISSOLVE_END, progress);
     const globalOpacity = entryFade * dissolveFade;
+    const fusionPulse = Math.sin(clamp01((progress - 0.880) / 0.050) * Math.PI);
 
     // Hover lift is active once the gallery frieze has substantially unfurled
     const hoverActiveWeight =
-      smoothstep(0.79, 0.825, progress) * (1 - smoothstep(0.88, 0.902, progress));
+      smoothstep(0.79, 0.825, progress) * (1 - smoothstep(0.874, 0.902, progress));
 
     // Spiral sweep lands at 0 at progress = RISE_END so panels peel out cleanly
-    const spiralYaw = lerp(-Math.PI * 0.92, 0, riseT);
-    const baseY = lerp(-6.5, 0, riseT);
+    const spiralYaw = lerp(-Math.PI * 1.15, 0, riseT);
+    const baseY = lerp(-3.6, 0, riseT);
     const mobileColScale = isMobile ? 0.72 : 1.0;
 
     // -----------------------------------------------------------------------
@@ -846,16 +852,18 @@ export function createGalleryColumnAssembly(
       x += Math.sin(rotY) * lift;
       z += Math.cos(rotY) * lift;
 
-      // 4) Dissolve to sharp horizontal horizon bar (0.88 -> 0.93)
-      const horizonY = isMobile ? 0.18 : -0.08;
-      x = lerp(x, friezeX * 0.24, dissolveT);
+      // 4) Dissolve and fuse onto Horizon's exact blade crest (0.874 -> 0.935)
+      const horizonY = isMobile ? 0.14 : -0.10;
+      const horizonZ = 0.0;
+      const targetHorizonX = isMobile ? ((i - 2.5) / 2.5) * 1.55 : friezeX * 0.92;
+      x = lerp(x, targetHorizonX, dissolveT);
       y = lerp(y, horizonY, dissolveT);
-      z = lerp(z, -0.45, dissolveT);
+      z = lerp(z, horizonZ, dissolveT);
 
       const baseScale = lerp(mobileColScale, friezeScale, panelUnfurl);
-      const scaleX = baseScale * lerp(1.0, 1.12, dissolveT);
-      const scaleY = baseScale * lerp(1.0, 0.032, dissolveT);
-      const scaleZ = baseScale * lerp(1.0, 0.35, dissolveT);
+      const scaleX = baseScale * lerp(1.0, 1.05, dissolveT);
+      const scaleY = baseScale * lerp(1.0, 0.018, dissolveT);
+      const scaleZ = baseScale * lerp(1.0, 0.28, dissolveT);
 
       panel.root.position.set(x, y, z);
       panel.root.rotation.set(0, lerp(rotY, 0, dissolveT), 0);
@@ -874,7 +882,8 @@ export function createGalleryColumnAssembly(
 
       panel.accentMat.opacity = globalOpacity;
       panel.accentMat.emissiveIntensity =
-        lerp(0.24, 0.82, panel.hoverAmount * hoverActiveWeight) * globalOpacity;
+        lerp(0.24, 0.82, panel.hoverAmount * hoverActiveWeight) * globalOpacity +
+        fusionPulse * 0.95;
     }
 
     frameInstancedMesh.instanceMatrix.needsUpdate = true;

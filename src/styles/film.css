@@ -349,13 +349,14 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 6rem;
+  height: 18rem;
   z-index: 5;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
     rgba(9, 9, 18, 0) 0%,
-    rgba(9, 9, 18, 0.72) 65%,
+    rgba(9, 9, 18, 0.38) 45%,
+    rgba(9, 9, 18, 0.82) 78%,
     #090912 100%
   );
 }
@@ -373,7 +374,6 @@
   inset: 0;
   z-index: 10;
   pointer-events: none;
-  transition: opacity 240ms ease, visibility 240ms ease;
 }
 
 .site-chrome.is-cv-mode ~ #film-stage #film-hud,
@@ -403,6 +403,12 @@ html.cv-active #film-hud {
   opacity: 1;
   visibility: visible;
   will-change: opacity;
+}
+
+.scene-overlay.is-active .scene-copy-anchor,
+.scene-overlay[data-active="true"] .scene-copy-anchor {
+  will-change: transform;
+  transform-origin: left bottom;
 }
 
 .scene-copy-anchor {
@@ -1574,7 +1580,6 @@ html.no-webgl #film-fallback {
 
 @media (prefers-reduced-motion: reduce) {
   #loader,
-  #film-hud,
   .loader-arc,
   .loader-progress,
   .chrome-chapter-group,

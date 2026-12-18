@@ -9,6 +9,7 @@ import { createHorizonAssembly } from './scenes/HorizonAssembly';
 import { createMonolithAssembly } from './scenes/MonolithAssembly';
 import { createOctVolumeAssembly } from './scenes/OctVolumeAssembly';
 import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
+import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
 import { createStudioRig, type StudioRig } from './studio';
 import { createStudioTextures } from './textures';
 import type {
@@ -23,8 +24,10 @@ const INTERACTION_MIN_P = 0.76;
 const INTERACTION_MAX_P = 0.91;
 const QUALITY_WINDOW_FRAMES = 45;
 const QUALITY_THRESHOLD_MS = 30;
-const BLEND_HALF_WINDOW = 0.022;
+const BLEND_HALF_WINDOW = 0.042;
 const SEGMENT_ENDS = [0.3, 0.46, 0.61, 0.75, 0.9, 1.01] as const;
+const TRANSITION_CENTERS = [0.295, 0.452, 0.620, 0.740, 0.905] as const;
+const TRANSITION_WIDTH = 0.024;
 
 interface CameraPose {
   x: number;
@@ -42,6 +45,20 @@ function clamp01(value: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+function smootherstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+function computeTransitionEnergy(p: number): number {
+  let energy = 0;
+  for (let i = 0; i < TRANSITION_CENTERS.length; i++) {
+    const d = (p - TRANSITION_CENTERS[i]) / TRANSITION_WIDTH;
+    energy += Math.exp(-d * d);
+  }
+  return clamp01(energy);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -71,9 +88,16 @@ function evalSegmentPose(
 ): void {
   switch (segmentIndex) {
     case 0: {
-      out.x = 0;
-      out.y = (isMobile ? 0.15 : 0.12) + Math.sin(elapsedTime * 0.45) * 0.025;
-      out.z = isMobile ? 6.4 : 6.85;
+      const t = smootherstep(0.08, 0.24, p);
+      if (isMobile) {
+        out.x = 0;
+        out.y = lerp(0.15, 0.28, t) + Math.sin(elapsedTime * 0.45) * 0.02;
+        out.z = lerp(6.4, 7.1, t);
+      } else {
+        out.x = lerp(0, 0.20, t);
+        out.y = lerp(0.12, 0.22, t) + Math.sin(elapsedTime * 0.45) * 0.025;
+        out.z = lerp(6.85, 7.45, t);
+      }
       out.lookX = 0;
       out.lookY = isMobile ? 0.08 : 0.04;
       out.lookZ = 0;
@@ -303,10 +327,11 @@ export class FilmEngine {
     const silicon = createSiliconCircuitAssembly(this.textures);
     const gallery = createGalleryColumnAssembly(this.textures);
     const horizon = createHorizonAssembly(this.textures);
+    const bridge = createTransitionBridgeAssembly(this.textures);
 
     this.galleryAssembly = gallery;
     this.interactiveMeshes = gallery.getInteractiveMeshes();
-    this.assemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon];
+    this.assemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon, bridge];
     for (let i = 0; i < this.assemblies.length; i++) {
       this.scene.add(this.assemblies[i].group);
     }
@@ -664,6 +689,14 @@ export class FilmEngine {
     // Phase-lock camera 1:1 with scrubbed scroll progress (zero double-lerp lag)
     this.updateCamera(this.progress, this.isMobile);
 
+    if (this.bloomPass && this.bloomEnabled) {
+      const energy = computeTransitionEnergy(this.progress);
+      const nextStrength = 0.24 + energy * 0.14;
+      if (Math.abs(nextStrength - this.bloomPass.strength) > 0.001) {
+        this.bloomPass.strength = nextStrength;
+      }
+    }
+
     for (let i = 0; i < this.assemblies.length; i++) {
       this.assemblies[i].update(this.progress, this.elapsedTime, this.pointer, this.isMobile);
     }
@@ -704,7 +737,7 @@ export class FilmEngine {
 
         // Cross-fade smoothly across segment boundaries so camera never snaps
         if (i < SEGMENT_ENDS.length - 1 && p > end - BLEND_HALF_WINDOW) {
-          const blendT = smoothstep(
+          const blendT = smootherstep(
             end - BLEND_HALF_WINDOW,
             end + BLEND_HALF_WINDOW,
             p
@@ -714,7 +747,7 @@ export class FilmEngine {
         } else if (i > 0) {
           const prevEnd = SEGMENT_ENDS[i - 1];
           if (p < prevEnd + BLEND_HALF_WINDOW) {
-            const blendT = smoothstep(
+            const blendT = smootherstep(
               prevEnd - BLEND_HALF_WINDOW,
               prevEnd + BLEND_HALF_WINDOW,
               p
@@ -733,6 +766,14 @@ export class FilmEngine {
 
   private updateCamera(p: number, isMobile: boolean): void {
     this.evaluateScenePose(p, isMobile);
+
+    const energy = computeTransitionEnergy(p);
+    const baseFov = isMobile ? 48 : 42;
+    const targetFov = baseFov + energy * (isMobile ? 1.4 : 2.2);
+    if (Math.abs(targetFov - this.camera.fov) > 0.005) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
 
     // Restrained cursor parallax on camera position
     const parallaxX = this.pointer.smoothX * 0.16;

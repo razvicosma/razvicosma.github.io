@@ -103,7 +103,7 @@ function renderHeader(): string {
           LinkedIn<span class="sr-only"> (opens in new tab)</span>
         </a>
         <button type="button" class="cv-action-btn print-cv-btn no-print">
-          Download / Print PDF
+          Download CV
         </button>
       </div>
 

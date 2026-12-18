@@ -5,9 +5,9 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
+function smootherstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -51,7 +51,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   root.name = 'ChronometerRingAssembly';
   root.visible = false;
 
-  // Pivot for overall horizontal tilt-back transition (0.595 -> 0.622) and pointer parallax
+  // Pivot for overall horizontal tilt-back transition (0.588 -> 0.648) and pointer parallax
   const gyroPivot = new THREE.Group();
   root.add(gyroPivot);
 
@@ -107,8 +107,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       roughness: 0.32,
       normalMap: textures.brushedNormal,
       normalScale: new THREE.Vector2(0.12, 0.12),
-      roughnessMap: textures.brushedRoughness,
-      transparent: false,
+            roughnessMap: textures.brushedRoughness,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -126,8 +126,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       emissive: new THREE.Color('#6E56CF'),
       emissiveIntensity: 0.45,
       metalness: 0.8,
-      roughness: 0.22,
-      transparent: false,
+            roughness: 0.22,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -185,8 +185,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       metalness: 0.86,
-      roughness: 0.24,
-      transparent: false,
+            roughness: 0.24,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -260,8 +260,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
         emissiveIntensity: 0.35,
         metalness: 0.24,
         roughness: 0.14,
-        flatShading: true,
-        transparent: false,
+                flatShading: true,
+        transparent: true,
         depthWrite: true,
         opacity: 1,
       })
@@ -286,8 +286,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       emissiveIntensity: 0.55,
       metalness: 0.85,
       roughness: 0.18,
-      flatShading: true,
-      transparent: false,
+            flatShading: true,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -307,8 +307,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       metalness: 0.9,
       roughness: 0.28,
       normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.12, 0.12),
-      transparent: false,
+            normalScale: new THREE.Vector2(0.12, 0.12),
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -324,8 +324,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       metalness: 0.85,
       roughness: 0.38,
       normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.08, 0.08),
-      transparent: false,
+            normalScale: new THREE.Vector2(0.08, 0.08),
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -377,8 +377,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       emissive: new THREE.Color('#6E56CF'),
       emissiveIntensity: 0.26,
       metalness: 0.82,
-      roughness: 0.18,
-      transparent: false,
+            roughness: 0.18,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -401,8 +401,8 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
       emissive: new THREE.Color('#6E56CF'),
       emissiveIntensity: 0.55,
       metalness: 0.72,
-      roughness: 0.2,
-      transparent: false,
+            roughness: 0.2,
+      transparent: true,
       depthWrite: true,
       opacity: 1,
     })
@@ -446,17 +446,17 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   // Choreography Update
   // ---------------------------------------------------------------------------
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-    const visible = progress >= 0.452 && progress < 0.622;
+    const visible = progress >= 0.440 && progress < 0.648;
     root.visible = visible;
     if (!visible) return;
 
-    // 0.452 - 0.476: Resolve & scale up cleanly past Scene 3's RPE dome
-    const enterT = smoothstep(0.452, 0.476, progress);
-    const fadeIn = smoothstep(0.452, 0.476, progress);
+    // 0.440 - 0.478: Resolve & scale up cleanly inside OCT's converging vortex and Bridge 3->4
+    const enterT = smootherstep(0.440, 0.478, progress);
+    const fadeIn = enterT;
 
-    // 0.595 - 0.622: Tilt back horizontally (-Math.PI * 0.42) & complete dissolve cleanly by 0.622
-    const exitT = smoothstep(0.595, 0.622, progress);
-    const fadeOut = 1 - smoothstep(0.598, 0.622, progress);
+    // 0.588 - 0.648: Tilt back horizontally (-Math.PI * 0.42) & expand radially around Silicon wafer
+    const exitT = smootherstep(0.588, 0.648, progress);
+    const fadeOut = 1 - smootherstep(0.598, 0.646, progress);
     const alpha = clamp01(fadeIn * fadeOut);
 
     // 0.47 - 0.60: Sequential quarter-turn milestone indexing (0 -> 1 -> 2 -> 3)
@@ -464,9 +464,10 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     const milestoneIndex = steppedMilestoneCurve(tourT);
     const wheelAngle = milestoneIndex * Math.PI * 0.5;
 
-    // Subtle entry settle angle so the ring resolves dynamically
-    const entrySpin = (1 - enterT) * -0.45;
-    wheelGroup.rotation.z = wheelAngle + entrySpin;
+    // Entry settle angle and gentle radial exit spin
+    const entrySpin = (1 - enterT) * -0.75;
+    const exitSpin = exitT * 0.65;
+    wheelGroup.rotation.z = wheelAngle + entrySpin + exitSpin;
 
     // Counter-rotating & smoothly tilting inner gimbal
     gimbalGroup.rotation.z = -wheelAngle * 0.45 - entrySpin * 0.5;
@@ -479,7 +480,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     // Inner vernier arc smooth precession
     vernierGroup.rotation.z = wheelAngle * 0.28 + time * 0.12;
 
-    // Gyroscope tilt: upright poise during 0.47-0.595, tilting back to -Math.PI * 0.42 over 0.595-0.622
+    // Gyroscope tilt: upright poise during 0.478-0.588, tilting back to -Math.PI * 0.42 over 0.588-0.648
     const basePitch = lerp(-0.08, -Math.PI * 0.42, exitT);
     const parallaxScale = 1 - exitT * 0.65;
     gyroPivot.rotation.x = basePitch + pointer.smoothY * 0.14 * parallaxScale;
@@ -488,22 +489,24 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
 
     // Responsive scale & position
     const mobileScale = isMobile ? 0.56 : 0.80;
-    const enterScale = lerp(0.42, 1.0, enterT);
-    const exitScale = lerp(1.0, 1.06, exitT);
+    const enterScale = lerp(0.62, 1.0, enterT);
+    const exitScale = lerp(1.0, 1.18, exitT);
     const finalScale = mobileScale * enterScale * exitScale;
 
     root.scale.setScalar(finalScale);
-    root.position.set(0, isMobile ? 0.70 : 0.08, lerp(-0.35, 0, enterT));
+    const posX = isMobile ? 0 : lerp(0, 0.42, exitT);
+    const posY = isMobile ? lerp(0.70, 0.64, exitT) : lerp(0.08, 0.18, exitT);
+    const posZ = lerp(-0.35, 0, enterT) + lerp(0, -0.20, exitT);
+    root.position.set(posX, posY, posZ);
 
-    // Keep solid materials cleanly opaque during plateau (alpha >= 0.995),
-    // and never toggle depthWrite on always-translucent glassMat / reticleMat.
+    // Keep solid materials permanently transparent: true to avoid runtime shader recompiles,
+    // toggling only depthWrite on plateau (alpha >= 0.995). Never touch glassMat / reticleMat.
     const isOpaque = alpha >= 0.995;
     const effectiveAlpha = isOpaque ? 1 : alpha;
     const alphaChanged = Math.abs(effectiveAlpha - lastAlpha) > 1e-4;
 
     if (isOpaque !== lastOpaque) {
       for (const mat of solidMaterials) {
-        mat.transparent = !isOpaque;
         mat.depthWrite = isOpaque;
       }
       lastOpaque = isOpaque;

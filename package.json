@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && rm -rf assets && cp -R dist/index.html dist/assets dist/logos . && rm -rf dist",
+    "build": "tsc --noEmit && vite build && rm -rf assets cv && cp -R dist/index.html dist/assets dist/logos dist/cv . && rm -rf dist",
     "preview": "vite preview --outDir .. --port 4173"
   },
   "dependencies": {

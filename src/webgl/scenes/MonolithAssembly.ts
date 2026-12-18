@@ -3,6 +3,7 @@ import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const PARTICLE_COUNT = 2400;
 const LAMELLA_COUNT = 18;
+const SPARSE_OCT_Z: readonly number[] = [-1.36, -0.768, -0.059, 0.650, 1.36];
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -311,6 +312,8 @@ function buildFacetParticleGeometry(
   const seeds = new Float32Array(count * 3);
 
   const rand = createMulberry32(0x9b87f5);
+  const octPoint = new THREE.Vector3();
+  const octEntryEuler = new THREE.Euler(0.35, -0.46, 0, 'XYZ');
 
   for (let i = 0; i < count; i++) {
     const r = rand() * totalArea;
@@ -348,17 +351,41 @@ function buildFacetParticleGeometry(
     explodeOffsets[i3 + 1] = tri.ey;
     explodeOffsets[i3 + 2] = tri.ez;
 
-    // Target coordinates inside Scene 3 OCT volume bounds (in pivoted space at rotY = PI)
-    // X centered at -0.28 in PI-rotated local space (world +0.28), tightened along the core axis
-    const layer = Math.floor(rand() * 5);
-    const tx = -0.28 + (rand() - 0.5) * 2.4;
-    const tz = (rand() - 0.5) * 1.35;
-    const wave = Math.sin((tx + 0.28) * 1.65 + tz * 1.1) * 0.1;
-    const ty = (layer - 2) * 0.22 + wave + (rand() - 0.5) * 0.05;
+    // Target coordinates on the 5 incoming sparse OCT slices in Scene 3,
+    // pre-rotated by OCT entry tilt (rotX = 0.35, rotY = -0.46) in world-aligned group space
+    const sliceIdx = Math.floor(rand() * SPARSE_OCT_Z.length);
+    const lz = SPARSE_OCT_Z[sliceIdx];
+    const lx = (rand() - 0.5) * 3.9;
+    const octU = lx / 4.2 + 0.5;
+    const c = octU - 0.5;
+    const c2 = c * c;
+    const upperBand =
+      0.25 + 0.34 * c2 - 0.11 * Math.exp(-c2 / 0.011) + 0.025 * Math.sin(lx * 2.4 + lz * 0.7);
+    const du1 = octU - 0.435;
+    const du2 = octU - 0.515;
+    const du3 = octU - 0.595;
+    const drusen =
+      0.095 * Math.exp(-(du1 * du1) / 0.0012) +
+      0.135 * Math.exp(-(du2 * du2) / 0.0016) +
+      0.075 * Math.exp(-(du3 * du3) / 0.0010);
+    const lowerBand = -0.24 + 0.28 * c2 + drusen + 0.02 * Math.cos(lx * 2.1 - lz * 0.6);
 
-    targets[i3] = tx;
-    targets[i3 + 1] = ty;
-    targets[i3 + 2] = tz;
+    const bandPick = rand();
+    let rawY: number;
+    if (bandPick < 0.42) {
+      rawY = upperBand + (rand() + rand() - 1) * 0.07;
+    } else if (bandPick < 0.84) {
+      rawY = lowerBand + (rand() + rand() - 1) * 0.07;
+    } else {
+      rawY = lowerBand - 0.08 + rand() * (upperBand - lowerBand + 0.16);
+    }
+    const ly = Math.max(-0.58, Math.min(0.58, rawY));
+
+    octPoint.set(lx, ly, lz).applyEuler(octEntryEuler);
+
+    targets[i3] = octPoint.x;
+    targets[i3 + 1] = octPoint.y;
+    targets[i3 + 2] = octPoint.z;
 
     seeds[i3] = rand();
     seeds[i3 + 1] = rand();
@@ -386,16 +413,40 @@ const DISSOLVE_VERTEX_SHADER = /* glsl */ `
   uniform float uDissolve;
   uniform float uFade;
   uniform float uPixelRatio;
+  uniform float uPivotYaw;
+  uniform float uPivotPitch;
+  uniform float uPivotY;
+  uniform vec3 uTargetOffset;
+  uniform float uTargetScale;
 
   varying float vColorMix;
   varying float vAlpha;
+
+  vec3 applyPivotRotation(vec3 v, float yaw, float pitch) {
+    float cy = cos(yaw);
+    float sy = sin(yaw);
+    vec3 yRot = vec3(
+      v.x * cy + v.z * sy,
+      v.y,
+      -v.x * sy + v.z * cy
+    );
+    float cp = cos(pitch);
+    float sp = sin(pitch);
+    return vec3(
+      yRot.x,
+      yRot.y * cp - yRot.z * sp,
+      yRot.y * sp + yRot.z * cp
+    );
+  }
 
   void main() {
     float stagger = aSeed.x * 0.16;
     float localT = clamp((uDissolve - stagger) / 0.84, 0.0, 1.0);
     float easeT = localT * localT * (3.0 - 2.0 * localT);
 
-    vec3 facetPos = position + aExplodeOffset * uExplode;
+    vec3 facetPos = applyPivotRotation(position + aExplodeOffset * uExplode, uPivotYaw, uPivotPitch);
+    facetPos.y += uPivotY;
+    vec3 facetNormal = applyPivotRotation(aNormal, uPivotYaw, uPivotPitch);
 
     // Tight normal release + compact helical curl along the core axis into Scene 3
     float arc = sin(easeT * 3.14159265);
@@ -406,9 +457,10 @@ const DISSOLVE_VERTEX_SHADER = /* glsl */ `
       sin(swirlAngle) * 0.11
     );
 
-    vec3 releasedPos = facetPos + aNormal * (0.05 + 0.12 * aSeed.z) * arc + curl * arc;
+    vec3 releasedPos = facetPos + facetNormal * (0.05 + 0.12 * aSeed.z) * arc + curl * arc;
+    vec3 targetPos = uTargetOffset + aTarget * uTargetScale;
     float morphT = smoothstep(0.06, 0.92, easeT);
-    vec3 pos = mix(releasedPos, aTarget, morphT);
+    vec3 pos = mix(releasedPos, targetPos, morphT);
 
     // Subtle harmonic drift as particles settle into the OCT volume
     pos.y += sin(uTime * 1.4 + aSeed.x * 12.0) * 0.02 * morphT;
@@ -686,6 +738,11 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       uPixelRatio: {
         value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1,
       },
+      uPivotYaw: { value: 0 },
+      uPivotPitch: { value: 0 },
+      uPivotY: { value: 0 },
+      uTargetOffset: { value: new THREE.Vector3() },
+      uTargetScale: { value: 1 },
     },
     vertexShader: DISSOLVE_VERTEX_SHADER,
     fragmentShader: DISSOLVE_FRAGMENT_SHADER,
@@ -698,7 +755,7 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   const dissolvePoints = new THREE.Points(particleGeo, particleMaterial);
   dissolvePoints.name = 'MonolithDissolveCloud';
   dissolvePoints.frustumCulled = false;
-  pivotGroup.add(dissolvePoints);
+  group.add(dissolvePoints);
 
   // Pre-allocated scratch object & cached state for zero-GC updates
   const lamellaDummy = new THREE.Object3D();
@@ -861,9 +918,9 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       }
     }
 
-    // Dissolve particle envelope: ignites around p = 0.245, streams through 0.335, fades by 0.35
+    // Dissolve particle envelope: ignites around p = 0.245, streams through 0.335, fades by 0.345
     const fadeIn = smoothstep(0.245, 0.275, p);
-    const fadeOut = 1.0 - smoothstep(0.322, 0.348, p);
+    const fadeOut = 1.0 - smoothstep(0.315, 0.345, p);
     const particleFade = fadeIn * fadeOut;
 
     dissolvePoints.visible = particleFade > 0.004;
@@ -872,10 +929,24 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
       if (particleMaterial.uniforms.uPixelRatio.value !== dpr) {
         particleMaterial.uniforms.uPixelRatio.value = dpr;
       }
+      const monoScale = group.scale.x || 1;
+      const octAnchorX = isMobile ? 0 : 0.28;
+      const octAnchorY = isMobile ? 0.68 : 0.32;
+      const octScale = isMobile ? 0.50 : 0.86;
+
       particleMaterial.uniforms.uTime.value = time;
       particleMaterial.uniforms.uExplode.value = explodeT;
       particleMaterial.uniforms.uDissolve.value = dissolveT;
       particleMaterial.uniforms.uFade.value = particleFade;
+      particleMaterial.uniforms.uPivotYaw.value = pivotGroup.rotation.y;
+      particleMaterial.uniforms.uPivotPitch.value = pivotGroup.rotation.x;
+      particleMaterial.uniforms.uPivotY.value = pivotGroup.position.y;
+      particleMaterial.uniforms.uTargetOffset.value.set(
+        (octAnchorX - group.position.x) / monoScale,
+        (octAnchorY - group.position.y) / monoScale,
+        -group.position.z / monoScale
+      );
+      particleMaterial.uniforms.uTargetScale.value = octScale / monoScale;
     }
   }
 
