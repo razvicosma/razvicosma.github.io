@@ -10,9 +10,25 @@
   position: relative;
   z-index: 10;
   background: linear-gradient(180deg, #090912 0%, #0C0D1A 38%, #090912 100%);
-  border-top: 1px solid var(--hairline);
   color: var(--mist-pearl);
   overflow-x: clip;
+}
+
+#cv::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 5%,
+    rgba(155, 135, 245, 0.28) 50%,
+    transparent 95%
+  );
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 #cv:focus {
@@ -1484,20 +1500,250 @@ body.modal-open {
   .cv-footer-link,
   .modal-close-btn,
   .project-modal-repo-btn,
-  .project-modal-secondary-pill {
+  .project-modal-secondary-pill,
+  .cv-modal-btn,
+  .cv-modal-close {
     transition: none;
   }
 
   .timeline-details:not([hidden]),
   .timeline-highlights:not([hidden]),
   .project-modal-backdrop,
-  .project-modal {
+  .project-modal,
+  .cv-modal-backdrop,
+  .cv-modal {
     animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Verbatim CV Preview Modal (#cv-modal-root)
+   -------------------------------------------------------------------------- */
+#cv-modal-root {
+  position: relative;
+  z-index: 90;
+}
+
+.cv-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(7, 7, 13, 0.94);
+}
+
+.cv-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 91;
+  width: min(920px, calc(100vw - 1.5rem));
+  height: min(92svh, 1120px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--midnight-indigo);
+  color: var(--mist-pearl);
+  box-shadow: 0 28px 88px rgba(0, 0, 0, 0.78);
+}
+
+.cv-modal:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-modal-backdrop {
+    animation: cvBackdropFade 180ms var(--ease-snappy);
+  }
+
+  .cv-modal {
+    animation: cvModalEnter 240ms var(--ease-expo);
+  }
+}
+
+.cv-modal-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding: 0.95rem 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(11, 11, 22, 0.96);
+}
+
+.cv-modal-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.85rem;
+  min-width: 0;
+}
+
+.cv-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--mist-pearl);
+}
+
+.cv-modal-subtitle {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--silver-lavender);
+}
+
+.cv-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cv-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-elevated);
+  color: var(--mist-pearl);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-snappy),
+    border-color var(--dur-fast) var(--ease-snappy),
+    color var(--dur-fast) var(--ease-snappy);
+}
+
+.cv-modal-btn:hover {
+  background: #251E46;
+  border-color: var(--electric-iris);
+}
+
+.cv-modal-btn-primary {
+  background: var(--smoked-amethyst);
+  border-color: var(--electric-iris);
+  color: var(--mist-pearl);
+}
+
+.cv-modal-btn-primary:hover {
+  background: #7D67DE;
+  border-color: var(--soft-violet);
+}
+
+.cv-modal-btn:focus-visible,
+.cv-modal-close:focus-visible {
+  outline: 2px solid var(--electric-iris);
+  outline-offset: 2px;
+}
+
+.cv-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-elevated);
+  color: var(--mist-pearl);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-snappy),
+    border-color var(--dur-fast) var(--ease-snappy);
+}
+
+.cv-modal-close:hover {
+  background: var(--velvet-plum);
+  border-color: var(--electric-iris);
+}
+
+.cv-modal-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #0B0B14;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.cv-preview-object {
+  width: min(794px, 100%);
+  height: 100%;
+  min-height: 760px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.cv-preview-image {
+  width: min(794px, 100%);
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.cv-preview-image--mobile {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .cv-preview-object {
+    display: none;
+  }
+
+  .cv-preview-image--mobile {
+    display: block;
+  }
+
+  .cv-modal {
+    width: calc(100vw - 1rem);
+    height: min(92svh, 960px);
+    border-radius: 12px;
+  }
+
+  .cv-modal-topbar {
+    padding: 0.75rem 0.9rem;
+    gap: 0.6rem;
+  }
+
+  .cv-modal-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .cv-modal-btn {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.8125rem;
   }
 }
 
 @media print {
   .cv-section {
     content-visibility: visible !important;
+  }
+
+  #cv-modal-root {
+    display: none !important;
   }
 }

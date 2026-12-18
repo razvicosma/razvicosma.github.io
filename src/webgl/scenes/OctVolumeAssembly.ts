@@ -380,14 +380,18 @@ const MOTE_VERTEX_SHADER = /* glsl */ `
     );
     pos += cloudOffset * uDisperse;
 
-    // Radial swirl inward toward Chronometer core (p in [0.44, 0.50])
-    float angle = uCompress * (1.2 + aSeed * 0.8);
+    // Vortex spiral in XY plane converging into a circular radius ~1.3 ring matching Chronometer Ring
+    float r0 = length(pos.xy);
+    vec2 dirXY = r0 > 0.001 ? pos.xy / r0 : vec2(cos(phase), sin(phase));
+    float targetRadius = 1.3 + (aSeed - 0.5) * 0.16;
+    float radius = mix(r0, targetRadius, uCompress);
+    float angle = uCompress * (1.6 + aSeed * 1.2);
     float cs = cos(angle);
     float sn = sin(angle);
-    vec2 swirledXZ = vec2(pos.x * cs - pos.z * sn, pos.x * sn + pos.z * cs);
-    pos.x = mix(pos.x, swirledXZ.x * 0.18, uCompress);
-    pos.z = mix(pos.z, swirledXZ.y * 0.18, uCompress);
-    pos.y *= mix(1.0, 0.22, uCompress);
+    vec2 spiralXY = dirXY * radius;
+    pos.x = spiralXY.x * cs - spiralXY.y * sn;
+    pos.y = spiralXY.x * sn + spiralXY.y * cs;
+    pos.z *= mix(1.0, 0.02, uCompress);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
@@ -409,7 +413,6 @@ const MOTE_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     vec4 tex = texture2D(uParticleMap, gl_PointCoord);
     float alpha = tex.a * vAlpha * uOpacity * 0.18;
-    if (alpha <= 0.002) discard;
 
     vec3 pearl = vec3(0.9255, 0.9176, 0.9569);      // #ECEAF4
     vec3 iris = vec3(0.6078, 0.5294, 0.9608);       // #9B87F5
@@ -685,39 +688,49 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
   let lastFrameExpand = -1;
 
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-    const isVisible = progress >= 0.292 && progress <= 0.468;
+    const isVisible = progress >= 0.278 && progress <= 0.482;
     group.visible = isVisible;
     if (!isVisible) {
       return;
     }
 
-    // Mobile framing fits cleanly inside 390px above 03 / RESEARCH;
-    // Desktop shifts up-right and scales slightly so all 8 brackets fit inside 1440x900
-    // and clear bottom-left typography
-    if (isMobile) {
-      group.position.set(0, 0.68, 0);
-      group.scale.setScalar(0.50);
-    } else {
-      group.position.set(0.28, 0.32, 0);
-      group.scale.setScalar(0.86);
-    }
-
-    // Choreography envelopes (strictly invisible before 0.292 and cleanly exited before 0.468)
-    const enterT = smootherstep(0.292, 0.335, progress);
+    // Choreography envelopes (strictly invisible before 0.278 and cleanly exited by 0.482)
+    const enterT = smootherstep(0.278, 0.330, progress);
     const coalesceDisperse = 1.0 - enterT;
-    const exitProgress = smootherstep(0.425, 0.468, progress);
-    const exitFade = 1.0 - smootherstep(0.430, 0.466, progress);
+    const exitProgress = smootherstep(0.415, 0.482, progress);
+    const exitFade = 1.0 - smootherstep(0.428, 0.480, progress);
     const masterOpacity = enterT * exitFade;
 
-    // Architectural inspection tilt + subtle pointer parallax
-    const sceneSpanT = smoothstep(0.292, 0.46, progress);
+    // Mobile framing fits cleanly inside 390px above 03 / RESEARCH and glides to Chronometer's (0, 0.70, 0);
+    // Desktop shifts up-right to clear bottom-left typography and glides to Chronometer's (0, 0.08, 0)
+    if (isMobile) {
+      group.position.set(0, 0.68 + 0.02 * exitProgress, 0);
+      group.scale.setScalar(0.50 + 0.06 * exitProgress);
+    } else {
+      group.position.set(
+        0.28 * (1.0 - exitProgress),
+        0.32 - 0.24 * exitProgress,
+        0
+      );
+      group.scale.setScalar(0.86 - 0.06 * exitProgress);
+    }
+
+    // Entry orientation held across 0.278..0.305 matching Monolith's particle slice targets,
+    // sweeping through architectural inspection tilt and aligning into Chronometer's upright disc on exit
+    const sceneSpanT = smoothstep(0.305, 0.445, progress);
+    const swayAtten = enterT * (1.0 - exitProgress);
     const baseTiltX = 0.35 + 0.045 * Math.sin(sceneSpanT * Math.PI);
-    const baseTiltY = -0.46 + sceneSpanT * 0.74 + Math.sin(time * 0.22) * 0.028;
+    const baseTiltY = -0.46 + sceneSpanT * 0.74 + Math.sin(time * 0.22) * 0.028 * swayAtten;
+
+    const rotX = baseTiltX + (-0.08 - baseTiltX) * exitProgress;
+    const rotY = baseTiltY + (0 - baseTiltY) * exitProgress;
+    const rotZ = exitProgress * 0.55;
+    const pointerAtten = 1.0 - exitProgress * 0.65;
 
     volumeRoot.rotation.set(
-      baseTiltX + pointer.smoothY * -0.10,
-      baseTiltY + pointer.smoothX * 0.16,
-      pointer.smoothX * -0.024
+      rotX + pointer.smoothY * -0.10 * pointerAtten,
+      rotY + pointer.smoothX * 0.16 * pointerAtten,
+      rotZ + pointer.smoothX * -0.024 * pointerAtten
     );
 
     // CPU visibility gating replaces fragment-shader opacity discards
@@ -743,8 +756,8 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
       lastSliceUpdateP = progress;
       lastSliceIsMobile = isMobile;
 
-      const zCompress = 1.0 - 0.84 * exitProgress;
-      const xyCompress = 1.0 - 0.66 * exitProgress;
+      const zCompress = 1.0 - 0.98 * exitProgress;
+      const xyCompress = 1.0 - 0.48 * exitProgress;
       const railSpanScale = easeOutCubic(masterOpacity) * xyCompress;
       const safeRailScale = railSpanScale > 0.002 ? railSpanScale : 0.0001;
 

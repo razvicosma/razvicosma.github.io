@@ -8,10 +8,19 @@ import {
 import type { HeadlineParts, SceneConfig } from '../data/types';
 
 interface CachedFilmHUD {
+  hudRoot: HTMLElement;
   overlays: HTMLElement[];
+  copyAnchors: (HTMLElement | null)[];
   overlayOpacityStr: string[];
+  overlayTransformStr: string[];
   overlayVisible: (boolean | null)[];
   overlayActive: (boolean | null)[];
+  pillars: HTMLElement[];
+  pillarIndices: number[];
+  pillarDirX: number[];
+  pillarOpacityStr: string[];
+  pillarTransformStr: string[];
+  pillarVisible: (boolean | null)[];
   milestones: HTMLElement[];
   milestoneCenters: number[];
   milestoneOpacityStr: string[];
@@ -26,12 +35,23 @@ interface CachedFilmHUD {
   lastActiveScene: number;
   lastIsScene6Active: boolean | null;
   lastChapterFillStr: string;
+  lastPillarsActive: boolean | null;
   lastMilestoneIndex: number;
   lastHoveredIndex: number;
+  lastHudTailOpacity: string;
 }
 
-const FADE_EDGE = 0.010;
-const FADE_OUT_EDGE = 0.012;
+const FADE_EDGE = 0.028;
+const FADE_OUT_EDGE = 0.026;
+const OVERLAP_PAD = 0.008;
+const PILLAR_IN_START = 0.14;
+const PILLAR_IN_STEP = 0.014;
+const PILLAR_IN_DURATION = 0.035;
+const PILLAR_OUT_START = 0.252;
+const PILLAR_OUT_STEP = 0.008;
+const PILLAR_OUT_DURATION = 0.03;
+const HUD_TAIL_START = 0.968;
+const HUD_TAIL_DURATION = 0.032;
 
 let hudCache: CachedFilmHUD | null = null;
 
@@ -516,6 +536,26 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
   const overlays = Array.from(
     hudRoot.querySelectorAll<HTMLElement>('.scene-overlay')
   );
+  const copyAnchors = overlays.map((overlay) =>
+    overlay.querySelector<HTMLElement>('.scene-copy-anchor')
+  );
+  const scene2Overlay =
+    hudRoot.querySelector<HTMLElement>(
+      '.scene-overlay--scene-2, [data-scene-id="scene-2"]'
+    ) ??
+    overlays[1] ??
+    null;
+  const pillars = scene2Overlay
+    ? Array.from(scene2Overlay.querySelectorAll<HTMLElement>('.pillar-callout'))
+    : [];
+  const pillarIndices = pillars.map((_, idx) => idx);
+  const pillarDirX = pillars.map((el, idx) =>
+    el.classList.contains('pillar-callout--right') ||
+    el.dataset.side === 'right' ||
+    (!el.classList.contains('pillar-callout--left') && idx % 2 === 1)
+      ? 12
+      : -12
+  );
   const milestones = Array.from(
     hudRoot.querySelectorAll<HTMLElement>('.milestone-callout')
   );
@@ -528,10 +568,19 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
   );
 
   return {
+    hudRoot,
     overlays,
+    copyAnchors,
     overlayOpacityStr: new Array<string>(overlays.length).fill(''),
+    overlayTransformStr: new Array<string>(overlays.length).fill(''),
     overlayVisible: new Array<boolean | null>(overlays.length).fill(null),
     overlayActive: new Array<boolean | null>(overlays.length).fill(null),
+    pillars,
+    pillarIndices,
+    pillarDirX,
+    pillarOpacityStr: new Array<string>(pillars.length).fill(''),
+    pillarTransformStr: new Array<string>(pillars.length).fill(''),
+    pillarVisible: new Array<boolean | null>(pillars.length).fill(null),
     milestones,
     milestoneCenters,
     milestoneOpacityStr: new Array<string>(milestones.length).fill(''),
@@ -546,8 +595,10 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
     lastActiveScene: -1,
     lastIsScene6Active: null,
     lastChapterFillStr: '',
+    lastPillarsActive: null,
     lastMilestoneIndex: -1,
     lastHoveredIndex: -2,
+    lastHudTailOpacity: '',
   };
 }
 
@@ -674,14 +725,26 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       const scene = SCENES[i];
       if (!scene) continue;
 
+      const isFirst = i === 0;
+      const isLast = i === SCENES.length - 1;
+      const winStart = isFirst ? 0 : scene.start - OVERLAP_PAD;
+      const winEnd = isLast ? 1 : scene.end + OVERLAP_PAD;
       const isActive = i === activeScene;
+
+      let inAlpha = 0;
+      let outAlpha = 0;
       let opacity = 0;
 
-      if (isActive) {
-        const inAlpha = i === 0 ? 1 : smoothstep01((p - scene.start) / FADE_EDGE);
-        const outAlpha =
-          i === SCENES.length - 1 ? 1 : smoothstep01((scene.end - p) / FADE_OUT_EDGE);
+      if (p >= winStart && p <= winEnd) {
+        inAlpha = isFirst ? 1 : smoothstep01((p - winStart) / FADE_EDGE);
+        outAlpha = isLast ? 1 : smoothstep01((winEnd - p) / FADE_OUT_EDGE);
         opacity = Math.min(inAlpha, outAlpha);
+      } else if (p < winStart) {
+        inAlpha = 0;
+        outAlpha = 1;
+      } else {
+        inAlpha = 1;
+        outAlpha = 0;
       }
 
       const opacityStr =
@@ -691,15 +754,31 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
         cache.overlayOpacityStr[i] = opacityStr;
       }
 
+      const prevVisible = cache.overlayVisible[i];
       const visible = opacity > 0.005;
-      if (visible !== cache.overlayVisible[i]) {
+      if (visible !== prevVisible) {
         overlay.style.visibility = visible ? 'visible' : 'hidden';
         cache.overlayVisible[i] = visible;
+      }
+
+      const copyAnchor = cache.copyAnchors[i];
+      if (copyAnchor && (visible || prevVisible !== false)) {
+        const enterOffset = (1 - inAlpha) * 20;
+        const exitOffset = (1 - outAlpha) * -14;
+        const rawY = enterOffset + exitOffset;
+        const y = Math.abs(rawY) < 0.05 ? 0 : rawY;
+        const scale = 0.985 + 0.015 * opacity;
+        const transformStr = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+        if (transformStr !== cache.overlayTransformStr[i]) {
+          copyAnchor.style.transform = transformStr;
+          cache.overlayTransformStr[i] = transformStr;
+        }
       }
 
       if (isActive !== cache.overlayActive[i]) {
         overlay.classList.toggle('is-active', isActive);
         overlay.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+        overlay.style.pointerEvents = isActive ? '' : 'none';
         cache.overlayActive[i] = isActive;
       }
     }
@@ -734,13 +813,80 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
     }
 
+    if (cache.pillars.length > 0) {
+      const maxPillarIdx = cache.pillarIndices[cache.pillarIndices.length - 1] ?? 0;
+      const pillarsWindowStart = PILLAR_IN_START;
+      const pillarsWindowEnd =
+        PILLAR_OUT_START + maxPillarIdx * PILLAR_OUT_STEP + PILLAR_OUT_DURATION;
+      const inPillarsWindow = p >= pillarsWindowStart && p <= pillarsWindowEnd;
+
+      if (inPillarsWindow) {
+        for (let i = 0; i < cache.pillars.length; i += 1) {
+          const el = cache.pillars[i];
+          const idx = cache.pillarIndices[i];
+          const dirX = cache.pillarDirX[i];
+          const pInStart = PILLAR_IN_START + idx * PILLAR_IN_STEP;
+          const pOutEnd =
+            PILLAR_OUT_START + idx * PILLAR_OUT_STEP + PILLAR_OUT_DURATION;
+
+          let alpha = 0;
+          if (p >= pInStart && p <= pOutEnd) {
+            const inA = smoothstep01((p - pInStart) / PILLAR_IN_DURATION);
+            const outA = smoothstep01((pOutEnd - p) / PILLAR_OUT_DURATION);
+            alpha = Math.min(inA, outA);
+          }
+
+          const pOpacityStr =
+            alpha === 0 ? '0' : alpha === 1 ? '1' : alpha.toFixed(3);
+          if (pOpacityStr !== cache.pillarOpacityStr[i]) {
+            el.style.opacity = pOpacityStr;
+            cache.pillarOpacityStr[i] = pOpacityStr;
+          }
+
+          const pVisible = alpha > 0.005;
+          if (pVisible !== cache.pillarVisible[i]) {
+            el.style.visibility = pVisible ? 'visible' : 'hidden';
+            cache.pillarVisible[i] = pVisible;
+          }
+
+          const tx = (1 - alpha) * dirX;
+          const ty = (1 - alpha) * 10;
+          const pTransformStr = `translate3d(${(Math.abs(tx) < 0.05 ? 0 : tx).toFixed(1)}px, ${(Math.abs(ty) < 0.05 ? 0 : ty).toFixed(1)}px, 0)`;
+          if (pTransformStr !== cache.pillarTransformStr[i]) {
+            el.style.transform = pTransformStr;
+            cache.pillarTransformStr[i] = pTransformStr;
+          }
+        }
+        cache.lastPillarsActive = true;
+      } else if (cache.lastPillarsActive !== false) {
+        for (let i = 0; i < cache.pillars.length; i += 1) {
+          const el = cache.pillars[i];
+          const dirX = cache.pillarDirX[i];
+          if (cache.pillarOpacityStr[i] !== '0') {
+            el.style.opacity = '0';
+            cache.pillarOpacityStr[i] = '0';
+          }
+          if (cache.pillarVisible[i] !== false) {
+            el.style.visibility = 'hidden';
+            cache.pillarVisible[i] = false;
+          }
+          const resetTransform = `translate3d(${dirX.toFixed(1)}px, 10.0px, 0)`;
+          if (cache.pillarTransformStr[i] !== resetTransform) {
+            el.style.transform = resetTransform;
+            cache.pillarTransformStr[i] = resetTransform;
+          }
+        }
+        cache.lastPillarsActive = false;
+      }
+    }
+
     const scene4Start = SCENES[3]?.start ?? 0.46;
     const scene4End = SCENES[3]?.end ?? 0.61;
     const inScene4 = p >= scene4Start && p <= scene4End;
     let activeMilestone = -1;
 
     if (inScene4 && cache.milestones.length > 0) {
-      const milestoneFade = 0.003;
+      const milestoneFade = 0.012;
       for (let i = 0; i < cache.milestones.length; i += 1) {
         const center = cache.milestoneCenters[i];
         const prevCenter = i > 0 ? cache.milestoneCenters[i - 1] : scene4Start;
@@ -780,7 +926,8 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
           cache.milestoneVisible[i] = isMilestoneActive;
         }
 
-        const mTransformStr = isMilestoneActive ? 'translateY(0)' : 'translateY(8px)';
+        const mY = (1 - mAlpha) * 12;
+        const mTransformStr = `translate3d(0, ${(Math.abs(mY) < 0.05 ? 0 : mY).toFixed(1)}px, 0)`;
         if (mTransformStr !== cache.milestoneTransformStr[i]) {
           el.style.transform = mTransformStr;
           cache.milestoneTransformStr[i] = mTransformStr;
@@ -793,6 +940,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
       cache.lastMilestoneIndex = activeMilestone;
     } else if (cache.lastMilestoneIndex !== -2) {
+      const mResetTransform = 'translate3d(0, 12.0px, 0)';
       for (let i = 0; i < cache.milestones.length; i += 1) {
         const el = cache.milestones[i];
         if (cache.milestoneOpacityStr[i] !== '0') {
@@ -803,9 +951,9 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
           el.style.visibility = 'hidden';
           cache.milestoneVisible[i] = false;
         }
-        if (cache.milestoneTransformStr[i] !== 'translateY(8px)') {
-          el.style.transform = 'translateY(8px)';
-          cache.milestoneTransformStr[i] = 'translateY(8px)';
+        if (cache.milestoneTransformStr[i] !== mResetTransform) {
+          el.style.transform = mResetTransform;
+          cache.milestoneTransformStr[i] = mResetTransform;
         }
         if (cache.milestoneActive[i] !== false) {
           el.classList.remove('is-active');
@@ -813,6 +961,15 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
         }
       }
       cache.lastMilestoneIndex = -2;
+    }
+
+    const hudTailOpacity =
+      p > HUD_TAIL_START
+        ? (1 - smoothstep01((p - HUD_TAIL_START) / HUD_TAIL_DURATION)).toFixed(3)
+        : '';
+    if (hudTailOpacity !== cache.lastHudTailOpacity) {
+      cache.hudRoot.style.opacity = hudTailOpacity;
+      cache.lastHudTailOpacity = hudTailOpacity;
     }
   }
 

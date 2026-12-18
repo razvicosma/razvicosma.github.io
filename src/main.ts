@@ -7,6 +7,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 import { SCENES } from './data/scenes';
+import { initCvModal } from './ui/cvModal';
 import { initInteractions } from './ui/interactions';
 import { initProjectModal } from './ui/projectModal';
 import { renderFilmOverlays, updateFilmHUD } from './ui/renderFilmOverlays';
@@ -95,6 +96,7 @@ async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('webgl-canvas') as HTMLCanvasElement | null;
   const cvRoot = document.getElementById('cv');
   const modalRoot = document.getElementById('project-modal-root');
+  const cvModalRoot = document.getElementById('cv-modal-root');
   const siteChrome = document.getElementById('site-chrome');
 
   if (!filmStage || !hudRoot || !fallbackRoot || !cvRoot || !modalRoot) {
@@ -121,6 +123,7 @@ async function bootstrap(): Promise<void> {
   let engine: FilmEngine | null = null;
 
   const modal = initProjectModal(modalRoot);
+  const cvModal = cvModalRoot ? initCvModal(cvModalRoot) : null;
 
   renderFilmOverlays(
     hudRoot,
@@ -134,7 +137,11 @@ async function bootstrap(): Promise<void> {
   );
 
   renderRecruiterCV(cvRoot);
-  initInteractions(cvRoot, (projectId) => modal.open(projectId));
+  initInteractions(
+    cvRoot,
+    (projectId) => modal.open(projectId),
+    () => cvModal?.open()
+  );
 
   // Chrome and quick navigation
   const skipToCvBtn = document.getElementById('skip-to-cv');
@@ -181,20 +188,9 @@ async function bootstrap(): Promise<void> {
   skipToCvBtn?.addEventListener('click', scrollToCV);
   backToFilmBtn?.addEventListener('click', scrollToTop);
   replayBtn?.addEventListener('click', scrollToTop);
-  printTopBtn?.addEventListener('click', async () => {
-    await eagerDecodeImages();
-    window.print();
+  printTopBtn?.addEventListener('click', () => {
+    cvModal?.open();
   });
-  cvRoot.addEventListener(
-    'click',
-    (event: MouseEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('.print-cv-btn')) {
-        void eagerDecodeImages();
-      }
-    },
-    { capture: true }
-  );
   window.addEventListener('beforeprint', () => {
     void eagerDecodeImages();
   });
@@ -309,8 +305,14 @@ async function bootstrap(): Promise<void> {
       trigger: filmStage,
       start: 'top top',
       end: 'bottom bottom',
-      scrub: reducedMotion ? true : 0.65,
+      scrub: reducedMotion ? true : 0.72,
       invalidateOnRefresh: true,
+      onRefresh: (self) => {
+        currentProgress = self.progress;
+        scrollProxy.p = currentProgress;
+        engine?.setProgress(currentProgress);
+        updateFilmHUD(currentProgress, currentHoveredPanel);
+      },
     },
     onUpdate: () => {
       currentProgress = scrollProxy.p;
@@ -323,7 +325,8 @@ async function bootstrap(): Promise<void> {
     // Pause WebGL RAF when #film-stage is offscreen, tab is hidden, or modal is open
     let stageOffscreen = false;
     const syncEnginePause = (): void => {
-      const shouldPause = stageOffscreen || document.hidden || modal.isOpen();
+      const shouldPause =
+        stageOffscreen || document.hidden || modal.isOpen() || Boolean(cvModal?.isOpen());
       if (shouldPause === isPaused) return;
       isPaused = shouldPause;
       engine?.setPaused(shouldPause);
@@ -347,6 +350,12 @@ async function bootstrap(): Promise<void> {
       attributes: true,
       attributeFilter: ['data-modal-open'],
     });
+    if (cvModalRoot) {
+      modalObserver.observe(cvModalRoot, {
+        attributes: true,
+        attributeFilter: ['data-modal-open'],
+      });
+    }
 
     syncEnginePause();
   }
@@ -392,7 +401,7 @@ async function bootstrap(): Promise<void> {
         }
       }
     },
-    { rootMargin: '-2% 0px -75% 0px', threshold: 0 }
+    { rootMargin: '-8% 0px -82% 0px', threshold: 0 }
   );
   cvObserver.observe(cvRoot);
 

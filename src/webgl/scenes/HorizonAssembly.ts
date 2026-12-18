@@ -3,6 +3,7 @@ import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const MILESTONE_COUNT = 7;
 const MOTE_COUNT = 96;
+const _horizonVoidColor = new THREE.Color('#090912');
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -153,6 +154,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     roughnessMap: textures.brushedRoughness,
     envMapIntensity: 1.55,
   });
+  const bladeBaseColor = bladeMaterial.color.clone();
+  const bladeBaseEnv = bladeMaterial.envMapIntensity;
 
   const bladeMesh = new THREE.Mesh(bladeGeometry, bladeMaterial);
   bladeMesh.castShadow = false;
@@ -407,6 +410,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     normalScale: new THREE.Vector2(0.18, 0.18),
     envMapIntensity: 1.65,
   });
+  const finBaseColor = finMaterial.color.clone();
+  const finBaseEnv = finMaterial.envMapIntensity;
 
   const finInstanced = new THREE.InstancedMesh(finGeometry, finMaterial, MILESTONE_COUNT);
   finInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -600,18 +605,19 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     group,
 
     update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-      // Strictly gate entry to >= 0.892 so zero Horizon geometry bleeds into Scene 6 (p = 0.87)
-      if (progress < 0.892) {
+      // Strictly gate entry to >= 0.880 so Horizon aligns seamlessly with collapsing Gallery panels
+      if (progress < 0.880) {
         group.visible = false;
         return;
       }
 
       group.visible = true;
 
-      const enterT = smootherstep(0.892, 0.935, progress);
+      const enterT = smootherstep(0.880, 0.932, progress);
       const enterEased = easeOutExpo(enterT);
       const settleProgress = smootherstep(0.935, 1.0, progress);
       const tailDim = 1.0 - smootherstep(0.975, 1.0, progress) * 0.25;
+      const fusionPulse = Math.sin(clamp01((progress - 0.880) / 0.050) * Math.PI);
 
       // Keep bladeAnchor uniformly scaled so rotated 3D monolith fins experience zero shear on mobile
       const scaleFactor = isMobile ? 0.46 : 1.0;
@@ -619,17 +625,17 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       const animScale = 0.94 + 0.06 * enterEased;
       bladeAnchor.scale.setScalar(scaleFactor * animScale);
 
-      // Compress horizontal wing chord cleanly on mobile without distorting fin proportions
-      bladeMesh.scale.set(mobileSpanRatio, 1, 1);
-      spineMesh.scale.set(mobileSpanRatio, 1, 1);
-      rimSlitMesh.scale.set(mobileSpanRatio, 1, 1);
-      crestBarMesh.scale.set(mobileSpanRatio, 1, 1);
-      reflectionMesh.scale.set(mobileSpanRatio, 1, 1);
-      crestBandMesh.scale.set(mobileSpanRatio, 1, 1);
+      // Expand blade horizontally from center as Gallery plates collapse into it
+      const widthUnfurl = mobileSpanRatio * THREE.MathUtils.lerp(0.42, 1.0, enterEased);
+      bladeMesh.scale.set(widthUnfurl, 1, 1);
+      spineMesh.scale.set(widthUnfurl, 1, 1);
+      rimSlitMesh.scale.set(widthUnfurl, 1, 1);
+      crestBarMesh.scale.set(widthUnfurl, 1, 1);
+      reflectionMesh.scale.set(widthUnfurl, 1, 1);
+      crestBandMesh.scale.set(widthUnfurl, 1, 1);
 
-      const riseY = isMobile
-        ? THREE.MathUtils.lerp(-0.42, 0.14, enterEased)
-        : THREE.MathUtils.lerp(-1.05, -0.1, enterEased) - settleProgress * 0.04;
+      // Anchor directly at Horizon's crest line (zero vertical or Z jump)
+      const anchorY = isMobile ? 0.14 : -0.10 - settleProgress * 0.04;
       const pitchX = isMobile
         ? THREE.MathUtils.lerp(0.52, 0.4, enterEased)
         : THREE.MathUtils.lerp(0.34, 0.24, enterEased) - settleProgress * 0.015;
@@ -639,19 +645,25 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       const targetRotY = pointer.smoothX * parallaxStrength;
       const targetRotX = pitchX + pointer.smoothY * (parallaxStrength * 0.55);
 
-      bladeAnchor.position.set(0, riseY, THREE.MathUtils.lerp(-0.6, 0, enterEased));
+      bladeAnchor.position.set(0, anchorY, 0.0);
       bladeAnchor.rotation.set(targetRotX, targetRotY, 0);
 
+      // Zero-allocation color & environment emergence from deep void obsidian
+      bladeMaterial.color.copy(_horizonVoidColor).lerp(bladeBaseColor, enterT);
+      bladeMaterial.envMapIntensity = bladeBaseEnv * enterT;
       bladeMaterial.emissiveIntensity = 0.12 * enterT * tailDim;
+
+      finMaterial.color.copy(_horizonVoidColor).lerp(finBaseColor, enterT);
+      finMaterial.envMapIntensity = finBaseEnv * enterT;
 
       apronUniforms.uOpacity.value = 0.96 * enterT * tailDim;
       groundPlane.visible = apronUniforms.uOpacity.value > 0.002;
 
-      // Luminous twilight-indigo crest & mirror-plane reflection intensity
+      // Luminous twilight-indigo crest & mirror-plane reflection intensity with soft fusion flare at p = 0.905
       const breathe = 0.94 + Math.sin(time * 1.15) * 0.06;
       const slitIntensity = enterT * breathe * tailDim;
       const reflectionIntensity = slitIntensity * 0.78;
-      rimUniforms.uIntensity.value = slitIntensity;
+      rimUniforms.uIntensity.value = slitIntensity + fusionPulse * 0.65;
       rimUniforms.uOpacity.value = 0.42 * enterT * tailDim;
       rimSlitMesh.visible = rimUniforms.uOpacity.value > 0.002;
       reflectionUniforms.uIntensity.value = reflectionIntensity;
@@ -660,7 +672,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       crestBandMesh.visible = reflectionIntensity > 0.002;
       ghostUniforms.uIntensity.value = slitIntensity;
       ghostInstanced.visible = slitIntensity > 0.002;
-      crestBarMaterial.emissiveIntensity = enterT * 0.78 * breathe * tailDim;
+      crestBarMaterial.emissiveIntensity = enterT * 0.78 * breathe * tailDim + fusionPulse * 0.65;
       trimMaterial.emissiveIntensity = enterT * 0.62 * breathe * tailDim;
       finMaterial.emissiveIntensity = 0.14 * (0.65 + 0.35 * enterT) * tailDim;
 
@@ -670,7 +682,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       reflectionUniforms.uTickStep.value = tickStep;
       crestBandUniforms.uTickStep.value = tickStep;
 
-      const effectiveTickProgress = Math.min(progress, 0.95);
+      const effectiveTickProgress = Math.min(progress, 0.965);
       if (
         Math.abs(effectiveTickProgress - lastTickProgress) > 1e-5 ||
         isMobile !== lastIsMobile
@@ -683,7 +695,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
           const x = tickXPositions[i] * mobileSpanRatio * tickXSpread;
           const distFromCenter = Math.abs(tickXPositions[i]) / 3.6;
           const tickDelay = distFromCenter * 0.35;
-          const tickLocal = smootherstep(0.896 + tickDelay * 0.022, 0.942 + tickDelay * 0.018, progress);
+          const tickLocal = smootherstep(0.900 + tickDelay * 0.022, 0.952 + tickDelay * 0.018, progress);
           const tickEased = easeOutExpo(tickLocal);
 
           const heightScale = tickBaseHeights[i] * Math.max(0.001, tickEased);

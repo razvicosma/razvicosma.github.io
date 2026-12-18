@@ -21,11 +21,36 @@ const ATMOSPHERE_STOPS: readonly AtmosphereStop[] = [
   { progress: 0.35, color: new THREE.Color('#0E0F1F'), fogDensity: 0.056 },
   { progress: 0.65, color: new THREE.Color('#141026'), fogDensity: 0.062 },
   { progress: 0.85, color: new THREE.Color('#0B0B19'), fogDensity: 0.046 },
-  { progress: 1.0, color: new THREE.Color('#080810'), fogDensity: 0.022 },
+  { progress: 1.0, color: new THREE.Color('#090912'), fogDensity: 0.022 },
 ];
 
-// Pre-allocated scratch color so per-frame atmosphere sampling allocates nothing.
+interface RimColorStop {
+  progress: number;
+  color: THREE.Color;
+}
+
+const COUNTER_RIM_STOPS: readonly RimColorStop[] = [
+  { progress: 0.0, color: new THREE.Color('#6E56CF') },
+  { progress: 0.35, color: new THREE.Color('#7F7AE8') },
+  { progress: 0.62, color: new THREE.Color('#8C77F2') },
+  { progress: 0.85, color: new THREE.Color('#7A63DF') },
+  { progress: 1.0, color: new THREE.Color('#7A63DF') },
+];
+
+const MORPH_CENTERS: readonly number[] = [0.295, 0.452, 0.620, 0.740, 0.905];
+
+// Pre-allocated scratch colors so per-frame atmosphere sampling allocates nothing.
 const _scratchColor = new THREE.Color();
+const _scratchRimColor = new THREE.Color();
+
+export function computeTransitionEnergy(p: number): number {
+  let sum = 0;
+  for (let i = 0; i < MORPH_CENTERS.length; i++) {
+    const d = (p - MORPH_CENTERS[i]) / 0.024;
+    sum += Math.exp(-d * d);
+  }
+  return Math.max(0, Math.min(1, sum));
+}
 
 function createEmissiveStrip(
   geometry: THREE.PlaneGeometry,
@@ -180,6 +205,26 @@ function sampleAtmosphere(
   return last.fogDensity;
 }
 
+function sampleRimColor(progress: number, targetColor: THREE.Color): void {
+  const clamped = Math.max(0, Math.min(1, progress));
+
+  for (let i = 0; i < COUNTER_RIM_STOPS.length - 1; i++) {
+    const start = COUNTER_RIM_STOPS[i];
+    const end = COUNTER_RIM_STOPS[i + 1];
+
+    if (clamped <= end.progress) {
+      const span = end.progress - start.progress || 1;
+      const linearT = Math.max(0, Math.min(1, (clamped - start.progress) / span));
+      const smoothT = linearT * linearT * (3 - 2 * linearT);
+
+      targetColor.lerpColors(start.color, end.color, smoothT);
+      return;
+    }
+  }
+
+  targetColor.copy(COUNTER_RIM_STOPS[COUNTER_RIM_STOPS.length - 1].color);
+}
+
 export function createStudioRig(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene
@@ -261,7 +306,9 @@ export function createStudioRig(
     }
     lastAtmosphereP = safeProgress;
 
-    const density = sampleAtmosphere(safeProgress, _scratchColor);
+    const baseDensity = sampleAtmosphere(safeProgress, _scratchColor);
+    const energy = computeTransitionEnergy(safeProgress);
+    const density = baseDensity + energy * 0.012;
     const nextHex = _scratchColor.getHex();
 
     if (targetScene.background instanceof THREE.Color) {
@@ -283,6 +330,11 @@ export function createStudioRig(
       initialFog.density = density;
       targetScene.fog = initialFog;
     }
+
+    keyRim.intensity = 2.4 + energy * 0.35;
+    counterRim.intensity = 2.25 + energy * 0.45;
+    sampleRimColor(safeProgress, _scratchRimColor);
+    counterRim.color.copy(_scratchRimColor);
 
     lastBgHex = nextHex;
   };
