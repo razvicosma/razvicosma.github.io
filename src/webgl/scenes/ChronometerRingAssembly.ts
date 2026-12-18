@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
+import { createMorphDissolveUniforms, patchMaterialsWithDissolve } from '../shaders/morphDissolve';
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -434,6 +435,14 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
   bottomPin.rotation.set(0, Math.PI * 0.25, 0);
   gimbalGroup.add(bottomPin);
 
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 2,
+    span: 1.85,
+    noiseScale: 1.75,
+    edgeWidth: 0.10,
+  });
+  patchMaterialsWithDissolve(solidMaterials, dissolveUniforms, 'chronometer-v1');
+
   // Reusable colors and dirty-tracking state for zero idle property churn
   const baseJewelColor = new THREE.Color('#9B87F5');
   const activeJewelColor = new THREE.Color('#C4B5FD');
@@ -498,6 +507,16 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     const posY = isMobile ? lerp(0.70, 0.64, exitT) : lerp(0.08, 0.18, exitT);
     const posZ = lerp(-0.35, 0, enterT) + lerp(0, -0.20, exitT);
     root.position.set(posX, posY, posZ);
+
+    // World-space morph dissolve: crystallize inward on entry, dissolve radially outward on exit
+    if (progress < 0.52) {
+      dissolveUniforms.uMorphMode.value = 2;
+      dissolveUniforms.uMorphAmount.value = 1.0 - enterT;
+    } else {
+      dissolveUniforms.uMorphMode.value = 1;
+      dissolveUniforms.uMorphAmount.value = exitT;
+    }
+    dissolveUniforms.uMorphCenter.value.copy(root.position);
 
     // Keep solid materials permanently transparent: true to avoid runtime shader recompiles,
     // toggling only depthWrite on plateau (alpha >= 0.995). Never touch glassMat / reticleMat.

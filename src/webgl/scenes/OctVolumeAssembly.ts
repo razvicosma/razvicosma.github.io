@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
+import { SIMPLEX_3D_GLSL, CURL_NOISE_GLSL } from '../shaders/noise';
+import { createMorphDissolveUniforms, patchMaterialsWithDissolve } from '../shaders/morphDissolve';
 
 const SLICE_COUNT = 24;
 const SPARSE_SLICE_COUNT = 5;
@@ -175,6 +177,7 @@ const SLICE_VERTEX_SHADER = /* glsl */ `
 const SLICE_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uOctMap;
   uniform float uTime;
+  uniform float uMorphEdge;
 
   varying vec2 vUv;
   varying float vAlpha;
@@ -226,7 +229,9 @@ const SLICE_FRAGMENT_SHADER = /* glsl */ `
     vec3 scanTint = mix(tex.rgb * 1.25, mix(iris, pearl, smoothstep(0.28, 0.85, luma)), 0.35);
     vec3 sliceColor = mix(glassBase, amethyst, grazing * 0.45);
     sliceColor = mix(sliceColor, scanTint, scanSignal);
-    sliceColor += mix(amethyst, violetGlow, 0.55) * border * (isSparse ? 0.62 : 0.20);
+    vec3 edgeRim = mix(mix(amethyst, violetGlow, 0.55), pearl, uMorphEdge * 0.25);
+    sliceColor += edgeRim * border * ((isSparse ? 0.62 : 0.20) + uMorphEdge * 0.22);
+    sliceColor = mix(sliceColor, pearl, grazing * uMorphEdge * 0.25);
     sliceColor += iris * centerLine * (0.4 + 0.3 * sin(uTime * 0.8 + vSliceIndex * 6.283));
 
     float glassAlpha = (isSparse ? 0.06 : 0.032) + grazing * (isSparse ? 0.075 : 0.04);
@@ -271,6 +276,7 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uReveal;
   uniform float uOpacity;
+  uniform float uMorphEdge;
 
   varying vec3 vLocalPos;
   varying vec2 vUv;
@@ -295,6 +301,7 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
     vec3 amethyst = vec3(0.43137, 0.33725, 0.81176);   // #6E56CF
     vec3 iris = vec3(0.60784, 0.52941, 0.96078);       // #9B87F5
     vec3 violetGlow = vec3(0.76863, 0.70980, 0.99216); // #C4B5FD
+    vec3 pearl = vec3(0.92549, 0.91765, 0.95686);      // #ECEAF4
 
     // Fresnel rim glow
     float ndotv = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
@@ -321,13 +328,13 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
     surfaceColor = mix(surfaceColor, amethyst * 0.72, smoothstep(0.45, 0.95, vElevation) * 0.55);
 
     // Add Fresnel smoked-amethyst rim
-    surfaceColor += amethyst * fresnel * 0.92;
-    surfaceColor += iris * (fresnel * fresnel) * 0.35;
+    surfaceColor += mix(amethyst, pearl, uMorphEdge * 0.25) * fresnel * (0.92 + uMorphEdge * 0.24);
+    surfaceColor += mix(iris, pearl, uMorphEdge * 0.25) * (fresnel * fresnel) * 0.35;
 
     // Add subtle coordinate grid + topographic contours
     surfaceColor += amethyst * gridLine * 0.16;
     surfaceColor = mix(surfaceColor, iris, minorLine * 0.65);
-    surfaceColor = mix(surfaceColor, violetGlow, majorLine * 0.92);
+    surfaceColor = mix(surfaceColor, mix(violetGlow, pearl, uMorphEdge * 0.25), majorLine * 0.92);
 
     // Subtle crest pulse along drusen peaks
     float peakPulse = 0.06 * sin(uTime * 1.4 - vElevation * 6.0) * smoothstep(0.55, 0.95, vElevation);
@@ -350,6 +357,8 @@ const RPE_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 const MOTE_VERTEX_SHADER = /* glsl */ `
+  ${SIMPLEX_3D_GLSL}
+  ${CURL_NOISE_GLSL}
   attribute float aSeed;
   attribute float aScale;
   attribute float aColorMix;
@@ -392,6 +401,7 @@ const MOTE_VERTEX_SHADER = /* glsl */ `
     pos.x = spiralXY.x * cs - spiralXY.y * sn;
     pos.y = spiralXY.x * sn + spiralXY.y * cs;
     pos.z *= mix(1.0, 0.02, uCompress);
+    pos += curlNoise(pos * 0.65 + vec3(uTime * 0.25)) * uCompress * 0.35;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
@@ -468,6 +478,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     uniforms: {
       uOctMap: { value: textures.octSlice },
       uTime: { value: 0 },
+      uMorphEdge: { value: 0 },
     },
     vertexShader: SLICE_VERTEX_SHADER,
     fragmentShader: SLICE_FRAGMENT_SHADER,
@@ -539,6 +550,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
       uReveal: { value: 0 },
       uOpacity: { value: 0 },
       uCompress: { value: 0 },
+      uMorphEdge: { value: 0 },
     },
     vertexShader: RPE_VERTEX_SHADER,
     fragmentShader: RPE_FRAGMENT_SHADER,
@@ -572,6 +584,14 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
   const bracketMesh = new THREE.InstancedMesh(bracketGeo, bracketMaterial, 8);
   bracketMesh.frustumCulled = false;
   bracketMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 2,
+    span: 2.6,
+    noiseScale: 1.6,
+    edgeWidth: 0.09,
+  });
+  patchMaterialsWithDissolve([railMaterial, bracketMaterial], dissolveUniforms, 'oct-v1');
 
   const caliperGeo = createCaliperLinesGeometry();
   const caliperMaterial = new THREE.LineBasicMaterial({
@@ -700,6 +720,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     const exitProgress = smootherstep(0.415, 0.482, progress);
     const exitFade = 1.0 - smootherstep(0.428, 0.480, progress);
     const masterOpacity = enterT * exitFade;
+    const morphEdge = Math.sin(enterT * Math.PI) * (progress < 0.38 ? 1.0 : 0.0) + Math.sin(exitProgress * Math.PI);
 
     // Mobile framing fits cleanly inside 390px above 03 / RESEARCH and glides to Chronometer's (0, 0.70, 0);
     // Desktop shifts up-right to clear bottom-left typography and glides to Chronometer's (0, 0.08, 0)
@@ -714,6 +735,15 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
       );
       group.scale.setScalar(0.86 - 0.06 * exitProgress);
     }
+
+    if (progress < 0.36) {
+      dissolveUniforms.uMorphMode.value = 2;
+      dissolveUniforms.uMorphAmount.value = 1.0 - enterT;
+    } else {
+      dissolveUniforms.uMorphMode.value = 1;
+      dissolveUniforms.uMorphAmount.value = exitProgress;
+    }
+    dissolveUniforms.uMorphCenter.value.copy(group.position);
 
     // Entry orientation held across 0.278..0.305 matching Monolith's particle slice targets,
     // sweeping through architectural inspection tilt and aligning into Chronometer's upright disc on exit
@@ -808,6 +838,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
 
     railMaterial.opacity = masterOpacity * 0.45;
     sliceMaterial.uniforms.uTime.value = time;
+    sliceMaterial.uniforms.uMorphEdge.value = morphEdge;
 
     // Update Segmented 3D RPE Surface
     if (rpeMesh.visible) {
@@ -815,6 +846,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
       rpeMaterial.uniforms.uReveal.value = smoothstep(0.33, 0.43, progress);
       rpeMaterial.uniforms.uOpacity.value = rpeOpacity;
       rpeMaterial.uniforms.uCompress.value = exitProgress;
+      rpeMaterial.uniforms.uMorphEdge.value = morphEdge;
     }
 
     // Update Precision Measurement Corner Brackets & Caliper Lines only when frameExpand changes

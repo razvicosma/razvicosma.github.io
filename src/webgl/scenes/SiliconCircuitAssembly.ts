@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createMorphDissolveUniforms, patchMaterialsWithDissolve } from '../shaders/morphDissolve';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const ENTRY_START = 0.595;
@@ -480,6 +481,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
   const dieClusterGroup = new THREE.Group();
   const capGroup = new THREE.Group();
   const gridGroup = new THREE.Group();
+  gridGroup.userData.skipMorphSample = true;
   const conduitGroup = new THREE.Group();
 
   group.add(waferGroup, terraceGroup, dieClusterGroup, capGroup, gridGroup, conduitGroup);
@@ -981,6 +983,18 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     };
   });
 
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 1,
+    span: 2.4,
+    noiseScale: 1.7,
+    edgeWidth: 0.095,
+  });
+  patchMaterialsWithDissolve(
+    solidMaterials.map((s) => s.mat),
+    dissolveUniforms,
+    'silicon-v1',
+  );
+
   function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
     const inRange = progress >= VISIBLE_MIN && progress <= VISIBLE_MAX;
     if (!inRange) {
@@ -1112,6 +1126,15 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
         entry.mat.emissiveIntensity = entry.baseEmissive * pulseMod;
       }
     }
+
+    if (progress < 0.68) {
+      dissolveUniforms.uMorphMode.value = 1;
+      dissolveUniforms.uMorphAmount.value = 1.0 - enterFade;
+    } else {
+      dissolveUniforms.uMorphMode.value = 2;
+      dissolveUniforms.uMorphAmount.value = exitT;
+    }
+    dissolveUniforms.uMorphCenter.value.copy(group.position);
   }
 
   function dispose(): void {

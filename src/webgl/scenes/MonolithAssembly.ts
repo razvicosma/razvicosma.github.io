@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { CURL_NOISE_GLSL, SIMPLEX_3D_GLSL } from '../shaders/noise';
+import {
+  createMorphDissolveUniforms,
+  patchMaterialsWithDissolve,
+} from '../shaders/morphDissolve';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const PARTICLE_COUNT = 2400;
@@ -403,6 +408,9 @@ function buildFacetParticleGeometry(
 }
 
 const DISSOLVE_VERTEX_SHADER = /* glsl */ `
+  ${SIMPLEX_3D_GLSL}
+  ${CURL_NOISE_GLSL}
+
   attribute vec3 aNormal;
   attribute vec3 aExplodeOffset;
   attribute vec3 aTarget;
@@ -421,6 +429,7 @@ const DISSOLVE_VERTEX_SHADER = /* glsl */ `
 
   varying float vColorMix;
   varying float vAlpha;
+  varying float vSpeed;
 
   vec3 applyPivotRotation(vec3 v, float yaw, float pitch) {
     float cy = cos(yaw);
@@ -448,16 +457,11 @@ const DISSOLVE_VERTEX_SHADER = /* glsl */ `
     facetPos.y += uPivotY;
     vec3 facetNormal = applyPivotRotation(aNormal, uPivotYaw, uPivotPitch);
 
-    // Tight normal release + compact helical curl along the core axis into Scene 3
+    // Tight normal release + divergence-free 3D curl noise fluid filaments into Scene 3
     float arc = sin(easeT * 3.14159265);
-    float swirlAngle = aSeed.y * 6.2831853 + uTime * 1.1 + easeT * 2.4;
-    vec3 curl = vec3(
-      cos(swirlAngle) * 0.11,
-      sin(swirlAngle * 0.7 + aSeed.z * 3.14) * 0.08,
-      sin(swirlAngle) * 0.11
-    );
+    vec3 curl = curlNoise(facetPos * 0.75 + vec3(uTime * 0.25)) * arc * 0.42;
 
-    vec3 releasedPos = facetPos + facetNormal * (0.05 + 0.12 * aSeed.z) * arc + curl * arc;
+    vec3 releasedPos = facetPos + facetNormal * (0.05 + 0.12 * aSeed.z) * arc + curl;
     vec3 targetPos = uTargetOffset + aTarget * uTargetScale;
     float morphT = smoothstep(0.06, 0.92, easeT);
     vec3 pos = mix(releasedPos, targetPos, morphT);
@@ -475,6 +479,7 @@ const DISSOLVE_VERTEX_SHADER = /* glsl */ `
     vColorMix = clamp(morphT * 0.82 + aSeed.z * 0.22, 0.0, 1.0);
     float spark = 0.76 + 0.24 * sin(uTime * 2.6 + aSeed.y * 20.0);
     vAlpha = uFade * spark * smoothstep(0.0, 0.18, uDissolve + 0.04);
+    vSpeed = arc;
   }
 `;
 
@@ -483,12 +488,13 @@ const DISSOLVE_FRAGMENT_SHADER = /* glsl */ `
 
   varying float vColorMix;
   varying float vAlpha;
+  varying float vSpeed;
 
   void main() {
     vec4 sprite = texture2D(uParticleTex, gl_PointCoord);
     vec3 electricIris = vec3(0.608, 0.529, 0.961);
     vec3 coolMistPearl = vec3(0.925, 0.918, 0.957);
-    vec3 color = mix(electricIris, coolMistPearl, vColorMix);
+    vec3 color = mix(electricIris, coolMistPearl, vColorMix) + vSpeed * 0.35 * coolMistPearl;
 
     float alpha = min(sprite.a * vAlpha * 1.15, 1.0);
 
@@ -643,6 +649,19 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   lamellaeMesh.name = 'SignalLamellae';
   lamellaeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   solidGroup.add(lamellaeMesh);
+
+  // Patch solid + smoked-amethyst glass materials with synchronized Y-sweep morph dissolve
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 0,
+    span: 2.8,
+    noiseScale: 1.55,
+    edgeWidth: 0.10,
+  });
+  patchMaterialsWithDissolve(
+    [shellMaterial, glassCoreMaterial, filamentMaterial, ringMaterial, lamellaMaterial],
+    dissolveUniforms,
+    'monolith-v1'
+  );
 
   // Precomputed static lookup tables for the 18 lamellae
   const lamellaNormIdx = new Float32Array(LAMELLA_COUNT);
@@ -801,6 +820,9 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     // Transition dissolve into OCT volume stream (p in [0.255, 0.335])
     const dissolveT = smootherstep(0.255, 0.335, p);
     const solidFade = 1.0 - smootherstep(0.255, 0.315, p);
+
+    dissolveUniforms.uMorphAmount.value = smootherstep(0.250, 0.312, p);
+    dissolveUniforms.uMorphCenter.value.copy(group.position);
 
     // Scene 1 breathing float + pointer-tracked parallax tilt
     const breathAmp = 1.0 - 0.7 * dissolveT;
