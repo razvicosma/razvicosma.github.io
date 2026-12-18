@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { createChronometerRingAssembly } from './scenes/ChronometerRingAssembly';
 import { createGalleryColumnAssembly } from './scenes/GalleryColumnAssembly';
@@ -9,7 +10,11 @@ import { createHorizonAssembly } from './scenes/HorizonAssembly';
 import { createMonolithAssembly } from './scenes/MonolithAssembly';
 import { createOctVolumeAssembly } from './scenes/OctVolumeAssembly';
 import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
-import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
+import {
+  createTransitionBridgeAssembly,
+  type TransitionBridgeController,
+} from './scenes/TransitionBridgeAssembly';
+import { createTransitionPostPass } from './shaders/TransitionPostPass';
 import { createStudioRig, type StudioRig } from './studio';
 import { createStudioTextures } from './textures';
 import type {
@@ -189,11 +194,15 @@ export class FilmEngine {
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private transitionPostPass: ShaderPass | null = null;
   private outputPass: OutputPass | null = null;
 
   private studioRig: StudioRig | null = null;
   private textures: StudioTextures | null = null;
   private assemblies: SceneAssembly[] = [];
+  private sceneAssemblies: SceneAssembly[] = [];
+  private bridgeAssembly: TransitionBridgeController | null = null;
+  private capturedIsMobile: boolean | null = null;
   private galleryAssembly: InteractiveGalleryAssembly | null = null;
   private interactiveMeshes: THREE.Object3D[] = [];
 
@@ -331,6 +340,8 @@ export class FilmEngine {
 
     this.galleryAssembly = gallery;
     this.interactiveMeshes = gallery.getInteractiveMeshes();
+    this.sceneAssemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon];
+    this.bridgeAssembly = bridge;
     this.assemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon, bridge];
     for (let i = 0; i < this.assemblies.length; i++) {
       this.scene.add(this.assemblies[i].group);
@@ -354,15 +365,18 @@ export class FilmEngine {
       bloomPass.resolution.set(halfW, halfH);
       baseBloomSetSize(halfW, halfH);
     };
+    const transitionPostPass = createTransitionPostPass();
     const outputPass = new OutputPass();
 
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
+    composer.addPass(transitionPostPass);
     composer.addPass(outputPass);
 
     this.composer = composer;
     this.renderPass = renderPass;
     this.bloomPass = bloomPass;
+    this.transitionPostPass = transitionPostPass;
     this.outputPass = outputPass;
 
     // Pointer leave & click interactions on canvas (pointermove is coalesced via setPointer)
@@ -374,6 +388,8 @@ export class FilmEngine {
     if (this.disposed) return;
 
     this.resize();
+    bridge.captureKeyframes(this.sceneAssemblies, this.isMobile);
+    this.capturedIsMobile = this.isMobile;
     this.prewarmTexturesAndShaders(renderer);
 
     this.updateCamera(this.progress, this.isMobile);
@@ -477,6 +493,11 @@ export class FilmEngine {
       this.composer.setSize(width, height);
     }
 
+    if (this.initialized && this.bridgeAssembly && this.capturedIsMobile !== this.isMobile) {
+      this.bridgeAssembly.captureKeyframes(this.sceneAssemblies, this.isMobile);
+      this.capturedIsMobile = this.isMobile;
+    }
+
     this.renderNeeded = true;
   }
 
@@ -519,6 +540,9 @@ export class FilmEngine {
       this.assemblies[i].dispose();
     }
     this.assemblies = [];
+    this.sceneAssemblies = [];
+    this.bridgeAssembly = null;
+    this.capturedIsMobile = null;
     this.interactiveMeshes = [];
     this.galleryAssembly = null;
 
@@ -530,10 +554,12 @@ export class FilmEngine {
 
     this.renderPass?.dispose();
     this.bloomPass?.dispose();
+    this.transitionPostPass?.dispose();
     this.outputPass?.dispose();
     this.composer?.dispose();
     this.renderPass = null;
     this.bloomPass = null;
+    this.transitionPostPass = null;
     this.outputPass = null;
     this.composer = null;
 
@@ -573,6 +599,10 @@ export class FilmEngine {
       node.visible = true;
     });
 
+    if (this.transitionPostPass) {
+      this.transitionPostPass.enabled = true;
+    }
+
     try {
       this.updateCamera(this.progress, this.isMobile);
       this.studioRig?.updateAtmosphere(this.scene, this.progress);
@@ -583,6 +613,9 @@ export class FilmEngine {
         renderer.render(this.scene, this.camera);
       }
     } finally {
+      if (this.transitionPostPass) {
+        this.transitionPostPass.enabled = false;
+      }
       for (let i = 0; i < savedVisibility.length; i++) {
         savedVisibility[i].node.visible = savedVisibility[i].visible;
       }
@@ -651,6 +684,9 @@ export class FilmEngine {
         if (this.bloomPass) {
           this.bloomPass.enabled = false;
         }
+        if (this.transitionPostPass) {
+          this.transitionPostPass.enabled = false;
+        }
         this.resetQualityWindow();
       } else if (this.qualityTier === 1) {
         // Tier 2: drop DPR to 1 and resize both renderer and composer
@@ -689,11 +725,21 @@ export class FilmEngine {
     // Phase-lock camera 1:1 with scrubbed scroll progress (zero double-lerp lag)
     this.updateCamera(this.progress, this.isMobile);
 
+    const energy = computeTransitionEnergy(this.progress);
     if (this.bloomPass && this.bloomEnabled) {
-      const energy = computeTransitionEnergy(this.progress);
-      const nextStrength = 0.24 + energy * 0.14;
+      const nextStrength = 0.24 + energy * 0.22;
       if (Math.abs(nextStrength - this.bloomPass.strength) > 0.001) {
         this.bloomPass.strength = nextStrength;
+      }
+    }
+
+    if (this.transitionPostPass) {
+      const postActive = energy > 0.002 && !this.paused && this.qualityTier === 0;
+      this.transitionPostPass.enabled = postActive;
+      if (postActive) {
+        this.transitionPostPass.uniforms.uEnergy.value = energy;
+        this.transitionPostPass.uniforms.uTime.value = this.elapsedTime;
+        this.transitionPostPass.uniforms.uAspect.value = this.camera.aspect;
       }
     }
 
@@ -775,9 +821,10 @@ export class FilmEngine {
       this.camera.updateProjectionMatrix();
     }
 
-    // Restrained cursor parallax on camera position
-    const parallaxX = this.pointer.smoothX * 0.16;
-    const parallaxY = this.pointer.smoothY * 0.1;
+    // Restrained cursor parallax on camera position, attenuated near intense transitions
+    const parallaxAtten = 1.0 - energy * 0.68;
+    const parallaxX = this.pointer.smoothX * 0.16 * parallaxAtten;
+    const parallaxY = this.pointer.smoothY * 0.1 * parallaxAtten;
 
     this.camera.position.set(
       this.currentPose.x + parallaxX,
@@ -790,6 +837,9 @@ export class FilmEngine {
       this.currentPose.lookZ
     );
     this.camera.lookAt(this.cameraLookCurrent);
+
+    const bank = Math.sin(p * Math.PI * 10.0) * energy * 0.018;
+    this.camera.rotation.z += bank;
   }
 
   private pickGalleryPanelFromNdc(

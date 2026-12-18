@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createMorphDissolveUniforms, patchMaterialsWithDissolve } from '../shaders/morphDissolve';
+import { CURL_NOISE_GLSL, SIMPLEX_3D_GLSL } from '../shaders/noise';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
 const MILESTONE_COUNT = 7;
@@ -203,6 +205,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     depthWrite: false,
   });
   const groundPlane = new THREE.Mesh(apronGeometry, apronMaterial);
+  groundPlane.userData.skipMorphSample = true;
   groundPlane.position.set(0, -0.02, 0.45);
   groundPlane.receiveShadow = false;
   bladeAnchor.add(groundPlane);
@@ -259,6 +262,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     `,
   });
   const reflectionMesh = new THREE.Mesh(reflectionGeometry, reflectionMaterial);
+  reflectionMesh.userData.skipMorphSample = true;
   reflectionMesh.position.set(0, -0.017, 0.92);
   bladeAnchor.add(reflectionMesh);
 
@@ -317,6 +321,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     `,
   });
   const crestBandMesh = new THREE.Mesh(crestBandGeometry, crestBandMaterial);
+  crestBandMesh.userData.skipMorphSample = true;
   crestBandMesh.position.set(0, -0.014, 0.88);
   bladeAnchor.add(crestBandMesh);
 
@@ -483,8 +488,21 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     `,
   });
   const ghostInstanced = new THREE.InstancedMesh(ghostGeometry, ghostMaterial, MILESTONE_COUNT);
+  ghostInstanced.userData.skipMorphSample = true;
   ghostInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(ghostInstanced);
+
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 3,
+    span: 3.8,
+    noiseScale: 1.5,
+    edgeWidth: 0.095,
+  });
+  patchMaterialsWithDissolve(
+    [bladeMaterial, spineMaterial, crestBarMaterial, finMaterial, collarMaterial, trimMaterial],
+    dissolveUniforms,
+    'horizon-v1',
+  );
 
   const tickXPositions = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6];
   const tickBaseHeights = [0.72, 0.86, 1.02, 1.18, 1.02, 0.86, 0.72];
@@ -559,6 +577,9 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
+      ${SIMPLEX_3D_GLSL}
+      ${CURL_NOISE_GLSL}
+
       attribute float aPhase;
       attribute float aSpeed;
       attribute vec3 color;
@@ -579,7 +600,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
           finalX = abs(finalX);
         }
 
-        vec4 mvPosition = modelViewMatrix * vec4(finalX, wrappedY, position.z + swayZ, 1.0);
+        vec3 curlDrift = curlNoise(vec3(finalX, wrappedY, position.z) * 0.45 + vec3(uTime * 0.12)) * 0.08;
+        vec3 displacedPos = vec3(finalX, wrappedY, position.z + swayZ) + curlDrift;
+
+        vec4 mvPosition = modelViewMatrix * vec4(displacedPos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         gl_PointSize = clamp(uPointScale / max(-mvPosition.z, 1.0), 1.5, 16.0);
         vColor = color;
@@ -649,6 +673,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       bladeAnchor.rotation.set(targetRotX, targetRotY, 0);
 
       // Zero-allocation color & environment emergence from deep void obsidian
+      dissolveUniforms.uMorphMode.value = 3;
+      dissolveUniforms.uMorphAmount.value = 1.0 - enterT;
+      dissolveUniforms.uMorphCenter.value.set(0, isMobile ? 0.14 : -0.10, 0);
+
       bladeMaterial.color.copy(_horizonVoidColor).lerp(bladeBaseColor, enterT);
       bladeMaterial.envMapIntensity = bladeBaseEnv * enterT;
       bladeMaterial.emissiveIntensity = 0.12 * enterT * tailDim;

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  createMorphDissolveUniforms,
+  patchMaterialsWithDissolve,
+} from '../shaders/morphDissolve';
 import type {
   InteractiveGalleryAssembly,
   PointerState,
@@ -588,6 +592,25 @@ export function createGalleryColumnAssembly(
     }),
   );
 
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: 0,
+    span: 2.9,
+    noiseScale: 1.55,
+    edgeWidth: 0.095,
+  });
+  patchMaterialsWithDissolve(
+    [
+      obsidianMat,
+      columnTrimMat,
+      topChamferCatchlightMat,
+      titaniumFrameMat,
+      brushedTitaniumTrimMat,
+      innerLightRodMat,
+    ],
+    dissolveUniforms,
+    'gallery-v1',
+  );
+
   const frameInstancedMesh = new THREE.InstancedMesh(
     mergedFrameGeo,
     titaniumFrameMat,
@@ -725,6 +748,16 @@ export function createGalleryColumnAssembly(
     const spiralYaw = lerp(-Math.PI * 1.15, 0, riseT);
     const baseY = lerp(-3.6, 0, riseT);
     const mobileColScale = isMobile ? 0.72 : 1.0;
+
+    if (progress < 0.82) {
+      dissolveUniforms.uMorphMode.value = 0;
+      dissolveUniforms.uMorphAmount.value = 1.0 - entryFade;
+      dissolveUniforms.uMorphCenter.value.set(0, baseY, 0);
+    } else {
+      dissolveUniforms.uMorphMode.value = 0;
+      dissolveUniforms.uMorphAmount.value = smoothstep(0.892, DISSOLVE_END, progress);
+      dissolveUniforms.uMorphCenter.value.set(0, isMobile ? 0.14 : -0.10, 0);
+    }
 
     // -----------------------------------------------------------------------
     // Column Core State

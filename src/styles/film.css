@@ -380,9 +380,10 @@
 .site-chrome.in-cv ~ #film-stage #film-hud,
 .site-chrome[data-mode="cv"] ~ #film-stage #film-hud,
 html.cv-active #film-hud {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  display: none;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -409,6 +410,11 @@ html.cv-active #film-hud {
 .scene-overlay[data-active="true"] .scene-copy-anchor {
   will-change: transform;
   transform-origin: left bottom;
+}
+
+.scene-overlay.is-active .scene-eyebrow,
+.scene-overlay.is-active .scene-copy {
+  will-change: transform, opacity;
 }
 
 .scene-copy-anchor {
@@ -505,6 +511,18 @@ html.cv-active #film-hud {
 
 .nowrap-phrase {
   white-space: nowrap;
+}
+
+.reveal-line {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.14em 0.16em;
+  margin-block: -0.14em -0.16em;
+}
+
+.reveal-line > span {
+  display: block;
+  will-change: transform;
 }
 
 .scene-copy,
@@ -1598,6 +1616,30 @@ html.no-webgl #film-fallback {
   .fallback-project-card,
   .fallback-project-btn {
     transition-duration: 0.01ms;
+  }
+
+  .scene-overlay.is-active .scene-copy-anchor,
+  .scene-overlay.is-active .reveal-line > span,
+  .scene-overlay.is-active .scene-eyebrow,
+  .scene-overlay.is-active .scene-copy,
+  .scene-overlay[data-active="true"] .scene-copy-anchor,
+  .scene-overlay[data-active="true"] .reveal-line > span,
+  .scene-overlay[data-active="true"] .scene-eyebrow,
+  .scene-overlay[data-active="true"] .scene-copy,
+  .pillar-callout,
+  .milestone-callout,
+  .fallback-headline .reveal-line > span {
+    transform: none !important;
+  }
+
+  .scene-overlay.is-active .reveal-line > span,
+  .scene-overlay.is-active .scene-eyebrow,
+  .scene-overlay.is-active .scene-copy,
+  .scene-overlay[data-active="true"] .reveal-line > span,
+  .scene-overlay[data-active="true"] .scene-eyebrow,
+  .scene-overlay[data-active="true"] .scene-copy,
+  .fallback-headline .reveal-line > span {
+    opacity: 1 !important;
   }
 
   .scroll-cue-line {

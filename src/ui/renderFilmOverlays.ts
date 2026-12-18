@@ -11,10 +11,18 @@ interface CachedFilmHUD {
   hudRoot: HTMLElement;
   overlays: HTMLElement[];
   copyAnchors: (HTMLElement | null)[];
+  eyebrows: (HTMLElement | null)[];
+  headlineSpans: (HTMLElement | null)[];
+  copyBlocks: (HTMLElement | null)[];
   overlayOpacityStr: string[];
   overlayTransformStr: string[];
   overlayVisible: (boolean | null)[];
   overlayActive: (boolean | null)[];
+  eyebrowTransformStr: string[];
+  eyebrowOpacityStr: string[];
+  headlineSpanTransformStr: string[];
+  copyBlockTransformStr: string[];
+  copyBlockOpacityStr: string[];
   pillars: HTMLElement[];
   pillarIndices: number[];
   pillarDirX: number[];
@@ -31,6 +39,7 @@ interface CachedFilmHUD {
   chapterIndex: HTMLElement | null;
   chapterName: HTMLElement | null;
   chapterFill: HTMLElement | null;
+  reducedMotionQuery: MediaQueryList;
   lastProgress: number;
   lastActiveScene: number;
   lastIsScene6Active: boolean | null;
@@ -539,6 +548,15 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
   const copyAnchors = overlays.map((overlay) =>
     overlay.querySelector<HTMLElement>('.scene-copy-anchor')
   );
+  const eyebrows = overlays.map((overlay) =>
+    overlay.querySelector<HTMLElement>('.scene-eyebrow')
+  );
+  const headlineSpans = overlays.map((overlay) =>
+    overlay.querySelector<HTMLElement>('.reveal-line > span')
+  );
+  const copyBlocks = overlays.map((overlay) =>
+    overlay.querySelector<HTMLElement>('.scene-copy')
+  );
   const scene2Overlay =
     hudRoot.querySelector<HTMLElement>(
       '.scene-overlay--scene-2, [data-scene-id="scene-2"]'
@@ -571,10 +589,18 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
     hudRoot,
     overlays,
     copyAnchors,
+    eyebrows,
+    headlineSpans,
+    copyBlocks,
     overlayOpacityStr: new Array<string>(overlays.length).fill(''),
     overlayTransformStr: new Array<string>(overlays.length).fill(''),
     overlayVisible: new Array<boolean | null>(overlays.length).fill(null),
     overlayActive: new Array<boolean | null>(overlays.length).fill(null),
+    eyebrowTransformStr: new Array<string>(overlays.length).fill(''),
+    eyebrowOpacityStr: new Array<string>(overlays.length).fill(''),
+    headlineSpanTransformStr: new Array<string>(overlays.length).fill(''),
+    copyBlockTransformStr: new Array<string>(overlays.length).fill(''),
+    copyBlockOpacityStr: new Array<string>(overlays.length).fill(''),
     pillars,
     pillarIndices,
     pillarDirX,
@@ -591,6 +617,7 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
     chapterIndex: document.getElementById('chapter-index'),
     chapterName: document.getElementById('chapter-name'),
     chapterFill: document.getElementById('chapter-fill'),
+    reducedMotionQuery: window.matchMedia('(prefers-reduced-motion: reduce)'),
     lastProgress: Number.NaN,
     lastActiveScene: -1,
     lastIsScene6Active: null,
@@ -719,6 +746,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
     }
 
     const sceneChanged = activeScene !== cache.lastActiveScene;
+    const reducedMotion = cache.reducedMotionQuery.matches;
 
     for (let i = 0; i < cache.overlays.length; i += 1) {
       const overlay = cache.overlays[i];
@@ -761,17 +789,75 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
         cache.overlayVisible[i] = visible;
       }
 
-      const copyAnchor = cache.copyAnchors[i];
-      if (copyAnchor && (visible || prevVisible !== false)) {
-        const enterOffset = (1 - inAlpha) * 20;
-        const exitOffset = (1 - outAlpha) * -14;
-        const rawY = enterOffset + exitOffset;
-        const y = Math.abs(rawY) < 0.05 ? 0 : rawY;
-        const scale = 0.985 + 0.015 * opacity;
-        const transformStr = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
-        if (transformStr !== cache.overlayTransformStr[i]) {
-          copyAnchor.style.transform = transformStr;
-          cache.overlayTransformStr[i] = transformStr;
+      if (visible || prevVisible !== false) {
+        const copyAnchor = cache.copyAnchors[i];
+        if (copyAnchor) {
+          const enterOffset = reducedMotion ? 0 : (1 - inAlpha) * 20;
+          const exitOffset = reducedMotion ? 0 : (1 - outAlpha) * -14;
+          const rawY = enterOffset + exitOffset;
+          const y = Math.abs(rawY) < 0.05 ? 0 : rawY;
+          const scale = reducedMotion ? 1 : 0.985 + 0.015 * opacity;
+          const transformStr = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+          if (transformStr !== cache.overlayTransformStr[i]) {
+            copyAnchor.style.transform = transformStr;
+            cache.overlayTransformStr[i] = transformStr;
+          }
+        }
+
+        const inEye = smoothstep01(inAlpha / 0.72);
+        const inHead = smoothstep01((inAlpha - 0.10) / 0.85);
+        const outHead = outAlpha;
+        const inBody = smoothstep01((inAlpha - 0.22) / 0.78);
+
+        const eyebrow = cache.eyebrows[i];
+        if (eyebrow) {
+          const eyeYRaw = reducedMotion ? 0 : (1 - inEye) * 10;
+          const eyeY = Math.abs(eyeYRaw) < 0.05 ? 0 : eyeYRaw;
+          const eyeTransformStr = `translate3d(0, ${eyeY.toFixed(1)}px, 0)`;
+          if (eyeTransformStr !== cache.eyebrowTransformStr[i]) {
+            eyebrow.style.transform = eyeTransformStr;
+            cache.eyebrowTransformStr[i] = eyeTransformStr;
+          }
+
+          const eyeAlpha = Math.min(inEye, outAlpha);
+          const eyeOpacityStr =
+            eyeAlpha === 0 ? '0' : eyeAlpha === 1 ? '1' : eyeAlpha.toFixed(3);
+          if (eyeOpacityStr !== cache.eyebrowOpacityStr[i]) {
+            eyebrow.style.opacity = eyeOpacityStr;
+            cache.eyebrowOpacityStr[i] = eyeOpacityStr;
+          }
+        }
+
+        const headlineSpan = cache.headlineSpans[i];
+        if (headlineSpan) {
+          const headPctRaw = reducedMotion
+            ? 0
+            : (1 - inHead) * 105 + (1 - outHead) * -65;
+          const headPct = Math.abs(headPctRaw) < 0.05 ? 0 : headPctRaw;
+          const headTransformStr = `translate3d(0, ${headPct.toFixed(1)}%, 0)`;
+          if (headTransformStr !== cache.headlineSpanTransformStr[i]) {
+            headlineSpan.style.transform = headTransformStr;
+            cache.headlineSpanTransformStr[i] = headTransformStr;
+          }
+        }
+
+        const copyBlock = cache.copyBlocks[i];
+        if (copyBlock) {
+          const bodyYRaw = reducedMotion ? 0 : (1 - inBody) * 14;
+          const bodyY = Math.abs(bodyYRaw) < 0.05 ? 0 : bodyYRaw;
+          const bodyTransformStr = `translate3d(0, ${bodyY.toFixed(1)}px, 0)`;
+          if (bodyTransformStr !== cache.copyBlockTransformStr[i]) {
+            copyBlock.style.transform = bodyTransformStr;
+            cache.copyBlockTransformStr[i] = bodyTransformStr;
+          }
+
+          const bodyAlpha = Math.min(inBody, outAlpha);
+          const bodyOpacityStr =
+            bodyAlpha === 0 ? '0' : bodyAlpha === 1 ? '1' : bodyAlpha.toFixed(3);
+          if (bodyOpacityStr !== cache.copyBlockOpacityStr[i]) {
+            copyBlock.style.opacity = bodyOpacityStr;
+            cache.copyBlockOpacityStr[i] = bodyOpacityStr;
+          }
         }
       }
 
@@ -849,8 +935,8 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
             cache.pillarVisible[i] = pVisible;
           }
 
-          const tx = (1 - alpha) * dirX;
-          const ty = (1 - alpha) * 10;
+          const tx = reducedMotion ? 0 : (1 - alpha) * dirX;
+          const ty = reducedMotion ? 0 : (1 - alpha) * 10;
           const pTransformStr = `translate3d(${(Math.abs(tx) < 0.05 ? 0 : tx).toFixed(1)}px, ${(Math.abs(ty) < 0.05 ? 0 : ty).toFixed(1)}px, 0)`;
           if (pTransformStr !== cache.pillarTransformStr[i]) {
             el.style.transform = pTransformStr;
@@ -859,6 +945,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
         }
         cache.lastPillarsActive = true;
       } else if (cache.lastPillarsActive !== false) {
+        const resetTransformBase = reducedMotion ? 'translate3d(0.0px, 0.0px, 0)' : '';
         for (let i = 0; i < cache.pillars.length; i += 1) {
           const el = cache.pillars[i];
           const dirX = cache.pillarDirX[i];
@@ -870,7 +957,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
             el.style.visibility = 'hidden';
             cache.pillarVisible[i] = false;
           }
-          const resetTransform = `translate3d(${dirX.toFixed(1)}px, 10.0px, 0)`;
+          const resetTransform = resetTransformBase || `translate3d(${dirX.toFixed(1)}px, 10.0px, 0)`;
           if (cache.pillarTransformStr[i] !== resetTransform) {
             el.style.transform = resetTransform;
             cache.pillarTransformStr[i] = resetTransform;
@@ -926,7 +1013,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
           cache.milestoneVisible[i] = isMilestoneActive;
         }
 
-        const mY = (1 - mAlpha) * 12;
+        const mY = reducedMotion ? 0 : (1 - mAlpha) * 12;
         const mTransformStr = `translate3d(0, ${(Math.abs(mY) < 0.05 ? 0 : mY).toFixed(1)}px, 0)`;
         if (mTransformStr !== cache.milestoneTransformStr[i]) {
           el.style.transform = mTransformStr;
@@ -940,7 +1027,7 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
       cache.lastMilestoneIndex = activeMilestone;
     } else if (cache.lastMilestoneIndex !== -2) {
-      const mResetTransform = 'translate3d(0, 12.0px, 0)';
+      const mResetTransform = reducedMotion ? 'translate3d(0, 0.0px, 0)' : 'translate3d(0, 12.0px, 0)';
       for (let i = 0; i < cache.milestones.length; i += 1) {
         const el = cache.milestones[i];
         if (cache.milestoneOpacityStr[i] !== '0') {

@@ -336,6 +336,20 @@ export function createStudioRig(
     sampleRimColor(safeProgress, _scratchRimColor);
     counterRim.color.copy(_scratchRimColor);
 
+    // Deterministic, allocation-free rim-light orbital sweeps so metallic bevels
+    // and smoked glass catch smoothly travelling reflections across transitions.
+    const orbit = safeProgress * Math.PI * 1.4;
+    keyRim.position.set(
+      5.0 * Math.cos(orbit * 0.25) + 1.8 * Math.sin(orbit * 0.5),
+      6.0 - Math.sin(orbit) * 0.85,
+      -4.0 + Math.sin(orbit * 0.35) * 1.1
+    );
+    counterRim.position.set(
+      -6.0 * Math.cos(orbit * 0.22) - 1.2 * Math.sin(orbit * 0.45),
+      2.5 + Math.cos(orbit * 0.7) * 0.75,
+      -3.5 - Math.cos(orbit * 0.3) * 0.9
+    );
+
     lastBgHex = nextHex;
   };
 
