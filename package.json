@@ -1,0 +1,20 @@
+{
+  "name": "razvicosma-portfolio",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && rm -rf assets && cp -R dist/index.html dist/assets dist/logos . && rm -rf dist",
+    "preview": "vite preview --outDir .. --port 4173"
+  },
+  "dependencies": {
+    "gsap": "^3.12.7",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

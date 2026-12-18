@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07070D">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307070D'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%239B87F5' stroke-width='2.5'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='Georgia,serif' font-size='22' fill='%23ECEAF4'%3ERC%3C/text%3E%3C/svg%3E">
+  <title>Răzvan-Claudiu Cosma — Machine Learning, Computer Vision &amp; Systems</title>
+  <meta name="description" content="Portfolio and CV of Răzvan-Claudiu Cosma — MSc Informatics at TUM. Machine Learning, 3D Medical Imaging, Distributed Microservices, and Systems Engineering.">
+
+  <meta property="og:title" content="Răzvan-Claudiu Cosma — Machine Learning, Computer Vision &amp; Systems">
+  <meta property="og:description" content="Portfolio and CV of Răzvan-Claudiu Cosma — MSc Informatics at TUM. Machine Learning, 3D Medical Imaging, Distributed Microservices, and Systems Engineering.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://razvicosma.github.io">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+</head>
+<body>
+  <a class="skip-link" href="#cv">Skip to Recruiter CV</a>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader-ring">
+      <svg class="loader-svg" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="loader-track" cx="60" cy="60" r="52" fill="none" stroke-width="1.25"></circle>
+        <circle id="loader-arc" class="loader-arc" cx="60" cy="60" r="52" fill="none" stroke-width="1.5" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+      </svg>
+      <span id="loader-percent" class="loader-percent">000</span>
+    </div>
+    <p id="loader-label" class="loader-label">Initializing stage…</p>
+  </div>
+
+  <header class="site-chrome" id="site-chrome">
+    <div class="chrome-left">
+      <a href="#film-stage" class="chrome-brand" aria-label="Răzvan-Claudiu Cosma — Top">R.C.</a>
+      <div class="chrome-chapter-group">
+        <div class="chrome-chapter" id="chrome-chapter">
+          <span class="chapter-index" id="chapter-index">01 / 07</span>
+          <span class="chapter-name" id="chapter-name">Identity</span>
+        </div>
+        <span class="chrome-progress chapter-track" aria-hidden="true">
+          <span class="chrome-progress-fill chapter-fill" id="chapter-fill"></span>
+        </span>
+      </div>
+    </div>
+    <nav class="chrome-actions" aria-label="Quick navigation">
+      <button type="button" class="chrome-btn" id="skip-to-cv">Skip to CV</button>
+      <div class="chrome-cv-actions">
+        <button type="button" class="chrome-btn" id="back-to-film">Back to Film</button>
+      </div>
+      <button type="button" class="chrome-btn chrome-btn-subtle" id="print-cv-top">Print PDF</button>
+    </nav>
+  </header>
+
+  <section id="film-stage" aria-label="3D Engineering Portfolio Narrative">
+    <div class="film-sticky">
+      <canvas id="webgl-canvas" aria-hidden="true"></canvas>
+      <div id="film-hud"></div>
+    </div>
+    <div id="film-fallback" class="film-fallback" aria-label="Editorial Portfolio Narrative"></div>
+  </section>
+
+  <main id="cv" tabindex="-1" aria-label="Curriculum Vitae"></main>
+
+  <div id="project-modal-root"></div>
+
+  <script type="module" src="/main.ts"></script>
+</body>
+</html>
