@@ -1,0 +1,181 @@
+/* ==========================================================================
+   Design Tokens & Base Reset
+   Obsidian, Midnight Indigo & Smoked Violet Editorial System
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Palette */
+  --void-obsidian: #07070D;
+  --midnight-indigo: #0E0F1F;
+  --velvet-plum: #18142C;
+  --cv-obsidian: #090912;
+  --surface-elevated: #121223;
+  --mist-pearl: #ECEAF4;
+  --silver-lavender: #9D9AB5;
+  --silver-bright: #C6C3DB;
+  --smoked-amethyst: #6E56CF;
+  --electric-iris: #9B87F5;
+  --soft-violet: #C4B5FD;
+  --hairline: rgba(157, 154, 181, 0.16);
+  --hairline-strong: rgba(196, 181, 253, 0.28);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion & Spacing */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 180ms;
+  --dur-reveal: 950ms;
+  --space-container: min(1240px, calc(100vw - clamp(2rem, 6vw, 6rem)));
+}
+
+/* Base Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--void-obsidian);
+  color: var(--mist-pearl);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--void-obsidian);
+  color: var(--mist-pearl);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+img,
+picture,
+video,
+canvas {
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background-color: rgba(110, 86, 207, 0.42);
+  color: var(--mist-pearl);
+}
+
+/* Accessible Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--electric-iris);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Skip Link */
+.skip-link {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.75rem 1.25rem;
+  background-color: var(--midnight-indigo);
+  color: var(--mist-pearl);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-160%);
+  transition:
+    opacity var(--dur-fast) var(--ease-snappy),
+    transform var(--dur-fast) var(--ease-snappy),
+    border-color var(--dur-fast) var(--ease-snappy),
+    background-color var(--dur-fast) var(--ease-snappy);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Utility Visibility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.print-only,
+.print-only-inline,
+.print-only-flex {
+  display: none;
+}
+
+.project-repo-link {
+  white-space: nowrap;
+}
+
+/* Subtle SVG Film-Grain Overlay */
+.film-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-grain {
+    display: none;
+  }
+
+  .skip-link {
+    transition: none;
+  }
+}
