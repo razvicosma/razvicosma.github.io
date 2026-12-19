@@ -121,20 +121,39 @@ async function bootstrap(): Promise<void> {
   let currentHoveredProjectId: string | null = null;
   let isPaused = false;
   let engine: FilmEngine | null = null;
+  let filmScrollTrigger: ScrollTrigger | null = null;
 
   const modal = initProjectModal(modalRoot);
   const cvModal = cvModalRoot ? initCvModal(cvModalRoot) : null;
 
-  renderFilmOverlays(
-    hudRoot,
-    fallbackRoot,
-    (projectId) => modal.open(projectId),
-    (panelIndex) => {
+  const jumpToChapter = (progress: number): void => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+    const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
+    if (filmScrollTrigger) {
+      const targetY =
+        filmScrollTrigger.start +
+        clamped * (filmScrollTrigger.end - filmScrollTrigger.start);
+      window.scrollTo({ top: Math.max(0, targetY), behavior });
+      return;
+    }
+    const maxScroll = Math.max(0, filmStage.offsetHeight - window.innerHeight);
+    const stageTop = filmStage.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: Math.max(0, stageTop + clamped * maxScroll), behavior });
+  };
+
+  renderFilmOverlays(hudRoot, fallbackRoot, {
+    onSelectWork: (projectId) => modal.open(projectId),
+    onHoverWork: (panelIndex) => {
       currentHoveredPanel = panelIndex;
       engine?.setHoveredPanelFromUI(panelIndex);
       updateFilmHUD(currentProgress, currentHoveredPanel);
-    }
-  );
+    },
+    onOnlyChudsSelect: (projectId) => modal.open(projectId),
+    onOnlyChudsHover: (index) => {
+      engine?.setHoveredOnlyChudsNode(index);
+    },
+    onChapterJump: jumpToChapter,
+  });
 
   renderRecruiterCV(cvRoot);
   initInteractions(
@@ -229,6 +248,10 @@ async function bootstrap(): Promise<void> {
         currentHoveredPanel = panelIndex;
         updateFilmHUD(currentProgress, currentHoveredPanel);
       },
+      onProgressUpdate: (p) => {
+        currentProgress = p;
+        updateFilmHUD(p, currentHoveredPanel);
+      },
     });
 
     try {
@@ -255,9 +278,7 @@ async function bootstrap(): Promise<void> {
     hoveredPanel: currentHoveredProjectId,
   });
 
-  // Initial HUD state
-  updateFilmHUD(0, -1);
-
+  // Initial HUD state (avoid duplicate call when engine.setProgress(0) emits onProgressUpdate)
   if (engine) {
     engine.setProgress(0);
 
@@ -294,30 +315,32 @@ async function bootstrap(): Promise<void> {
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     rootEl.addEventListener('pointerleave', handlePointerLeave, { passive: true });
     window.addEventListener('blur', handlePointerLeave);
+  } else {
+    updateFilmHUD(0, -1);
   }
 
-  // Scrubbed GSAP ScrollTrigger timeline — native scroll never hijacked
-  const scrollProxy = { p: 0 };
-  gsap.to(scrollProxy, {
-    p: 1,
-    ease: 'none',
-    scrollTrigger: {
-      trigger: filmStage,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: reducedMotion ? true : 0.72,
-      invalidateOnRefresh: true,
-      onRefresh: (self) => {
+  // Scrubbed GSAP ScrollTrigger — native scroll never hijacked; single-rAF spring lives inside FilmEngine
+  filmScrollTrigger = ScrollTrigger.create({
+    trigger: filmStage,
+    start: 'top top',
+    end: 'bottom bottom',
+    scrub: true,
+    invalidateOnRefresh: true,
+    onUpdate: (self) => {
+      if (engine) {
+        engine.setTargetProgress(self.progress);
+      } else {
         currentProgress = self.progress;
-        scrollProxy.p = currentProgress;
-        engine?.setProgress(currentProgress);
         updateFilmHUD(currentProgress, currentHoveredPanel);
-      },
+      }
     },
-    onUpdate: () => {
-      currentProgress = scrollProxy.p;
-      engine?.setProgress(currentProgress);
-      updateFilmHUD(currentProgress, currentHoveredPanel);
+    onRefresh: (self) => {
+      currentProgress = self.progress;
+      if (engine) {
+        engine.setTargetProgress(self.progress, true);
+      } else {
+        updateFilmHUD(currentProgress, currentHoveredPanel);
+      }
     },
   });
 

@@ -1,20 +1,34 @@
 import * as THREE from 'three';
-import { createMorphDissolveUniforms, patchMaterialsWithDissolve } from '../shaders/morphDissolve';
+import { applyMorphDissolve, createMorphDissolveUniforms } from '../shaders/morphDissolve';
+import {
+  MORPH_BRIDGES,
+  clamp01,
+  computeDissolveAmounts,
+  computeMorphParallaxDamping,
+  smootherstep,
+} from '../shaders/morphField';
 import { CURL_NOISE_GLSL, SIMPLEX_3D_GLSL } from '../shaders/noise';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
 
-const MILESTONE_COUNT = 7;
+const MILESTONE_COUNT = 8;
 const MOTE_COUNT = 96;
-const _horizonVoidColor = new THREE.Color('#090912');
+const FIN_STEP = 1.04;
+const FIN_MAX_OFFSET = 3.5 * FIN_STEP; // 3.64
+const BRIDGE_ENTRY = MORPH_BRIDGES[5]; // 0.865 -> 0.922, modeB: 3 (|x| center->out crystallize)
+const BRIDGE_SPAN = Math.max(BRIDGE_ENTRY.pEnd - BRIDGE_ENTRY.pStart, 1e-6);
 
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function smootherstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * t * (t * (t * 6 - 15) + 10);
-}
+// Symmetrically centered 8-fin coordinates matching the 8 recognition items in SCENES[7]
+const TICK_X_POSITIONS: readonly number[] = [
+  -3.5 * FIN_STEP,
+  -2.5 * FIN_STEP,
+  -1.5 * FIN_STEP,
+  -0.5 * FIN_STEP,
+  0.5 * FIN_STEP,
+  1.5 * FIN_STEP,
+  2.5 * FIN_STEP,
+  3.5 * FIN_STEP,
+];
+const TICK_BASE_HEIGHTS: readonly number[] = [0.68, 0.84, 1.0, 1.16, 1.16, 1.0, 0.84, 0.68];
 
 function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
@@ -132,18 +146,40 @@ function createFrontTrimStripGeometry(): THREE.CylinderGeometry {
 }
 
 /**
- * Radial alpha mask that smoothly fades to #000000 across r = 0.45..0.90 well inside the
- * inscribed circle so the 60x40 ground mirror plane never exhibits any visible edge or corner.
+ * Creates a razor-sharp faceted elongated crystal octahedron marker geometry.
+ */
+function createCrystalOctahedronGeometry(): THREE.BufferGeometry {
+  const base = new THREE.OctahedronGeometry(0.05, 0);
+  base.scale(0.62, 1.48, 0.62);
+  const faceted = base.toNonIndexed();
+  base.dispose();
+  faceted.computeVertexNormals();
+  return faceted;
+}
+
+/**
+ * Builds the Horizon Twilight Finale (Chapter 08: Recognition & Next, p = 0.890–1.000).
+ * Entered via Bridge 5 (0.865–0.922, modeB = 3: |x| center-out crystallize).
  */
 export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   const group = new THREE.Group();
   group.name = 'HorizonAssembly';
-  group.visible = false;
+  // Kept visible initially for FilmEngine shader pre-warming
+  group.visible = true;
 
   const bladeAnchor = new THREE.Group();
   group.add(bladeAnchor);
 
-  // 1. Sculpted wide obsidian-titanium architectural horizon blade
+  // Shared world-space morph dissolve v2 uniforms (mode 3: |x| center-out crystallize)
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: BRIDGE_ENTRY.modeB,
+    span: 3.6,
+    noiseScale: 0.95,
+    edgeWidth: 0.095,
+    direction: -1.0,
+  });
+
+  // 1. Sculpted wide obsidian-titanium architectural horizon blade (full albedo/env/depthWrite)
   const bladeGeometry = createHorizonBladeGeometry();
   const bladeMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0x161528),
@@ -155,9 +191,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     normalScale: new THREE.Vector2(0.18, 0.18),
     roughnessMap: textures.brushedRoughness,
     envMapIntensity: 1.55,
+    opacity: 1.0,
+    depthWrite: true,
   });
-  const bladeBaseColor = bladeMaterial.color.clone();
-  const bladeBaseEnv = bladeMaterial.envMapIntensity;
+  applyMorphDissolve(bladeMaterial, dissolveUniforms, 'horizon-v2');
 
   const bladeMesh = new THREE.Mesh(bladeGeometry, bladeMaterial);
   bladeMesh.castShadow = false;
@@ -171,12 +208,16 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     metalness: 0.86,
     roughness: 0.34,
     envMapIntensity: 1.05,
+    opacity: 1.0,
+    depthWrite: true,
   });
+  applyMorphDissolve(spineMaterial, dissolveUniforms, 'horizon-v2');
+
   const spineMesh = new THREE.Mesh(spineGeometry, spineMaterial);
   spineMesh.position.set(0, -0.24, -0.02);
   bladeAnchor.add(spineMesh);
 
-  // Light-immune deep obsidian ground plane (zero diffuse/specular glare hotspot or shadow streaks)
+  // Light-immune deep obsidian ground apron (radial alpha fade, excluded from sampling)
   const apronGeometry = new THREE.PlaneGeometry(60, 40);
   apronGeometry.rotateX(-Math.PI / 2);
   const apronUniforms = {
@@ -206,77 +247,125 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   });
   const groundPlane = new THREE.Mesh(apronGeometry, apronMaterial);
   groundPlane.userData.skipMorphSample = true;
-  groundPlane.position.set(0, -0.02, 0.45);
+  groundPlane.userData.skipSurfaceSample = true;
+  groundPlane.position.set(0, -0.024, 0.45);
   groundPlane.receiveShadow = false;
   bladeAnchor.add(groundPlane);
 
-  // Soft horizon reflection sheen across the dark mirror ground plane (smooth elliptical fade)
-  const reflectionUniforms = {
+  // 2. Unified Specular Dark-Mirror Architectural Pool Shader (merges reflectionMesh + crestBandMesh into 1 draw call)
+  const poolUniforms = {
+    uTime: { value: 0 },
     uIntensity: { value: 0 },
-    uTickStep: { value: 2.95 / 3 },
-    uTint: { value: new THREE.Color('#9B87F5') },
-    uDeepTint: { value: new THREE.Color('#6E56CF') },
+    uTickStep: { value: FIN_STEP * (3.25 / FIN_MAX_OFFSET) },
+    uUnfurl: { value: 1.0 },
+    uDeepColor: { value: new THREE.Color('#6E56CF') },
+    uMidColor: { value: new THREE.Color('#9B87F5') },
+    uPearlColor: { value: new THREE.Color('#ECEAF4') },
   };
-  const reflectionGeometry = new THREE.PlaneGeometry(24, 10);
-  reflectionGeometry.rotateX(-Math.PI / 2);
-  const reflectionMaterial = new THREE.ShaderMaterial({
-    uniforms: reflectionUniforms,
+  const poolGeometry = new THREE.PlaneGeometry(28, 12);
+  poolGeometry.rotateX(-Math.PI / 2);
+  const poolMaterial = new THREE.ShaderMaterial({
+    uniforms: poolUniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vLocalPos = position;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       uniform float uIntensity;
       uniform float uTickStep;
-      uniform vec3 uTint;
-      uniform vec3 uDeepTint;
+      uniform float uUnfurl;
+      uniform vec3 uDeepColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uPearlColor;
+
       varying vec2 vUv;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldPos;
 
       void main() {
-        float x = (vUv.x - 0.5) * 2.0;
-        float z = (vUv.y - 0.5) * 2.0;
-        float ellip = length(vec2(x / 0.90, z / 0.90));
-        float radialMask = 1.0 - smoothstep(0.28, 0.90, ellip);
-        float xMask = 1.0 - smoothstep(0.28, 0.88, abs(x));
-        float zMask = 1.0 - smoothstep(0.24, 0.88, abs(z));
-        float edgeMask = radialMask * xMask * zMask;
+        float nx = (vUv.x - 0.5) * 2.0;
+        float nz = (vUv.y - 0.5) * 2.0;
 
-        float zStreak = exp(-z * z * 3.8);
+        // Smooth edge feather reaching strictly 0.0 well before all 4 quad edges
+        float xMask = 1.0 - smoothstep(0.30, 0.90, abs(nx));
+        float zMask = 1.0 - smoothstep(0.26, 0.90, abs(nz));
+        float ellipMask = 1.0 - smoothstep(0.34, 0.92, length(vec2(nx, nz)));
+        float edgeMask = xMask * zMask * ellipMask;
 
-        // 7 subtle monolith reflection glints aligned with the compressed fin span (analytical nearest-tick Gaussian)
-        float tickNorm = vUv.x * 24.0 - 12.0;
-        float nearestIdx = clamp(floor(tickNorm / uTickStep + 0.5), -3.0, 3.0);
-        float dx = (tickNorm - nearestIdx * uTickStep) * 4.0;
-        float prismGlow = exp(-dx * dx) * 0.24;
+        // Whisper-subtle anisotropic micro-ripple perturbed normal (stretched across X)
+        float rx = vLocalPos.x;
+        float rz = vLocalPos.z;
+        float rippleA = sin(rx * 0.95 + rz * 6.4 - uTime * 0.55) * cos(rx * 0.55 - rz * 4.2 + uTime * 0.31);
+        float rippleB = sin(rx * 1.85 - rz * 10.5 + uTime * 0.42);
+        float microRipple = (rippleA * 0.65 + rippleB * 0.35) * 0.032;
 
-        float intensity = (zStreak * 0.52 + prismGlow * zStreak) * edgeMask * uIntensity;
-        vec3 col = mix(uDeepTint, uTint, zStreak * 0.65);
-        gl_FragColor = vec4(col * intensity * 0.40, clamp(intensity * 0.44, 0.0, 0.38));
+        vec3 rawN = vec3(microRipple * 0.35, 1.0, microRipple * 1.25);
+        float nLen = length(rawN);
+        vec3 poolN = nLen > 0.0001 ? rawN / nLen : vec3(0.0, 1.0, 0.0);
+
+        vec3 viewVec = cameraPosition - vWorldPos;
+        float viewLen = length(viewVec);
+        vec3 viewDir = viewLen > 0.0001 ? viewVec / viewLen : vec3(0.0, 1.0, 0.0);
+
+        float ndotv = clamp(dot(poolN, viewDir), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndotv, 0.0001), 3.0);
+
+        // Curved horizon crest reflection band aligned to blade dihedral arch & horizontal unfurl
+        float bladeHalf = max(5.5 * uUnfurl, 0.5);
+        float archZ = -0.82 + (rx * rx) * 0.011;
+        float dCrestZ = rz - archZ;
+        float spanMask = 1.0 - smoothstep(bladeHalf * 0.62, bladeHalf * 1.32, abs(rx));
+        float crestBand = exp(-dCrestZ * dCrestZ * 0.68) * spanMask;
+        float wideSheen = exp(-(rz + 0.12) * (rz + 0.12) * 0.11) * (0.34 + 0.66 * fresnel);
+
+        // Elongated specular reflections aligned to all 8 symmetrically centered fins
+        // Fin local X positions lie at half-integer multiples: (-3.5..+3.5) * uTickStep
+        float safeStep = max(uTickStep, 0.1);
+        float finIdx = clamp(floor(rx / safeStep), -4.0, 3.0) + 0.5;
+        float finDx = (rx - finIdx * safeStep) / (safeStep * 0.16);
+        float finColX = exp(-finDx * finDx);
+        float finForwardZ = max(rz + 0.90, 0.0);
+        float finTailZ = smoothstep(-1.18, -0.78, rz) * exp(-finForwardZ * 0.48);
+        float finRippleMod = 0.88 + 0.12 * sin(rz * 9.0 + finIdx * 1.7 - uTime * 0.72);
+        float finReflections = finColX * finTailZ * finRippleMod * (0.52 + 0.48 * fresnel);
+
+        float energy = (wideSheen * 0.34 + crestBand * 0.58 + finReflections * 0.54) * edgeMask * uIntensity;
+        vec3 baseCol = mix(uDeepColor, uMidColor, clamp(crestBand * 0.76 + fresnel * 0.34, 0.0, 1.0));
+        vec3 col = mix(baseCol, uPearlColor, clamp(finReflections * 0.44 + crestBand * 0.22, 0.0, 1.0));
+
+        gl_FragColor = vec4(col * energy * 0.48, clamp(energy * 0.46, 0.0, 0.44));
       }
     `,
   });
-  const reflectionMesh = new THREE.Mesh(reflectionGeometry, reflectionMaterial);
-  reflectionMesh.userData.skipMorphSample = true;
-  reflectionMesh.position.set(0, -0.017, 0.92);
-  bladeAnchor.add(reflectionMesh);
+  const poolMesh = new THREE.Mesh(poolGeometry, poolMaterial);
+  poolMesh.userData.skipMorphSample = true;
+  poolMesh.userData.skipSurfaceSample = true;
+  poolMesh.position.set(0, -0.015, 0.88);
+  bladeAnchor.add(poolMesh);
 
-  // Wide, smoothly feathered horizontal crest reflection band on the mirror plane (no rectangular seams)
-  const crestBandUniforms = {
+  // 3. Razor-Thin Violet Atmospheric Horizon Limb behind the blade (strictly 0.0 at all 4 edges)
+  const limbUniforms = {
+    uTime: { value: 0 },
     uIntensity: { value: 0 },
-    uTickStep: { value: 2.95 / 3 },
-    uTopColor: { value: new THREE.Color('#9B87F5') },
-    uBottomColor: { value: new THREE.Color('#6E56CF') },
+    uHaloColor: { value: new THREE.Color('#6E56CF') },
+    uMidColor: { value: new THREE.Color('#9B87F5') },
+    uCoreColor: { value: new THREE.Color('#ECEAF4') },
   };
-  const crestBandGeometry = new THREE.PlaneGeometry(18, 4.2);
-  crestBandGeometry.rotateX(-Math.PI / 2);
-  const crestBandMaterial = new THREE.ShaderMaterial({
-    uniforms: crestBandUniforms,
+  const limbGeometry = new THREE.PlaneGeometry(24, 4.2);
+  const limbMaterial = new THREE.ShaderMaterial({
+    uniforms: limbUniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -288,44 +377,52 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       uniform float uIntensity;
-      uniform float uTickStep;
-      uniform vec3 uTopColor;
-      uniform vec3 uBottomColor;
+      uniform vec3 uHaloColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uCoreColor;
       varying vec2 vUv;
 
       void main() {
         float x = (vUv.x - 0.5) * 2.0;
         float y = (vUv.y - 0.5) * 2.0;
 
-        // Smooth elliptical and axis edge feathering so all 4 sides fade smoothly to 0
-        float ellip = length(vec2(x / 0.90, y / 0.88));
-        float radialMask = 1.0 - smoothstep(0.24, 0.90, ellip);
-        float xMask = 1.0 - smoothstep(0.30, 0.90, abs(x));
-        float yMask = 1.0 - smoothstep(0.24, 0.88, abs(y));
-        float feather = radialMask * xMask * yMask;
+        // Strict smoothstep fade reaching exact 0.0 well inside all 4 quad edges
+        float xMask = 1.0 - smoothstep(0.42, 0.92, abs(x));
+        float yEdgeMask = 1.0 - smoothstep(0.40, 0.90, abs(y));
+        float ellipMask = 1.0 - smoothstep(0.55, 0.94, length(vec2(x * 0.96, y * 0.96)));
+        float edgeMask = xMask * yEdgeMask * ellipMask;
 
-        // vUv.y = 1.0 is closer to blade (-Z), vUv.y = 0.0 stretches forward toward camera (+Z)
-        float forwardOffset = vUv.y - 0.52;
-        float crestGlow = exp(-forwardOffset * forwardOffset * 7.2);
+        // Gently arched razor-thin horizon limb rising slightly at center
+        float archY = -0.14 - 0.24 * x * x;
+        float dy = y - archY;
 
-        float worldX = vUv.x * 18.0 - 9.0;
-        float nearestIdx = clamp(floor(worldX / uTickStep + 0.5), -3.0, 3.0);
-        float dx = (worldX - nearestIdx * uTickStep) * 4.8;
-        float finColumn = exp(-dx * dx) * 0.26;
+        float coreLine = exp(-dy * dy * 110.0);
+        float upperGlow = exp(-max(dy, 0.0) * 7.5) * smoothstep(-0.18, 0.04, dy);
+        float lowerVeil = exp(-max(-dy, 0.0) * 16.0) * 0.30;
+        float centerFocus = exp(-x * x * 1.9);
 
-        float combined = (crestGlow * 0.40 + finColumn * crestGlow * 0.55) * feather * uIntensity;
-        vec3 col = mix(uBottomColor, uTopColor, smoothstep(0.15, 0.85, vUv.y));
-        gl_FragColor = vec4(col * combined * 0.44, clamp(combined * 0.40, 0.0, 0.34));
+        float shimmer = 0.94 + 0.06 * sin(x * 3.8 + uTime * 0.42);
+        float limbEnergy = (coreLine * 0.95 + upperGlow * 0.36 + lowerVeil * 0.14)
+          * (0.48 + 0.52 * centerFocus)
+          * shimmer;
+
+        vec3 col = mix(uHaloColor, uMidColor, clamp(upperGlow * 0.85 + centerFocus * 0.35, 0.0, 1.0));
+        col = mix(col, uCoreColor, clamp(coreLine * 0.88, 0.0, 1.0));
+
+        float finalIntensity = limbEnergy * edgeMask * uIntensity;
+        gl_FragColor = vec4(col * finalIntensity * 0.62, clamp(finalIntensity * 0.55, 0.0, 0.72));
       }
     `,
   });
-  const crestBandMesh = new THREE.Mesh(crestBandGeometry, crestBandMaterial);
-  crestBandMesh.userData.skipMorphSample = true;
-  crestBandMesh.position.set(0, -0.014, 0.88);
-  bladeAnchor.add(crestBandMesh);
+  const limbMesh = new THREE.Mesh(limbGeometry, limbMaterial);
+  limbMesh.userData.skipMorphSample = true;
+  limbMesh.userData.skipSurfaceSample = true;
+  limbMesh.position.set(0, 0.72, -1.75);
+  bladeAnchor.add(limbMesh);
 
-  // 2. Sculpted luminous arch crest (TubeGeometry along CatmullRomCurve3) sitting flush above the chamfer peak
+  // 4. Sculpted luminous arch crest (TubeGeometry along CatmullRomCurve3) sitting flush above chamfer peak
   const crestCurve = new THREE.CatmullRomCurve3(
     [
       new THREE.Vector3(-5.5, 0.025, 0.1),
@@ -389,9 +486,11 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   });
 
   const rimSlitMesh = new THREE.Mesh(rimSlitGeometry, rimSlitMaterial);
+  rimSlitMesh.userData.skipMorphSample = true;
+  rimSlitMesh.userData.skipSurfaceSample = true;
   bladeAnchor.add(rimSlitMesh);
 
-  // Restrained physical specular crest filament nestled inside the additive rim (iris-to-pearl gradient)
+  // Restrained physical specular crest filament nestled inside the additive rim
   const crestBarGeometry = new THREE.TubeGeometry(crestCurve, 40, 0.0075, 8, false);
   const crestBarMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0xc4b5fd),
@@ -399,11 +498,15 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     emissiveIntensity: 0.78,
     metalness: 0.35,
     roughness: 0.14,
+    opacity: 1.0,
+    depthWrite: true,
   });
+  applyMorphDissolve(crestBarMaterial, dissolveUniforms, 'horizon-v2');
+
   const crestBarMesh = new THREE.Mesh(crestBarGeometry, crestBarMaterial);
   bladeAnchor.add(crestBarMesh);
 
-  // 3. Seven sculpted 3D obsidian-titanium monolith fins + base collars + chamfered trim strips
+  // 5. Eight sculpted 3D obsidian-titanium monolith fins + base collars + chamfered trim strips
   const finGeometry = createMonolithFinGeometry();
   const finMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(0x1b1932),
@@ -414,9 +517,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     normalMap: textures.brushedNormal,
     normalScale: new THREE.Vector2(0.18, 0.18),
     envMapIntensity: 1.65,
+    opacity: 1.0,
+    depthWrite: true,
   });
-  const finBaseColor = finMaterial.color.clone();
-  const finBaseEnv = finMaterial.envMapIntensity;
+  applyMorphDissolve(finMaterial, dissolveUniforms, 'horizon-v2');
 
   const finInstanced = new THREE.InstancedMesh(finGeometry, finMaterial, MILESTONE_COUNT);
   finInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -430,7 +534,11 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     metalness: 0.88,
     roughness: 0.26,
     envMapIntensity: 1.5,
+    opacity: 1.0,
+    depthWrite: true,
   });
+  applyMorphDissolve(collarMaterial, dissolveUniforms, 'horizon-v2');
+
   const collarInstanced = new THREE.InstancedMesh(collarGeo, collarMaterial, MILESTONE_COUNT);
   collarInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(collarInstanced);
@@ -442,13 +550,42 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     emissiveIntensity: 0.62,
     metalness: 0.25,
     roughness: 0.22,
+    opacity: 1.0,
+    depthWrite: true,
   });
+  applyMorphDissolve(trimMaterial, dissolveUniforms, 'horizon-v2');
 
   const trimInstanced = new THREE.InstancedMesh(trimGeometry, trimMaterial, MILESTONE_COUNT);
   trimInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(trimInstanced);
 
-  // Soft forward ghost reflections lying flat on the mirror ground plane (2-tri PlaneGeometry, FrontSide upward)
+  // 6. Eight gently ascending faceted crystal octahedron crest markers levitating above each fin
+  const crystalGeometry = createCrystalOctahedronGeometry();
+  const crystalMaterial = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#C4B5FD'),
+    emissive: new THREE.Color('#9B87F5'),
+    emissiveIntensity: 0.92,
+    metalness: 0.14,
+    roughness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.65,
+    opacity: 1.0,
+    depthWrite: true,
+  });
+  applyMorphDissolve(crystalMaterial, dissolveUniforms, 'horizon-v2');
+
+  const crystalInstanced = new THREE.InstancedMesh(
+    crystalGeometry,
+    crystalMaterial,
+    MILESTONE_COUNT
+  );
+  crystalInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  crystalInstanced.castShadow = false;
+  crystalInstanced.receiveShadow = false;
+  bladeAnchor.add(crystalInstanced);
+
+  // Soft forward ghost reflections lying flat on the mirror ground plane (NaN-safe pow guard)
   const ghostGeometry = new THREE.PlaneGeometry(0.24, 1.0);
   ghostGeometry.translate(0, 0.5, 0);
   ghostGeometry.rotateY(Math.PI);
@@ -481,7 +618,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       void main() {
         float entryMask = smoothstep(0.0, 0.18, vFade);
         float tipFade = 1.0 - smoothstep(0.48, 1.0, vFade);
-        float falloff = entryMask * tipFade * pow(1.0 - vFade, 1.4);
+        float falloff = entryMask * tipFade * pow(max(1.0 - vFade, 0.0001), 1.4);
         float alpha = falloff * 0.18 * uIntensity;
         gl_FragColor = vec4(uColor * falloff * 0.72 * uIntensity, alpha);
       }
@@ -489,31 +626,23 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   });
   const ghostInstanced = new THREE.InstancedMesh(ghostGeometry, ghostMaterial, MILESTONE_COUNT);
   ghostInstanced.userData.skipMorphSample = true;
+  ghostInstanced.userData.skipSurfaceSample = true;
   ghostInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bladeAnchor.add(ghostInstanced);
 
-  const dissolveUniforms = createMorphDissolveUniforms({
-    mode: 3,
-    span: 3.8,
-    noiseScale: 1.5,
-    edgeWidth: 0.095,
-  });
-  patchMaterialsWithDissolve(
-    [bladeMaterial, spineMaterial, crestBarMaterial, finMaterial, collarMaterial, trimMaterial],
-    dissolveUniforms,
-    'horizon-v1',
-  );
-
-  const tickXPositions = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6];
-  const tickBaseHeights = [0.72, 0.86, 1.02, 1.18, 1.02, 0.86, 0.72];
+  // Pre-allocated scratch buffers & state for zero per-frame GC allocations
   const finDummy = new THREE.Object3D();
+  const crystalDummy = new THREE.Object3D();
   const ghostDummy = new THREE.Object3D();
   ghostDummy.rotation.order = 'YXZ';
+  const finHeights = new Float32Array(MILESTONE_COUNT);
+  const finEasedValues = new Float32Array(MILESTONE_COUNT);
+  const finWorldX = new Float32Array(MILESTONE_COUNT);
 
   let lastTickProgress = -1;
   let lastIsMobile: boolean | null = null;
 
-  // 4. Calm drifting atmospheric motes (GPU vertex-animated, masked away from top-left HUD/chrome safe zone)
+  // 7. Calm drifting atmospheric motes (GPU vertex-animated, masked away from top-left safe zone)
   const moteBasePositions = new Float32Array(MOTE_COUNT * 3);
   const motePhases = new Float32Array(MOTE_COUNT);
   const moteSpeeds = new Float32Array(MOTE_COUNT);
@@ -563,7 +692,11 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   moteGeometry.setAttribute('aPhase', new THREE.BufferAttribute(motePhases, 1));
   moteGeometry.setAttribute('aSpeed', new THREE.BufferAttribute(moteSpeeds, 1));
 
-  const moteDpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const rawDpr =
+    typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
+      ? window.devicePixelRatio
+      : 1;
+  const moteDpr = Math.min(Math.max(rawDpr, 1), 2);
   const moteUniforms = {
     uTime: { value: 0 },
     uOpacity: { value: 0 },
@@ -623,110 +756,127 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   });
 
   const motes = new THREE.Points(moteGeometry, moteMaterial);
+  motes.userData.skipMorphSample = true;
+  motes.userData.skipSurfaceSample = true;
   group.add(motes);
 
   return {
     group,
 
     update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-      // Strictly gate entry to >= 0.880 so Horizon aligns seamlessly with collapsing Gallery panels
-      if (progress < 0.880) {
+      // Strictly gate Horizon visibility to Bridge 5 lead-in (>= 0.860)
+      if (progress < 0.860) {
         group.visible = false;
         return;
       }
 
       group.visible = true;
 
-      const enterT = smootherstep(0.880, 0.932, progress);
+      // Align dissolve crystallize strictly with MORPH_BRIDGES[5] (0.865 -> 0.922, modeB = 3)
+      const morphT = clamp01((progress - BRIDGE_ENTRY.pStart) / BRIDGE_SPAN);
+      const { assembleB } = computeDissolveAmounts(morphT);
+
+      const enterT = smootherstep(BRIDGE_ENTRY.pStart, 0.915, progress);
       const enterEased = easeOutExpo(enterT);
-      const settleProgress = smootherstep(0.935, 1.0, progress);
-      const tailDim = 1.0 - smootherstep(0.975, 1.0, progress) * 0.25;
-      const fusionPulse = Math.sin(clamp01((progress - 0.880) / 0.050) * Math.PI);
+      const settleProgress = smootherstep(0.915, 1.0, progress);
+      const tailDim = 1.0 - smootherstep(0.985, 1.0, progress) * 0.12;
+      const fusionPulse = Math.sin(clamp01((progress - BRIDGE_ENTRY.pStart) / 0.052) * Math.PI);
 
       // Keep bladeAnchor uniformly scaled so rotated 3D monolith fins experience zero shear on mobile
       const scaleFactor = isMobile ? 0.46 : 1.0;
-      const mobileSpanRatio = isMobile ? 0.52 : 1.0;
+      const mobileSpanRatio = isMobile ? 0.56 : 1.0;
       const animScale = 0.94 + 0.06 * enterEased;
       bladeAnchor.scale.setScalar(scaleFactor * animScale);
 
       // Expand blade horizontally from center as Gallery plates collapse into it
-      const widthUnfurl = mobileSpanRatio * THREE.MathUtils.lerp(0.42, 1.0, enterEased);
+      const widthUnfurl = mobileSpanRatio * THREE.MathUtils.lerp(0.46, 1.0, enterEased);
       bladeMesh.scale.set(widthUnfurl, 1, 1);
       spineMesh.scale.set(widthUnfurl, 1, 1);
       rimSlitMesh.scale.set(widthUnfurl, 1, 1);
       crestBarMesh.scale.set(widthUnfurl, 1, 1);
-      reflectionMesh.scale.set(widthUnfurl, 1, 1);
-      crestBandMesh.scale.set(widthUnfurl, 1, 1);
 
       // Anchor directly at Horizon's crest line (zero vertical or Z jump)
       const anchorY = isMobile ? 0.14 : -0.10 - settleProgress * 0.04;
       const pitchX = isMobile
-        ? THREE.MathUtils.lerp(0.52, 0.4, enterEased)
-        : THREE.MathUtils.lerp(0.34, 0.24, enterEased) - settleProgress * 0.015;
+        ? THREE.MathUtils.lerp(0.50, 0.40, enterEased)
+        : THREE.MathUtils.lerp(0.32, 0.24, enterEased) - settleProgress * 0.015;
 
-      // Subtle pointer parallax that dampens in stillness
-      const parallaxStrength = 0.035 * (1.0 - settleProgress * 0.35);
+      // Damped pointer parallax locked down cleanly during Bridge 5 morph transition
+      const morphDamp = computeMorphParallaxDamping(progress);
+      const parallaxStrength = 0.035 * (1.0 - settleProgress * 0.35) * morphDamp;
       const targetRotY = pointer.smoothX * parallaxStrength;
       const targetRotX = pitchX + pointer.smoothY * (parallaxStrength * 0.55);
 
       bladeAnchor.position.set(0, anchorY, 0.0);
       bladeAnchor.rotation.set(targetRotX, targetRotY, 0);
 
-      // Zero-allocation color & environment emergence from deep void obsidian
-      dissolveUniforms.uMorphMode.value = 3;
-      dissolveUniforms.uMorphAmount.value = 1.0 - enterT;
+      // World-space morph dissolve v2 uniforms (full albedo/env/opacity/depthWrite retained on meshes)
+      dissolveUniforms.uMorphMode.value = BRIDGE_ENTRY.modeB;
+      dissolveUniforms.uMorphDirection.value = -1.0;
+      dissolveUniforms.uMorphAmount.value = 1.0 - assembleB;
       dissolveUniforms.uMorphCenter.value.set(0, isMobile ? 0.14 : -0.10, 0);
 
-      bladeMaterial.color.copy(_horizonVoidColor).lerp(bladeBaseColor, enterT);
-      bladeMaterial.envMapIntensity = bladeBaseEnv * enterT;
-      bladeMaterial.emissiveIntensity = 0.12 * enterT * tailDim;
-
-      finMaterial.color.copy(_horizonVoidColor).lerp(finBaseColor, enterT);
-      finMaterial.envMapIntensity = finBaseEnv * enterT;
+      bladeMaterial.emissiveIntensity = 0.12 * tailDim;
+      finMaterial.emissiveIntensity = 0.14 * tailDim;
 
       apronUniforms.uOpacity.value = 0.96 * enterT * tailDim;
       groundPlane.visible = apronUniforms.uOpacity.value > 0.002;
 
-      // Luminous twilight-indigo crest & mirror-plane reflection intensity with soft fusion flare at p = 0.905
+      // Luminous twilight-indigo crest, unified mirror pool, and razor-thin violet horizon limb
       const breathe = 0.94 + Math.sin(time * 1.15) * 0.06;
       const slitIntensity = enterT * breathe * tailDim;
-      const reflectionIntensity = slitIntensity * 0.78;
-      rimUniforms.uIntensity.value = slitIntensity + fusionPulse * 0.65;
+      const poolIntensity = slitIntensity * 0.86;
+      const limbIntensity = enterT * (0.90 + Math.sin(time * 0.72) * 0.08) * tailDim + fusionPulse * 0.26;
+
+      rimUniforms.uIntensity.value = slitIntensity + fusionPulse * 0.58;
       rimUniforms.uOpacity.value = 0.42 * enterT * tailDim;
       rimSlitMesh.visible = rimUniforms.uOpacity.value > 0.002;
-      reflectionUniforms.uIntensity.value = reflectionIntensity;
-      reflectionMesh.visible = reflectionIntensity > 0.002;
-      crestBandUniforms.uIntensity.value = reflectionIntensity;
-      crestBandMesh.visible = reflectionIntensity > 0.002;
+
+      const tickXSpread = isMobile ? 0.94 : 3.25 / FIN_MAX_OFFSET;
+      const tickStep = FIN_STEP * mobileSpanRatio * tickXSpread;
+
+      poolUniforms.uTime.value = time;
+      poolUniforms.uIntensity.value = poolIntensity;
+      poolUniforms.uTickStep.value = tickStep;
+      poolUniforms.uUnfurl.value = widthUnfurl;
+      poolMesh.visible = poolIntensity > 0.002;
+
+      limbUniforms.uTime.value = time;
+      limbUniforms.uIntensity.value = limbIntensity;
+      limbMesh.visible = limbIntensity > 0.002;
+
       ghostUniforms.uIntensity.value = slitIntensity;
       ghostInstanced.visible = slitIntensity > 0.002;
-      crestBarMaterial.emissiveIntensity = enterT * 0.78 * breathe * tailDim + fusionPulse * 0.65;
-      trimMaterial.emissiveIntensity = enterT * 0.62 * breathe * tailDim;
-      finMaterial.emissiveIntensity = 0.14 * (0.65 + 0.35 * enterT) * tailDim;
 
-      // 7 sculpted 3D monolith fins rotated 0.32 rad around Y so front & side facets catch studio light
-      const tickXSpread = isMobile ? 0.92 : 2.95 / 3.6;
-      const tickStep = 1.2 * tickXSpread;
-      reflectionUniforms.uTickStep.value = tickStep;
-      crestBandUniforms.uTickStep.value = tickStep;
+      crestBarMaterial.emissiveIntensity = (0.78 * breathe + fusionPulse * 0.58) * tailDim;
+      trimMaterial.emissiveIntensity = 0.62 * breathe * tailDim;
+      crystalMaterial.emissiveIntensity = (0.92 * breathe + fusionPulse * 0.34) * tailDim;
 
-      const effectiveTickProgress = Math.min(progress, 0.965);
+      // 8 sculpted 3D monolith fins rotated 0.32 rad around Y so front & side facets catch studio light
+      const finYaw = 0.32;
+      const effectiveTickProgress = Math.min(progress, 0.940);
       if (
         Math.abs(effectiveTickProgress - lastTickProgress) > 1e-5 ||
         isMobile !== lastIsMobile
       ) {
         lastTickProgress = effectiveTickProgress;
         lastIsMobile = isMobile;
-        const finYaw = 0.32;
 
         for (let i = 0; i < MILESTONE_COUNT; i++) {
-          const x = tickXPositions[i] * mobileSpanRatio * tickXSpread;
-          const distFromCenter = Math.abs(tickXPositions[i]) / 3.6;
+          const x = TICK_X_POSITIONS[i] * mobileSpanRatio * tickXSpread;
+          const distFromCenter = Math.abs(TICK_X_POSITIONS[i]) / FIN_MAX_OFFSET;
           const tickDelay = distFromCenter * 0.35;
-          const tickLocal = smootherstep(0.900 + tickDelay * 0.022, 0.952 + tickDelay * 0.018, progress);
+          const tickLocal = smootherstep(
+            0.878 + tickDelay * 0.016,
+            0.916 + tickDelay * 0.012,
+            progress
+          );
           const tickEased = easeOutExpo(tickLocal);
+          const heightScale = TICK_BASE_HEIGHTS[i] * Math.max(0.001, tickEased);
 
-          const heightScale = tickBaseHeights[i] * Math.max(0.001, tickEased);
+          finWorldX[i] = x;
+          finHeights[i] = heightScale;
+          finEasedValues[i] = tickEased;
 
           finDummy.position.set(x, 0.0, -0.02);
           finDummy.rotation.set(0, finYaw, 0);
@@ -741,8 +891,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
           finDummy.updateMatrix();
           collarInstanced.setMatrixAt(i, finDummy.matrix);
 
-          // Soft forward reflection silhouette lying on the mirror ground plane (y = -0.012)
-          ghostDummy.position.set(x, -0.012, 0.56);
+          // Soft forward reflection silhouette lying on the mirror ground plane (y = -0.011)
+          ghostDummy.position.set(x, -0.011, 0.56);
           ghostDummy.rotation.set(Math.PI / 2, finYaw, 0);
           ghostDummy.scale.set(1, heightScale * 0.9, 1);
           ghostDummy.updateMatrix();
@@ -754,13 +904,25 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
         ghostInstanced.instanceMatrix.needsUpdate = true;
       }
 
+      // 8 gently ascending faceted crystal octahedron crest markers levitating above each fin
+      for (let i = 0; i < MILESTONE_COUNT; i++) {
+        const hoverY = finHeights[i] + 0.13 + 0.04 * Math.sin(time * 0.85 + i * 0.9);
+        const markerScale = Math.max(0.001, finEasedValues[i]);
+        crystalDummy.position.set(finWorldX[i], hoverY, -0.02);
+        crystalDummy.rotation.set(0, finYaw + time * 0.32 + i * 0.42, 0);
+        crystalDummy.scale.setScalar(markerScale);
+        crystalDummy.updateMatrix();
+        crystalInstanced.setMatrixAt(i, crystalDummy.matrix);
+      }
+      crystalInstanced.instanceMatrix.needsUpdate = true;
+
       // GPU-driven drifting atmospheric motes (zero CPU loop / vertex upload)
-      const moteOpacity = enterT * 0.32 * tailDim;
+      const moteOpacity = enterT * 0.34 * tailDim;
       moteUniforms.uTime.value = time;
       moteUniforms.uOpacity.value = moteOpacity;
       motes.visible = moteOpacity > 0.002;
-      motes.position.x = pointer.smoothX * 0.18;
-      motes.position.y = pointer.smoothY * 0.08;
+      motes.position.x = pointer.smoothX * 0.18 * morphDamp;
+      motes.position.y = pointer.smoothY * 0.08 * morphDamp;
     },
 
     dispose(): void {
@@ -770,10 +932,10 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       spineMaterial.dispose();
       apronGeometry.dispose();
       apronMaterial.dispose();
-      reflectionGeometry.dispose();
-      reflectionMaterial.dispose();
-      crestBandGeometry.dispose();
-      crestBandMaterial.dispose();
+      poolGeometry.dispose();
+      poolMaterial.dispose();
+      limbGeometry.dispose();
+      limbMaterial.dispose();
       rimSlitGeometry.dispose();
       rimSlitMaterial.dispose();
       crestBarGeometry.dispose();
@@ -784,6 +946,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       collarMaterial.dispose();
       trimGeometry.dispose();
       trimMaterial.dispose();
+      crystalGeometry.dispose();
+      crystalMaterial.dispose();
       ghostGeometry.dispose();
       ghostMaterial.dispose();
       moteGeometry.dispose();

@@ -1,11 +1,20 @@
-import { FEATURED_WORKS } from '../data/cv';
+import { FEATURED_WORKS, ORGANIZATIONS } from '../data/cv';
 import {
+  ONLYCHUDS_HUD_ITEMS,
+  PILLARS,
+  RECOGNITION_ITEMS,
   SCENES,
-  SCENE2_PILLARS,
-  SCENE4_MILESTONES,
-  SCENE7_RECOGNITION_ITEMS,
+  TRAJECTORY_MILESTONES,
 } from '../data/scenes';
 import type { HeadlineParts, SceneConfig } from '../data/types';
+
+export interface FilmOverlayOptions {
+  onSelectWork?: (projectId: string) => void;
+  onHoverWork?: (index: number) => void;
+  onOnlyChudsSelect?: (projectId: string) => void;
+  onOnlyChudsHover?: (nodeIndex: number) => void;
+  onChapterJump?: (progress: number) => void;
+}
 
 interface CachedFilmHUD {
   hudRoot: HTMLElement;
@@ -29,38 +38,54 @@ interface CachedFilmHUD {
   pillarOpacityStr: string[];
   pillarTransformStr: string[];
   pillarVisible: (boolean | null)[];
+  archStart: number;
+  archEnd: number;
+  pillarInStart: number;
+  pillarInStep: number;
+  pillarInDuration: number;
+  pillarOutStart: number;
+  pillarOutStep: number;
+  pillarOutDuration: number;
   milestones: HTMLElement[];
   milestoneCenters: number[];
   milestoneOpacityStr: string[];
   milestoneVisible: (boolean | null)[];
   milestoneTransformStr: string[];
   milestoneActive: (boolean | null)[];
+  trajStart: number;
+  trajEnd: number;
   galleryBtns: HTMLButtonElement[];
+  onlyChudsBtns: HTMLButtonElement[];
+  onlyChudsOrgLink: HTMLAnchorElement | null;
+  chapterTicks: HTMLButtonElement[];
+  tickActive: (boolean | null)[];
+  tickProgressStr: string[];
   chapterIndex: HTMLElement | null;
   chapterName: HTMLElement | null;
   chapterFill: HTMLElement | null;
   reducedMotionQuery: MediaQueryList;
   lastProgress: number;
   lastActiveScene: number;
-  lastIsScene6Active: boolean | null;
+  lastIsWorksActive: boolean | null;
+  lastIsOnlyChudsActive: boolean | null;
   lastChapterFillStr: string;
+  lastChapterIndexText: string;
+  lastChapterNameText: string;
   lastPillarsActive: boolean | null;
   lastMilestoneIndex: number;
   lastHoveredIndex: number;
   lastHudTailOpacity: string;
 }
 
-const FADE_EDGE = 0.028;
-const FADE_OUT_EDGE = 0.026;
-const OVERLAP_PAD = 0.008;
-const PILLAR_IN_START = 0.14;
-const PILLAR_IN_STEP = 0.014;
-const PILLAR_IN_DURATION = 0.035;
-const PILLAR_OUT_START = 0.252;
-const PILLAR_OUT_STEP = 0.008;
-const PILLAR_OUT_DURATION = 0.03;
-const HUD_TAIL_START = 0.968;
-const HUD_TAIL_DURATION = 0.032;
+const ONLYCHUDS_ORG = ORGANIZATIONS.find((org) => org.id === 'onlychuds');
+const ONLYCHUDS_ORG_URL = ONLYCHUDS_ORG?.url ?? 'https://github.com/OnlyChuds';
+const ONLYCHUDS_ORG_HANDLE = ONLYCHUDS_ORG?.handle ?? 'github.com/OnlyChuds';
+
+const FADE_EDGE = 0.022;
+const FADE_OUT_EDGE = 0.020;
+const OVERLAP_PAD = 0.006;
+const HUD_TAIL_START = 0.972;
+const HUD_TAIL_DURATION = 0.028;
 
 let hudCache: CachedFilmHUD | null = null;
 
@@ -96,8 +121,8 @@ function renderHeadline(headline: HeadlineParts): string {
 }
 
 function renderSceneSpecificOverlay(scene: SceneConfig): string {
-  switch (scene.id) {
-    case 'scene-1':
+  switch (scene.role) {
+    case 'identity':
       return `
         <div class="scroll-cue" aria-hidden="true">
           <span class="scroll-cue-label">Scroll to explore</span>
@@ -105,10 +130,10 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
         </div>
       `;
 
-    case 'scene-2':
+    case 'architecture':
       return `
         <div class="pillar-callouts" aria-label="Core engineering disciplines">
-          ${SCENE2_PILLARS.map(
+          ${PILLARS.map(
             (pillar) => `
               <div class="pillar-callout pillar-callout--${pillar.side}" data-side="${pillar.side}">
                 <span class="pillar-index">${escapeHtml(pillar.index)}</span>
@@ -121,10 +146,10 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
         </div>
       `;
 
-    case 'scene-4':
+    case 'trajectory':
       return `
         <div class="milestone-callouts" aria-label="Engineering and academic milestones">
-          ${SCENE4_MILESTONES.map(
+          ${TRAJECTORY_MILESTONES.map(
             (milestone, milestoneIdx) => `
               <article
                 class="milestone-callout milestone-callout--${milestone.side}"
@@ -143,7 +168,44 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
         </div>
       `;
 
-    case 'scene-6':
+    case 'onlychuds':
+      return `
+        <div class="onlychuds-strip">
+          <div class="onlychuds-strip-list" role="group" aria-label="OnlyChuds collective projects">
+            ${ONLYCHUDS_HUD_ITEMS.map(
+              (item) => `
+                <button
+                  type="button"
+                  class="onlychuds-strip-btn"
+                  data-onlychuds-project="${escapeHtml(item.projectId)}"
+                  data-onlychuds-node="${item.nodeIndex}"
+                  tabindex="-1"
+                  aria-label="${escapeHtml(
+                    `${item.indexLabel} · ${item.badge} — ${item.title}. Inspect project`
+                  )}"
+                >
+                  <span class="onlychuds-tab-meta">${escapeHtml(item.indexLabel)} · ${escapeHtml(item.badge)}</span>
+                  <span class="onlychuds-tab-title">${escapeHtml(item.title)}</span>
+                </button>
+              `
+            ).join('')}
+            <a
+              class="onlychuds-org-link"
+              href="${escapeHtml(ONLYCHUDS_ORG_URL)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              tabindex="-1"
+              aria-label="${escapeHtml(`Open ${ONLYCHUDS_ORG_HANDLE} on GitHub (opens in new tab)`)}"
+            >
+              <span>${escapeHtml(ONLYCHUDS_ORG_HANDLE)}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <p class="onlychuds-hint">Select a project node or button to inspect architecture</p>
+        </div>
+      `;
+
+    case 'works':
       return `
         <div class="gallery-strip">
           <div class="gallery-strip-list" role="group" aria-label="Selected engineering works">
@@ -154,6 +216,7 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
                   class="gallery-strip-btn"
                   data-project-id="${escapeHtml(work.projectId)}"
                   data-panel-index="${panelIdx}"
+                  tabindex="-1"
                   aria-label="${escapeHtml(
                     `${work.indexLabel} ${work.shortTitle} — ${work.subtitle}. Inspect project`
                   )}"
@@ -168,16 +231,17 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
         </div>
       `;
 
-    case 'scene-7':
+    case 'horizon':
       return `
         <div class="recognition-strip" role="list" aria-label="Awards and community recognition">
-          ${SCENE7_RECOGNITION_ITEMS.map(
+          ${RECOGNITION_ITEMS.map(
             (item) => `<span class="recognition-item" role="listitem">${escapeHtml(item)}</span>`
           ).join('')}
         </div>
       `;
 
-    default:
+    case 'research':
+    case 'systems':
       return '';
   }
 }
@@ -416,13 +480,14 @@ function renderHorizonMotif(): string {
 }
 
 function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: string): string {
-  const HeadingTag = index === 0 ? 'h1' : 'h2';
-  const isHero = index === 0;
+  const isHero = scene.role === 'identity';
+  const HeadingTag = isHero ? 'h1' : 'h2';
   const isWide =
-    scene.id === 'scene-2' ||
-    scene.id === 'scene-4' ||
-    scene.id === 'scene-6' ||
-    scene.id === 'scene-7';
+    scene.role === 'architecture' ||
+    scene.role === 'trajectory' ||
+    scene.role === 'onlychuds' ||
+    scene.role === 'works' ||
+    scene.role === 'horizon';
 
   const headerMarkup = `
     <p class="fallback-eyebrow">${escapeHtml(scene.chapter)} / ${totalLabel} · ${escapeHtml(scene.label)}</p>
@@ -435,15 +500,15 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
   let extraMetaMarkup = '';
   let visualMarkup = '';
 
-  switch (scene.id) {
-    case 'scene-1':
+  switch (scene.role) {
+    case 'identity':
       visualMarkup = `<div class="fallback-visual" aria-hidden="true">${renderOpticalRingMotif()}</div>`;
       break;
 
-    case 'scene-2':
+    case 'architecture':
       extraMetaMarkup = `
         <div class="fallback-pillars" aria-label="Core engineering disciplines">
-          ${SCENE2_PILLARS.map(
+          ${PILLARS.map(
             (pillar) => `
               <div class="fallback-pillar-card">
                 <span class="pillar-index">${escapeHtml(pillar.index)}</span>
@@ -456,14 +521,10 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
       `;
       break;
 
-    case 'scene-3':
-      visualMarkup = `<div class="fallback-visual" aria-hidden="true">${renderRetinalStrataMotif()}</div>`;
-      break;
-
-    case 'scene-4':
+    case 'trajectory':
       extraMetaMarkup = `
         <div class="fallback-milestones" aria-label="Engineering and academic milestones">
-          ${SCENE4_MILESTONES.map(
+          ${TRAJECTORY_MILESTONES.map(
             (milestone) => `
               <article class="fallback-milestone-card">
                 <span class="milestone-period">${escapeHtml(milestone.period)}</span>
@@ -477,11 +538,51 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
       `;
       break;
 
-    case 'scene-5':
+    case 'research':
+      visualMarkup = `<div class="fallback-visual" aria-hidden="true">${renderRetinalStrataMotif()}</div>`;
+      break;
+
+    case 'systems':
       visualMarkup = `<div class="fallback-visual" aria-hidden="true">${renderSiliconLatticeMotif()}</div>`;
       break;
 
-    case 'scene-6':
+    case 'onlychuds':
+      extraMetaMarkup = `
+        <div class="fallback-onlychuds" role="group" aria-label="OnlyChuds collective projects">
+          <div class="fallback-onlychuds-grid">
+            ${ONLYCHUDS_HUD_ITEMS.map(
+              (item) => `
+                <button
+                  type="button"
+                  class="fallback-project-btn fallback-onlychuds-btn"
+                  data-project-id="${escapeHtml(item.projectId)}"
+                  data-onlychuds-project="${escapeHtml(item.projectId)}"
+                  data-onlychuds-node="${item.nodeIndex}"
+                  aria-label="${escapeHtml(
+                    `${item.indexLabel} · ${item.badge} — ${item.title}. Inspect project`
+                  )}"
+                >
+                  <span class="fallback-index">${escapeHtml(item.indexLabel)} · ${escapeHtml(item.badge)}</span>
+                  <span class="fallback-project-title">${escapeHtml(item.title)}</span>
+                </button>
+              `
+            ).join('')}
+          </div>
+          <a
+            class="onlychuds-org-link fallback-onlychuds-org-link"
+            href="${escapeHtml(ONLYCHUDS_ORG_URL)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="${escapeHtml(`Open ${ONLYCHUDS_ORG_HANDLE} on GitHub (opens in new tab)`)}"
+          >
+            <span>${escapeHtml(ONLYCHUDS_ORG_HANDLE)}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      `;
+      break;
+
+    case 'works':
       extraMetaMarkup = `
         <div class="fallback-gallery" role="group" aria-label="Selected engineering works">
           ${FEATURED_WORKS.map(
@@ -504,24 +605,21 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
       `;
       break;
 
-    case 'scene-7':
+    case 'horizon':
       extraMetaMarkup = `
         <div class="fallback-recognition" role="list" aria-label="Awards and community recognition">
-          ${SCENE7_RECOGNITION_ITEMS.map(
+          ${RECOGNITION_ITEMS.map(
             (item) => `<span class="recognition-item" role="listitem">${escapeHtml(item)}</span>`
           ).join('')}
         </div>
         <div class="fallback-visual" aria-hidden="true">${renderHorizonMotif()}</div>
       `;
       break;
-
-    default:
-      break;
   }
 
   const chapterClasses = [
     'fallback-chapter',
-    `fallback-chapter--${escapeHtml(scene.id)}`,
+    `fallback-chapter--${escapeHtml(scene.role)}`,
     isHero ? 'fallback-chapter--hero' : '',
     isWide ? 'fallback-chapter--wide' : '',
   ]
@@ -529,7 +627,11 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
     .join(' ');
 
   return `
-    <article class="${chapterClasses}" data-scene-index="${index}">
+    <article
+      class="${chapterClasses}"
+      data-scene-index="${index}"
+      data-scene-role="${escapeHtml(scene.role)}"
+    >
       <div class="fallback-chapter-inner">
         <div class="fallback-meta">
           ${headerMarkup}
@@ -541,7 +643,71 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
   `;
 }
 
-function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
+function scrollFilmStageToProgress(progress: number): void {
+  const filmStage = document.getElementById('film-stage');
+  if (!filmStage) return;
+  const clamped = clamp01(progress);
+  const stageTop = filmStage.getBoundingClientRect().top + window.scrollY;
+  const maxScroll = Math.max(0, filmStage.offsetHeight - window.innerHeight);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({
+    top: stageTop + maxScroll * clamped,
+    behavior: reducedMotion ? 'auto' : 'smooth',
+  });
+}
+
+function hydrateChapterRail(
+  onChapterJump?: (progress: number) => void
+): HTMLButtonElement[] {
+  const track = document.querySelector<HTMLElement>('.chrome-progress');
+  if (!track) return [];
+
+  track.removeAttribute('aria-hidden');
+  track.setAttribute('role', 'navigation');
+  track.setAttribute('aria-label', 'Film chapters');
+
+  track.querySelectorAll('.chrome-tick').forEach((el) => el.remove());
+
+  const existingFill =
+    track.querySelector<HTMLElement>('#chapter-fill') ??
+    document.getElementById('chapter-fill');
+  if (existingFill) {
+    existingFill.setAttribute('aria-hidden', 'true');
+  }
+
+  return SCENES.map((scene, index) => {
+    const span = Math.max(0.01, scene.end - scene.start);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chrome-tick';
+    if (scene.role === 'identity') {
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-current', 'step');
+    }
+    btn.style.flexGrow = span.toFixed(4);
+    btn.dataset.sceneIndex = String(index);
+    btn.dataset.sceneRole = scene.role;
+    btn.setAttribute('aria-label', `${scene.chapter} / ${scene.label}`);
+    btn.title = `${scene.chapter} · ${scene.label}`;
+
+    const targetProgress = clamp01((scene.start + scene.end) * 0.5);
+    btn.addEventListener('click', () => {
+      if (onChapterJump) {
+        onChapterJump(targetProgress);
+      } else {
+        scrollFilmStageToProgress(targetProgress);
+      }
+    });
+
+    track.appendChild(btn);
+    return btn;
+  });
+}
+
+function buildHudCache(
+  hudRoot: HTMLElement,
+  chapterTicks?: HTMLButtonElement[]
+): CachedFilmHUD {
   const overlays = Array.from(
     hudRoot.querySelectorAll<HTMLElement>('.scene-overlay')
   );
@@ -557,15 +723,29 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
   const copyBlocks = overlays.map((overlay) =>
     overlay.querySelector<HTMLElement>('.scene-copy')
   );
-  const scene2Overlay =
+
+  const archScene = SCENES.find((s) => s.role === 'architecture');
+  const archStart = archScene?.start ?? 0.11;
+  const archEnd = archScene?.end ?? 0.23;
+  const archSpan = Math.max(0.06, archEnd - archStart);
+
+  const archOverlay =
     hudRoot.querySelector<HTMLElement>(
-      '.scene-overlay--scene-2, [data-scene-id="scene-2"]'
-    ) ??
-    overlays[1] ??
-    null;
-  const pillars = scene2Overlay
-    ? Array.from(scene2Overlay.querySelectorAll<HTMLElement>('.pillar-callout'))
+      '.scene-overlay--architecture, [data-scene-role="architecture"]'
+    ) ?? null;
+  const pillars = archOverlay
+    ? Array.from(archOverlay.querySelectorAll<HTMLElement>('.pillar-callout'))
     : [];
+  const pillarCount = Math.max(1, pillars.length);
+  const pillarInStart = archStart + archSpan * 0.14;
+  const pillarInStep = archSpan * 0.08;
+  const pillarInDuration = archSpan * 0.2;
+  const pillarOutDuration = archSpan * 0.18;
+  const pillarOutStep = archSpan * 0.045;
+  const pillarOutEnd = archEnd - archSpan * 0.05;
+  const pillarOutStart =
+    pillarOutEnd - pillarOutDuration - (pillarCount - 1) * pillarOutStep;
+
   const pillarIndices = pillars.map((_, idx) => idx);
   const pillarDirX = pillars.map((el, idx) =>
     el.classList.contains('pillar-callout--right') ||
@@ -574,16 +754,34 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
       ? 12
       : -12
   );
+
+  const trajScene = SCENES.find((s) => s.role === 'trajectory');
+  const trajStart = trajScene?.start ?? 0.23;
+  const trajEnd = trajScene?.end ?? 0.37;
+
   const milestones = Array.from(
     hudRoot.querySelectorAll<HTMLElement>('.milestone-callout')
   );
   const milestoneCenters = milestones.map((el, idx) => {
     const raw = Number(el.dataset.center);
-    return Number.isFinite(raw) ? raw : (SCENE4_MILESTONES[idx]?.progressCenter ?? 0.5);
+    return Number.isFinite(raw)
+      ? raw
+      : (TRAJECTORY_MILESTONES[idx]?.progressCenter ?? (trajStart + trajEnd) * 0.5);
   });
+
   const galleryBtns = Array.from(
     hudRoot.querySelectorAll<HTMLButtonElement>('.gallery-strip-btn')
   );
+  const onlyChudsBtns = Array.from(
+    hudRoot.querySelectorAll<HTMLButtonElement>('.onlychuds-strip-btn')
+  );
+  const onlyChudsOrgLink = hudRoot.querySelector<HTMLAnchorElement>(
+    '.onlychuds-strip .onlychuds-org-link'
+  );
+
+  const ticks =
+    chapterTicks ??
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.chrome-progress .chrome-tick'));
 
   return {
     hudRoot,
@@ -607,21 +805,39 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
     pillarOpacityStr: new Array<string>(pillars.length).fill(''),
     pillarTransformStr: new Array<string>(pillars.length).fill(''),
     pillarVisible: new Array<boolean | null>(pillars.length).fill(null),
+    archStart,
+    archEnd,
+    pillarInStart,
+    pillarInStep,
+    pillarInDuration,
+    pillarOutStart,
+    pillarOutStep,
+    pillarOutDuration,
     milestones,
     milestoneCenters,
     milestoneOpacityStr: new Array<string>(milestones.length).fill(''),
     milestoneVisible: new Array<boolean | null>(milestones.length).fill(null),
     milestoneTransformStr: new Array<string>(milestones.length).fill(''),
     milestoneActive: new Array<boolean | null>(milestones.length).fill(null),
+    trajStart,
+    trajEnd,
     galleryBtns,
+    onlyChudsBtns,
+    onlyChudsOrgLink,
+    chapterTicks: ticks,
+    tickActive: new Array<boolean | null>(ticks.length).fill(null),
+    tickProgressStr: new Array<string>(ticks.length).fill(''),
     chapterIndex: document.getElementById('chapter-index'),
     chapterName: document.getElementById('chapter-name'),
     chapterFill: document.getElementById('chapter-fill'),
     reducedMotionQuery: window.matchMedia('(prefers-reduced-motion: reduce)'),
     lastProgress: Number.NaN,
     lastActiveScene: -1,
-    lastIsScene6Active: null,
+    lastIsWorksActive: null,
+    lastIsOnlyChudsActive: null,
     lastChapterFillStr: '',
+    lastChapterIndexText: '',
+    lastChapterNameText: '',
     lastPillarsActive: null,
     lastMilestoneIndex: -1,
     lastHoveredIndex: -2,
@@ -632,22 +848,52 @@ function buildHudCache(hudRoot: HTMLElement): CachedFilmHUD {
 export function renderFilmOverlays(
   hudRoot: HTMLElement,
   fallbackRoot: HTMLElement,
+  options: FilmOverlayOptions
+): void;
+export function renderFilmOverlays(
+  hudRoot: HTMLElement,
+  fallbackRoot: HTMLElement,
   onSelectWork: (projectId: string) => void,
-  onHoverWork: (index: number) => void
+  onHoverWork: (index: number) => void,
+  options?: FilmOverlayOptions
+): void;
+export function renderFilmOverlays(
+  hudRoot: HTMLElement,
+  fallbackRoot: HTMLElement,
+  onSelectWorkOrOptions: ((projectId: string) => void) | FilmOverlayOptions,
+  onHoverWorkArg?: (index: number) => void,
+  extraOptions?: FilmOverlayOptions
 ): void {
+  const opts: FilmOverlayOptions =
+    typeof onSelectWorkOrOptions === 'function'
+      ? {
+          ...extraOptions,
+          onSelectWork: onSelectWorkOrOptions,
+          onHoverWork: onHoverWorkArg ?? extraOptions?.onHoverWork,
+        }
+      : onSelectWorkOrOptions;
+
+  const onSelectWork = opts.onSelectWork;
+  const onHoverWork = opts.onHoverWork;
+  const onOnlyChudsSelect = opts.onOnlyChudsSelect ?? onSelectWork;
+  const onOnlyChudsHover = opts.onOnlyChudsHover;
+  const onChapterJump = opts.onChapterJump;
+
   const totalLabel = String(SCENES.length).padStart(2, '0');
 
   hudRoot.innerHTML = SCENES.map((scene, index) => {
-    const HeadingTag = index === 0 ? 'h1' : 'h2';
+    const isHero = scene.role === 'identity';
+    const isWorks = scene.role === 'works';
+    const HeadingTag = isHero ? 'h1' : 'h2';
     const eyebrowText = scene.eyebrow
       ? escapeHtml(scene.eyebrow)
       : `${escapeHtml(scene.chapter)} / ${escapeHtml(scene.label)}`;
     const sceneClasses = [
       'scene-overlay',
-      `scene-overlay--${escapeHtml(scene.id)}`,
-      index === 0 ? 'scene-overlay--hero' : '',
-      index === 5 ? 'scene-overlay--gallery' : '',
-      index === 0 ? 'is-active' : '',
+      `scene-overlay--${escapeHtml(scene.role)}`,
+      isHero ? 'scene-overlay--hero' : '',
+      isWorks ? 'scene-overlay--gallery' : '',
+      isHero ? 'is-active' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -658,7 +904,8 @@ export function renderFilmOverlays(
         data-scene-index="${index}"
         data-scene="${index + 1}"
         data-scene-id="${escapeHtml(scene.id)}"
-        aria-hidden="${index === 0 ? 'false' : 'true'}"
+        data-scene-role="${escapeHtml(scene.role)}"
+        aria-hidden="${isHero ? 'false' : 'true'}"
       >
         <div class="scene-copy-anchor">
           <p class="scene-eyebrow">${eyebrowText}</p>
@@ -678,37 +925,77 @@ export function renderFilmOverlays(
     </div>
   `;
 
-  hudCache = buildHudCache(hudRoot);
+  const chapterTicks = hydrateChapterRail(onChapterJump);
+  hudCache = buildHudCache(hudRoot, chapterTicks);
 
   hudCache.galleryBtns.forEach((btn, idx) => {
     const projectId = btn.dataset.projectId ?? FEATURED_WORKS[idx]?.projectId ?? '';
     btn.addEventListener('click', () => {
       if (projectId) {
-        onSelectWork(projectId);
+        onSelectWork?.(projectId);
       }
     });
     btn.addEventListener('mouseenter', () => {
-      onHoverWork(idx);
+      onHoverWork?.(idx);
     });
     btn.addEventListener('focus', () => {
-      onHoverWork(idx);
+      onHoverWork?.(idx);
     });
     btn.addEventListener('mouseleave', () => {
-      onHoverWork(-1);
+      onHoverWork?.(-1);
     });
     btn.addEventListener('blur', () => {
-      onHoverWork(-1);
+      onHoverWork?.(-1);
+    });
+  });
+
+  hudCache.onlyChudsBtns.forEach((btn, idx) => {
+    const item = ONLYCHUDS_HUD_ITEMS[idx];
+    const projectId = btn.dataset.onlychudsProject ?? item?.projectId ?? '';
+    const parsedNode = Number(btn.dataset.onlychudsNode);
+    const nodeIndex = Number.isFinite(parsedNode) ? parsedNode : (item?.nodeIndex ?? -1);
+
+    btn.addEventListener('click', () => {
+      if (projectId) {
+        onOnlyChudsSelect?.(projectId);
+      }
+    });
+    btn.addEventListener('pointerenter', () => {
+      onOnlyChudsHover?.(nodeIndex);
+    });
+    btn.addEventListener('focus', () => {
+      onOnlyChudsHover?.(nodeIndex);
+    });
+    btn.addEventListener('pointerleave', () => {
+      onOnlyChudsHover?.(-1);
+    });
+    btn.addEventListener('blur', () => {
+      onOnlyChudsHover?.(-1);
     });
   });
 
   const fallbackWorkBtns = Array.from(
-    fallbackRoot.querySelectorAll<HTMLButtonElement>('.fallback-project-btn')
+    fallbackRoot.querySelectorAll<HTMLButtonElement>(
+      '.fallback-project-btn:not(.fallback-onlychuds-btn)'
+    )
   );
   fallbackWorkBtns.forEach((btn) => {
     const projectId = btn.dataset.projectId ?? '';
     btn.addEventListener('click', () => {
       if (projectId) {
-        onSelectWork(projectId);
+        onSelectWork?.(projectId);
+      }
+    });
+  });
+
+  const fallbackOnlyChudsBtns = Array.from(
+    fallbackRoot.querySelectorAll<HTMLButtonElement>('.fallback-onlychuds-btn')
+  );
+  fallbackOnlyChudsBtns.forEach((btn) => {
+    const projectId = btn.dataset.onlychudsProject ?? btn.dataset.projectId ?? '';
+    btn.addEventListener('click', () => {
+      if (projectId) {
+        onOnlyChudsSelect?.(projectId);
       }
     });
   });
@@ -870,21 +1157,50 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
     }
 
     if (sceneChanged) {
-      const isScene6Active = activeScene === 5;
-      if (isScene6Active !== cache.lastIsScene6Active) {
+      const activeConfig = SCENES[activeScene];
+
+      const isWorksActive = activeConfig?.role === 'works';
+      if (isWorksActive !== cache.lastIsWorksActive) {
         for (let i = 0; i < cache.galleryBtns.length; i += 1) {
-          cache.galleryBtns[i].tabIndex = isScene6Active ? 0 : -1;
+          cache.galleryBtns[i].tabIndex = isWorksActive ? 0 : -1;
         }
-        cache.lastIsScene6Active = isScene6Active;
+        cache.lastIsWorksActive = isWorksActive;
       }
 
-      const activeConfig = SCENES[activeScene];
-      if (activeConfig) {
-        if (cache.chapterIndex) {
-          cache.chapterIndex.textContent = `${activeConfig.chapter} / ${String(SCENES.length).padStart(2, '0')}`;
+      const isOnlyChudsActive = activeConfig?.role === 'onlychuds';
+      if (isOnlyChudsActive !== cache.lastIsOnlyChudsActive) {
+        for (let i = 0; i < cache.onlyChudsBtns.length; i += 1) {
+          cache.onlyChudsBtns[i].tabIndex = isOnlyChudsActive ? 0 : -1;
         }
-        if (cache.chapterName) {
+        if (cache.onlyChudsOrgLink) {
+          cache.onlyChudsOrgLink.tabIndex = isOnlyChudsActive ? 0 : -1;
+        }
+        cache.lastIsOnlyChudsActive = isOnlyChudsActive;
+      }
+
+      for (let i = 0; i < cache.chapterTicks.length; i += 1) {
+        const tick = cache.chapterTicks[i];
+        const isTickActive = i === activeScene;
+        if (isTickActive !== cache.tickActive[i]) {
+          tick.classList.toggle('is-active', isTickActive);
+          if (isTickActive) {
+            tick.setAttribute('aria-current', 'step');
+          } else {
+            tick.removeAttribute('aria-current');
+          }
+          cache.tickActive[i] = isTickActive;
+        }
+      }
+
+      if (activeConfig) {
+        const nextIndexText = `${activeConfig.chapter} / ${String(SCENES.length).padStart(2, '0')}`;
+        if (cache.chapterIndex && nextIndexText !== cache.lastChapterIndexText) {
+          cache.chapterIndex.textContent = nextIndexText;
+          cache.lastChapterIndexText = nextIndexText;
+        }
+        if (cache.chapterName && activeConfig.label !== cache.lastChapterNameText) {
           cache.chapterName.textContent = activeConfig.label;
+          cache.lastChapterNameText = activeConfig.label;
         }
       }
 
@@ -899,11 +1215,23 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
     }
 
+    for (let i = 0; i < cache.chapterTicks.length; i += 1) {
+      const scene = SCENES[i];
+      if (!scene) continue;
+      const span = Math.max(0.0001, scene.end - scene.start);
+      const localP = clamp01((p - scene.start) / span);
+      const localPStr = localP === 0 ? '0' : localP === 1 ? '1' : localP.toFixed(3);
+      if (localPStr !== cache.tickProgressStr[i]) {
+        cache.chapterTicks[i].style.setProperty('--tick-progress', localPStr);
+        cache.tickProgressStr[i] = localPStr;
+      }
+    }
+
     if (cache.pillars.length > 0) {
       const maxPillarIdx = cache.pillarIndices[cache.pillarIndices.length - 1] ?? 0;
-      const pillarsWindowStart = PILLAR_IN_START;
+      const pillarsWindowStart = cache.pillarInStart;
       const pillarsWindowEnd =
-        PILLAR_OUT_START + maxPillarIdx * PILLAR_OUT_STEP + PILLAR_OUT_DURATION;
+        cache.pillarOutStart + maxPillarIdx * cache.pillarOutStep + cache.pillarOutDuration;
       const inPillarsWindow = p >= pillarsWindowStart && p <= pillarsWindowEnd;
 
       if (inPillarsWindow) {
@@ -911,14 +1239,14 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
           const el = cache.pillars[i];
           const idx = cache.pillarIndices[i];
           const dirX = cache.pillarDirX[i];
-          const pInStart = PILLAR_IN_START + idx * PILLAR_IN_STEP;
+          const pInStart = cache.pillarInStart + idx * cache.pillarInStep;
           const pOutEnd =
-            PILLAR_OUT_START + idx * PILLAR_OUT_STEP + PILLAR_OUT_DURATION;
+            cache.pillarOutStart + idx * cache.pillarOutStep + cache.pillarOutDuration;
 
           let alpha = 0;
           if (p >= pInStart && p <= pOutEnd) {
-            const inA = smoothstep01((p - pInStart) / PILLAR_IN_DURATION);
-            const outA = smoothstep01((pOutEnd - p) / PILLAR_OUT_DURATION);
+            const inA = smoothstep01((p - pInStart) / cache.pillarInDuration);
+            const outA = smoothstep01((pOutEnd - p) / cache.pillarOutDuration);
             alpha = Math.min(inA, outA);
           }
 
@@ -967,25 +1295,25 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
     }
 
-    const scene4Start = SCENES[3]?.start ?? 0.46;
-    const scene4End = SCENES[3]?.end ?? 0.61;
-    const inScene4 = p >= scene4Start && p <= scene4End;
+    const trajStart = cache.trajStart;
+    const trajEnd = cache.trajEnd;
+    const inTrajectory = p >= trajStart && p <= trajEnd;
     let activeMilestone = -1;
 
-    if (inScene4 && cache.milestones.length > 0) {
+    if (inTrajectory && cache.milestones.length > 0) {
       const milestoneFade = 0.012;
       for (let i = 0; i < cache.milestones.length; i += 1) {
         const center = cache.milestoneCenters[i];
-        const prevCenter = i > 0 ? cache.milestoneCenters[i - 1] : scene4Start;
+        const prevCenter = i > 0 ? cache.milestoneCenters[i - 1] : trajStart;
         const nextCenter =
           i < cache.milestoneCenters.length - 1
             ? cache.milestoneCenters[i + 1]
-            : scene4End;
+            : trajEnd;
         const winStart =
-          i === 0 ? scene4Start + 0.006 : (prevCenter + center) * 0.5;
+          i === 0 ? trajStart + 0.006 : (prevCenter + center) * 0.5;
         const winEnd =
           i === cache.milestoneCenters.length - 1
-            ? scene4End - 0.006
+            ? trajEnd - 0.006
             : (center + nextCenter) * 0.5;
 
         let mAlpha = 0;

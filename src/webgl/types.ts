@@ -29,10 +29,20 @@ export interface InteractiveGalleryAssembly extends SceneAssembly {
   setHoveredIndex(index: number): void;
 }
 
+export interface InteractiveOnlyChudsAssembly extends SceneAssembly {
+  setHoveredNode(index: number): void;
+}
+
+export interface TransitionBridgeController extends SceneAssembly {
+  captureKeyframes(assemblies: readonly SceneAssembly[], isMobile: boolean): void;
+  setQualityTier(tier: number): void;
+}
+
 export interface FilmEngineCallbacks {
   onLoadProgress?: (percent: number, label: string) => void;
   onPanelSelect?: (projectId: string) => void;
   onPanelHover?: (projectId: string | null, panelIndex: number) => void;
+  onProgressUpdate?: (progress: number, scrollVelocity: number) => void;
 }
 
 export interface PortfolioDebugState {

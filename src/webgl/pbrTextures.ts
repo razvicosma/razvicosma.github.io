@@ -296,9 +296,10 @@ function createBrushedRoughnessTexture(
   const data = new Uint8Array(size * size * 4);
   const mask = fieldSize - 1;
 
-  // Narrow satin titanium roughness variation strictly in [0.28, 0.38] for silky studio highlights
-  const minRoughness = 0.28;
-  const spanRoughness = 0.1;
+  // Remap roughnessMap into [0.68, 1.00] because Three.js multiplies material.roughness * roughnessMap.g;
+  // paired with assembly roughness 0.24-0.34 this produces honed obsidian & satin dark titanium highlights
+  const minRoughness = 0.68;
+  const spanRoughness = 0.32;
 
   for (let y = 0; y < size; y++) {
     const sy0 = (y * 2) & mask;
@@ -341,12 +342,12 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
   const { canvas, ctx } = createCanvas2D(size, size);
   const rand = createSeededRandom(0xc14c01);
 
-  // Base dark obsidian substrate bump elevation
-  ctx.fillStyle = 'rgb(18, 18, 18)';
+  // Base dark obsidian substrate bump elevation (deep etched recess for crisp grazing rim contrast)
+  ctx.fillStyle = 'rgb(10, 10, 10)';
   ctx.fillRect(0, 0, size, size);
 
   // Subtle architectural micro-grid lines
-  ctx.strokeStyle = 'rgb(28, 28, 28)';
+  ctx.strokeStyle = 'rgb(22, 22, 22)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i < size; i += 32) {
@@ -381,9 +382,9 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     { x: 56, y: 280, w: 156, h: 140, c: 18 },
     { x: 320, y: 312, w: 144, h: 132, c: 16 },
   ];
-  ctx.fillStyle = 'rgb(38, 38, 38)';
-  ctx.strokeStyle = 'rgb(58, 58, 58)';
-  ctx.lineWidth = 1.25;
+  ctx.fillStyle = 'rgb(30, 30, 30)';
+  ctx.strokeStyle = 'rgb(76, 76, 76)';
+  ctx.lineWidth = 1.35;
   for (const p of pours) {
     ctx.beginPath();
     ctx.moveTo(p.x + p.c, p.y);
@@ -425,12 +426,12 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     const halfSpan = ((lanes - 1) * pitch) / 2;
     const drawVia = (vx: number, vy: number) => {
       withTileWrap(vx - 4, vy - 4, vx + 4, vy + 4, (ox, oy) => {
-        ctx.fillStyle = 'rgb(208, 208, 208)';
+        ctx.fillStyle = 'rgb(236, 236, 236)';
         ctx.beginPath();
         ctx.arc(vx + ox, vy + oy, 3.6, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgb(10, 10, 10)';
+        ctx.fillStyle = 'rgb(6, 6, 6)';
         ctx.beginPath();
         ctx.arc(vx + ox, vy + oy, 1.5, 0, Math.PI * 2);
         ctx.fill();
@@ -478,7 +479,7 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     5,
     6,
     2.1,
-    180
+    224
   );
 
   drawChamferedBus(
@@ -493,7 +494,7 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     4,
     5.5,
     1.8,
-    158
+    198
   );
 
   drawChamferedBus(
@@ -508,7 +509,7 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     4,
     5.5,
     1.75,
-    165
+    206
   );
 
   drawChamferedBus(
@@ -524,7 +525,7 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     3,
     5,
     1.5,
-    140
+    178
   );
 
   // Seamless cross-border fine signal traces
@@ -538,7 +539,7 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     3,
     5,
     1.4,
-    136
+    172
   );
 
   drawChamferedBus(
@@ -553,25 +554,25 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     3,
     5,
     1.4,
-    136
+    172
   );
 
   // IC pad clusters (QFN-style perimeter pads + central thermal pad + BGA matrix)
   const drawQFNCluster = (cx: number, cy: number, halfSize: number, padsPerSide: number) => {
     // Die outline & recessed cavity
-    ctx.fillStyle = 'rgb(44, 44, 44)';
+    ctx.fillStyle = 'rgb(36, 36, 36)';
     ctx.fillRect(cx - halfSize, cy - halfSize, halfSize * 2, halfSize * 2);
-    ctx.strokeStyle = 'rgb(96, 96, 96)';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = 'rgb(118, 118, 118)';
+    ctx.lineWidth = 1.3;
     ctx.strokeRect(cx - halfSize, cy - halfSize, halfSize * 2, halfSize * 2);
 
     // Central thermal ground pad
     const inner = halfSize * 0.48;
-    ctx.fillStyle = 'rgb(165, 165, 165)';
+    ctx.fillStyle = 'rgb(190, 190, 190)';
     ctx.fillRect(cx - inner, cy - inner, inner * 2, inner * 2);
 
     // Perimeter IC pin pads
-    ctx.fillStyle = 'rgb(218, 218, 218)';
+    ctx.fillStyle = 'rgb(242, 242, 242)';
     const span = halfSize * 1.44;
     const step = span / Math.max(1, padsPerSide - 1);
     for (let i = 0; i < padsPerSide; i++) {
@@ -589,14 +590,14 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
   // Subtle BGA micro-pad matrix cluster
   const bgaX = 336;
   const bgaY = 96;
-  ctx.strokeStyle = 'rgb(74, 74, 74)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgb(94, 94, 94)';
+  ctx.lineWidth = 1.1;
   ctx.strokeRect(bgaX - 10, bgaY - 10, 84, 84);
   for (let gy = 0; gy < 6; gy++) {
     for (let gx = 0; gx < 6; gx++) {
       const px = bgaX + gx * 12.5;
       const py = bgaY + gy * 12.5;
-      ctx.fillStyle = (gx + gy) % 3 === 0 ? 'rgb(212, 212, 212)' : 'rgb(168, 168, 168)';
+      ctx.fillStyle = (gx + gy) % 3 === 0 ? 'rgb(236, 236, 236)' : 'rgb(190, 190, 190)';
       ctx.beginPath();
       ctx.arc(px, py, 2.4, 0, Math.PI * 2);
       ctx.fill();
@@ -608,12 +609,12 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
     const vx = 16 + ((rand() * 30) | 0) * 16;
     const vy = 16 + ((rand() * 30) | 0) * 16;
     const outerR = 2.8 + rand() * 1.3;
-    ctx.fillStyle = 'rgb(192, 192, 192)';
+    ctx.fillStyle = 'rgb(220, 220, 220)';
     ctx.beginPath();
     ctx.arc(vx, vy, outerR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgb(12, 12, 12)';
+    ctx.fillStyle = 'rgb(6, 6, 6)';
     ctx.beginPath();
     ctx.arc(vx, vy, outerR * 0.42, 0, Math.PI * 2);
     ctx.fill();

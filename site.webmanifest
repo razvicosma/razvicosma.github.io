@@ -1,0 +1,20 @@
+{
+  "name": "Răzvan-Claudiu Cosma — ML, Computer Vision & Systems",
+  "short_name": "Răzvan Cosma",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07070D",
+  "theme_color": "#07070D",
+  "icons": [
+    {
+      "src": "favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  applyMorphDissolve,
   createMorphDissolveUniforms,
-  patchMaterialsWithDissolve,
 } from '../shaders/morphDissolve';
+import {
+  computeDissolveAmounts,
+  computeMorphParallaxDamping,
+  MORPH_BRIDGES,
+} from '../shaders/morphField';
 import type {
   InteractiveGalleryAssembly,
   PointerState,
   StudioTextures,
 } from '../types';
 
-const GALLERY_PROJECT_IDS = [
+export const GALLERY_PROJECT_IDS = [
   'oct-3d-drusen',
   'energy-management-system',
   'icu-los-predictor',
@@ -19,28 +24,44 @@ const GALLERY_PROJECT_IDS = [
   'tropical-grandprix',
 ] as const;
 
-const PANEL_RADIUS = 1.65;
+const ENTER_BRIDGE = MORPH_BRIDGES[4]; // 0.730 -> 0.785 (modeB = 0, Y bottom -> top)
+const EXIT_BRIDGE = MORPH_BRIDGES[5]; // 0.865 -> 0.922 (modeA = 4, Y top -> bottom)
+
+const VISIBLE_START = ENTER_BRIDGE.pStart - 0.005; // 0.725
+const VISIBLE_END = EXIT_BRIDGE.pEnd + 0.005; // 0.927
+
+const RISE_START = ENTER_BRIDGE.pStart; // 0.730
+const RISE_END = 0.775;
+const UNFURL_START = 0.765;
+const UNFURL_END = 0.810;
+
+const HOVER_IN_START = 0.765;
+const HOVER_IN_END = 0.790;
+const HOVER_OUT_START = 0.875;
+const HOVER_OUT_END = 0.895;
+
+const CAROUSEL_RADIUS = 1.65;
+const PANEL_RADIUS = 2.45;
 const PANEL_WIDTH = 1.18;
 const PANEL_HEIGHT = 1.82;
+
 const BASE_EMISSIVE = 0.58;
 const HOVER_EMISSIVE = 0.78;
-const HOVER_LIFT_Z = 0.28;
+const SIBLING_DIM_FACTOR = 0.18;
+const BASE_FILLET_EMISSIVE = 0.24;
+const HOVER_FILLET_EMISSIVE = 0.95;
+const HOVER_LIFT_Z = 0.32;
+const HOVER_FLATTEN_RATIO = 0.35;
 
-const ENTER_START = 0.720;
-const RISE_END = 0.768;
-const UNFURL_START = 0.768;
-const UNFURL_END = 0.816;
-const COLUMN_FADE_START = 0.775;
-const COLUMN_FADE_END = 0.815;
-const DISSOLVE_START = 0.874;
-const DISSOLVE_END = 0.935;
+const BACKDROP_DIM_INTENSITY = 0.32;
+const COVE_EMISSIVE_BASE = 1.15;
+const COLUMN_TRIM_EMISSIVE_BASE = 0.26;
+const CATCHLIGHT_EMISSIVE_BASE = 0.24;
+const GLASS_CORE_EMISSIVE_BASE = 0.20;
+const LIGHT_ROD_EMISSIVE_BASE = 0.50;
 
-const VOID_OBSIDIAN_COLOR = new THREE.Color(0x07070d);
-const OBSIDIAN_BASE_COLOR = new THREE.Color(0x151426);
-const TRIM_BASE_COLOR = new THREE.Color(0x6b678f);
-const CATCHLIGHT_BASE_COLOR = new THREE.Color(0xb6b2d1);
-const LIGHT_ROD_BASE_COLOR = new THREE.Color(0x9b87f5);
-const TITANIUM_FRAME_BASE_COLOR = new THREE.Color(0x26253b);
+const COVE_COLOR_OUTER = new THREE.Color('#9B87F5');
+const COVE_COLOR_INNER = new THREE.Color('#C4B5FD');
 
 function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value;
@@ -51,12 +72,12 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
+  const t = clamp01((x - edge0) / Math.max(edge1 - edge0, 1e-6));
   return t * t * (3 - 2 * t);
 }
 
 function smootherstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
+  const t = clamp01((x - edge0) / Math.max(edge1 - edge0, 1e-6));
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
@@ -82,7 +103,7 @@ function bendToCylinder(geometry: THREE.BufferGeometry, radius: number): void {
 }
 
 /**
- * Builds a precision-chamfered horizontal titanium frame rail and bends it
+ * Builds a precision-chamfered horizontal frame rail and bends it
  * concentrically to the panel curvature radius.
  */
 function createBeveledHorizontalRailGeometry(
@@ -94,7 +115,7 @@ function createBeveledHorizontalRailGeometry(
   offsetZ: number,
   radius: number,
 ): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(width, height, depth, 12, 2, 2);
+  const geo = new THREE.BoxGeometry(width, height, depth, 14, 2, 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const halfH = height * 0.5;
   const halfD = depth * 0.5;
@@ -115,7 +136,7 @@ function createBeveledHorizontalRailGeometry(
 }
 
 /**
- * Builds a precision-chamfered vertical titanium frame stile and bends it
+ * Builds a precision-chamfered vertical frame stile and bends it
  * concentrically to the panel curvature radius.
  */
 function createBeveledVerticalStileGeometry(
@@ -179,11 +200,11 @@ function createBeveledClaspGeometry(
 
 /**
  * Creates the tall central fluted obsidian shaft using a CylinderGeometry with
- * 24 height segments and 24 concave architectural flutes modulated radially.
+ * 120 radial segments, 24 height segments, and 24 crisp Doric concave flutes.
  */
 function createFlutedColumnGeometry(): THREE.BufferGeometry {
   const height = 2.04;
-  const geo = new THREE.CylinderGeometry(0.72, 0.75, height, 96, 24, true);
+  const geo = new THREE.CylinderGeometry(0.72, 0.75, height, 120, 24, true);
   const pos = geo.attributes.position as THREE.BufferAttribute;
 
   for (let i = 0; i < pos.count; i++) {
@@ -195,10 +216,12 @@ function createFlutedColumnGeometry(): THREE.BufferGeometry {
 
     const theta = Math.atan2(z, x);
     const v = clamp01((y + height * 0.5) / height);
-    const endFade = smoothstep(0.0, 0.09, v) * (1 - smoothstep(0.91, 1.0, v));
+    const endFade = smoothstep(0.0, 0.085, v) * (1 - smoothstep(0.915, 1.0, v));
     const entasis = 0.018 * Math.sin(v * Math.PI);
-    const fluteWave = 0.5 + 0.5 * Math.cos(theta * 24);
-    const fluteCut = 0.046 * Math.pow(fluteWave, 1.15) * endFade;
+
+    // Sharp Doric arris ridges at sin(12*theta) = 0 with deep concave channels (depth 0.056)
+    const doricWave = Math.abs(Math.sin(theta * 12));
+    const fluteCut = 0.056 * Math.pow(Math.max(doricWave, 1e-6), 0.85) * endFade;
 
     const targetR = r + entasis - fluteCut;
     const scale = targetR / r;
@@ -267,27 +290,67 @@ function createSteppedPlinthGeometry(isTop: boolean): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Builds upper & lower recessed museum lighting cove diffusers at y = ±1.06,
+ * shaded with a #9B87F5 -> #C4B5FD vertex gradient and merged into one draw call.
+ */
+function createLightingCovesGeometry(): THREE.BufferGeometry {
+  const buildRing = (radius: number, offsetY: number): THREE.BufferGeometry => {
+    const ring = new THREE.TorusGeometry(radius, 0.018, 12, 96);
+    ring.rotateX(Math.PI * 0.5);
+    const pos = ring.attributes.position as THREE.BufferAttribute;
+    const colors = new Float32Array(pos.count * 3);
+    const tempColor = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i));
+      const yLocal = pos.getY(i);
+      const radialT = clamp01((r - (radius - 0.018)) / 0.036);
+      const crownT = 1.0 - clamp01(Math.abs(yLocal) / 0.018);
+      const blend = clamp01(radialT * 0.55 + crownT * 0.45);
+      tempColor.copy(COVE_COLOR_OUTER).lerp(COVE_COLOR_INNER, blend);
+      colors[i * 3] = tempColor.r;
+      colors[i * 3 + 1] = tempColor.g;
+      colors[i * 3 + 2] = tempColor.b;
+    }
+
+    ring.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    ring.translate(0, offsetY, 0);
+    return ring;
+  };
+
+  const upper = buildRing(0.785, 1.06);
+  const lower = buildRing(0.805, -1.06);
+  const merged = mergeGeometries([upper, lower], false);
+  upper.dispose();
+  lower.dispose();
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  return merged;
+}
+
 interface PanelRig {
   root: THREE.Group;
   frontMesh: THREE.Mesh;
-  frontMat: THREE.MeshStandardMaterial;
+  frontMat: THREE.MeshPhysicalMaterial;
   accentMat: THREE.MeshStandardMaterial;
   cylAngle: number;
   hoverAmount: number;
 }
 
 /**
- * Scene 6 Signature Moment (progress 0.72 -> 0.93):
- * Tall fluted obsidian & smoked-amethyst glass column housing 6 curved
- * backlit museum vitrine panels that spiral upward, unfurl into a balanced
- * horizontal gallery arc, support hover/click inspection, and dissolve to horizon.
+ * Ch. 07 Selected Works (progress 0.725 -> 0.927):
+ * Fluted Doric obsidian rotunda with recessed museum lighting coves housing 6 gently curved
+ * museum-glass vitrine plates that spiral up in Bridge 4, unfurl into a concave amphitheater
+ * frieze, support spotlight hover/click inspection, and shatter downward in Bridge 5.
  */
 export function createGalleryColumnAssembly(
   textures: StudioTextures,
 ): InteractiveGalleryAssembly {
   const group = new THREE.Group();
   group.name = 'gallery-column-assembly';
-  group.visible = false;
+  // Keep visible initially so pre-warm & surface sampling capture all meshes cleanly.
+  group.visible = true;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -301,95 +364,149 @@ export function createGalleryColumnAssembly(
     return m;
   };
 
+  const dissolveUniforms = createMorphDissolveUniforms({
+    mode: ENTER_BRIDGE.modeB,
+    span: 2.65,
+    noiseScale: 0.95,
+    edgeWidth: 0.095,
+    direction: -1.0,
+  });
+
   // =========================================================================
-  // 1. Tall Fluted Obsidian & Smoked-Glass Column Core
+  // 1. Fluted Doric Obsidian Rotunda & Recessed Museum Lighting Coves
   // =========================================================================
   const columnGroup = new THREE.Group();
   columnGroup.name = 'gallery-column-core';
   group.add(columnGroup);
 
   const obsidianMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x151426,
-      metalness: 0.82,
-      roughness: 0.25,
-      normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughnessMap: textures.brushedRoughness,
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x151426,
+        metalness: 0.82,
+        roughness: 0.25,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        roughnessMap: textures.brushedRoughness,
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const brushedTitaniumTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x6b678f,
-      emissive: 0x38365a,
-      emissiveIntensity: 0.26,
-      metalness: 0.82,
-      roughness: 0.24,
-      normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.3, 0.3),
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x6b678f,
+        emissive: 0x38365a,
+        emissiveIntensity: COLUMN_TRIM_EMISSIVE_BASE,
+        metalness: 0.82,
+        roughness: 0.24,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.3, 0.3),
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const columnTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x6b678f,
-      emissive: 0x38365a,
-      emissiveIntensity: 0.26,
-      metalness: 0.82,
-      roughness: 0.24,
-      normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.3, 0.3),
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x6b678f,
+        emissive: 0x38365a,
+        emissiveIntensity: COLUMN_TRIM_EMISSIVE_BASE,
+        metalness: 0.82,
+        roughness: 0.24,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.3, 0.3),
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const topChamferCatchlightMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xb6b2d1,
-      emissive: 0x4f4b73,
-      emissiveIntensity: 0.24,
-      metalness: 0.88,
-      roughness: 0.18,
-      normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0xb6b2d1,
+        emissive: 0x4f4b73,
+        emissiveIntensity: CATCHLIGHT_EMISSIVE_BASE,
+        metalness: 0.88,
+        roughness: 0.18,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.22, 0.22),
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
+  );
+
+  const coveDiffuserMat = trackMat(
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        emissive: 0x9b87f5,
+        emissiveIntensity: COVE_EMISSIVE_BASE,
+        metalness: 0.08,
+        roughness: 0.22,
+        envMapIntensity: 0.9,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const smokedGlassCoreMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x18142c,
-      emissive: 0x6e56cf,
-      emissiveIntensity: 0.2,
-      roughness: 0.09,
-      metalness: 0.18,
-      envMapIntensity: 1.35,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x18142c,
+        emissive: 0x6e56cf,
+        emissiveIntensity: GLASS_CORE_EMISSIVE_BASE,
+        roughness: 0.09,
+        metalness: 0.18,
+        envMapIntensity: 1.35,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const innerLightRodMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x9b87f5,
-      emissive: 0x6e56cf,
-      emissiveIntensity: 0.5,
-      roughness: 0.2,
-      metalness: 0.1,
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x9b87f5,
+        emissive: 0x6e56cf,
+        emissiveIntensity: LIGHT_ROD_EMISSIVE_BASE,
+        roughness: 0.2,
+        metalness: 0.1,
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
-  // Fluted obsidian shaft + stepped plinths merged into a single draw call
+  // Fluted Doric obsidian shaft + stepped plinths merged into a single draw call
   const flutedGeo = createFlutedColumnGeometry();
   const bottomPlinthGeo = createSteppedPlinthGeometry(false);
   const topPlinthGeo = createSteppedPlinthGeometry(true);
@@ -405,6 +522,12 @@ export function createGalleryColumnAssembly(
   const columnObsidianMesh = new THREE.Mesh(mergedObsidianGeo, obsidianMat);
   columnObsidianMesh.name = 'column-fluted-obsidian';
   columnGroup.add(columnObsidianMesh);
+
+  // Upper & lower recessed museum lighting coves (y = ±1.06) merged into 1 mesh
+  const mergedCoveGeo = trackGeo(createLightingCovesGeometry());
+  const coveMesh = new THREE.Mesh(mergedCoveGeo, coveDiffuserMat);
+  coveMesh.name = 'column-lighting-coves';
+  columnGroup.add(coveMesh);
 
   // Brushed titanium collar rings along plinth steps (4 rings merged into 1 mesh)
   const outerTrimBase = new THREE.TorusGeometry(1.242, 0.013, 8, 48);
@@ -443,7 +566,7 @@ export function createGalleryColumnAssembly(
   topChamferRing.name = 'column-top-chamfer-ring';
   columnGroup.add(topChamferRing);
 
-  // Outer smoked-amethyst luminous glass sleeve + top/bottom glass necks
+  // Outer smoked-amethyst luminous glass sleeve
   const glassSleeveGeo = trackGeo(
     new THREE.CylinderGeometry(0.84, 0.86, 2.38, 48, 1, true),
   );
@@ -451,32 +574,32 @@ export function createGalleryColumnAssembly(
   glassSleeveMesh.name = 'column-smoked-glass-core';
   columnGroup.add(glassSleeveMesh);
 
-  // Inner #6E56CF luminous light rod visible through top/bottom glass necks and glow
+  // Inner #6E56CF luminous light rod visible through top/bottom glass necks
   const lightRodGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 2.48, 24, 1));
   const lightRodMesh = new THREE.Mesh(lightRodGeo, innerLightRodMat);
   lightRodMesh.name = 'column-amethyst-light-rod';
   columnGroup.add(lightRodMesh);
 
   // =========================================================================
-  // 2. 6 Curved Glass Gallery Monolith Panels
+  // 2. 6 Gently Curved Museum-Glass Exhibition Vitrines (radius 2.45)
   // =========================================================================
   const panelsGroup = new THREE.Group();
   panelsGroup.name = 'gallery-panels-group';
   group.add(panelsGroup);
 
-  // Shared curved panel geometries (bent concentrically to radius 1.65)
   const frontPlateGeo = trackGeo(
-    new THREE.PlaneGeometry(PANEL_WIDTH, PANEL_HEIGHT, 12, 1),
+    new THREE.PlaneGeometry(PANEL_WIDTH, PANEL_HEIGHT, 14, 1),
   );
   frontPlateGeo.translate(0, 0, 0.008);
   bendToCylinder(frontPlateGeo, PANEL_RADIUS);
 
   const backingSlabGeo = trackGeo(
-    new THREE.BoxGeometry(PANEL_WIDTH + 0.04, PANEL_HEIGHT + 0.04, 0.036, 12, 1, 1),
+    new THREE.BoxGeometry(PANEL_WIDTH + 0.04, PANEL_HEIGHT + 0.04, 0.036, 14, 1, 1),
   );
   backingSlabGeo.translate(0, 0, -0.015);
   bendToCylinder(backingSlabGeo, PANEL_RADIUS);
 
+  // Outer dark brushed titanium frame
   const topRailGeo = createBeveledHorizontalRailGeometry(
     PANEL_WIDTH + 0.088,
     0.038,
@@ -523,6 +646,56 @@ export function createGalleryColumnAssembly(
   mergedFrameGeo.computeBoundingBox();
   mergedFrameGeo.computeBoundingSphere();
 
+  // Brushed platinum-lavender inner chamfer trim nestled around the glass artwork edge
+  const innerTopTrimGeo = createBeveledHorizontalRailGeometry(
+    PANEL_WIDTH + 0.022,
+    0.012,
+    0.024,
+    0.004,
+    PANEL_HEIGHT * 0.5 + 0.004,
+    0.008,
+    PANEL_RADIUS,
+  );
+  const innerBottomTrimGeo = createBeveledHorizontalRailGeometry(
+    PANEL_WIDTH + 0.022,
+    0.012,
+    0.024,
+    0.004,
+    -(PANEL_HEIGHT * 0.5 + 0.004),
+    0.008,
+    PANEL_RADIUS,
+  );
+  const innerLeftTrimGeo = createBeveledVerticalStileGeometry(
+    0.012,
+    PANEL_HEIGHT - 0.004,
+    0.024,
+    0.004,
+    -(PANEL_WIDTH * 0.5 + 0.005),
+    0.008,
+    PANEL_RADIUS,
+  );
+  const innerRightTrimGeo = createBeveledVerticalStileGeometry(
+    0.012,
+    PANEL_HEIGHT - 0.004,
+    0.024,
+    0.004,
+    PANEL_WIDTH * 0.5 + 0.005,
+    0.008,
+    PANEL_RADIUS,
+  );
+  const mergedInnerTrimGeo = trackGeo(
+    mergeGeometries(
+      [innerTopTrimGeo, innerBottomTrimGeo, innerLeftTrimGeo, innerRightTrimGeo],
+      false,
+    ),
+  );
+  innerTopTrimGeo.dispose();
+  innerBottomTrimGeo.dispose();
+  innerLeftTrimGeo.dispose();
+  innerRightTrimGeo.dispose();
+  mergedInnerTrimGeo.computeBoundingBox();
+  mergedInnerTrimGeo.computeBoundingSphere();
+
   const topClaspGeo = createBeveledClaspGeometry(
     PANEL_HEIGHT * 0.5 + 0.034,
     -0.014,
@@ -545,7 +718,7 @@ export function createGalleryColumnAssembly(
     PANEL_WIDTH - 0.06,
     0.008,
     0.012,
-    12,
+    14,
     1,
     1,
   );
@@ -566,49 +739,56 @@ export function createGalleryColumnAssembly(
   mergedFilletGeo.computeBoundingSphere();
 
   const backingGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x0e0f1f,
-      emissive: 0x18142c,
-      emissiveIntensity: 0.24,
-      roughness: 0.12,
-      metalness: 0.2,
-      envMapIntensity: 1.3,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x0e0f1f,
+        emissive: 0x18142c,
+        emissiveIntensity: 0.24,
+        roughness: 0.12,
+        metalness: 0.2,
+        envMapIntensity: 1.3,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const titaniumFrameMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x26253b,
-      metalness: 0.88,
-      roughness: 0.28,
-      normalMap: textures.brushedNormal,
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: textures.brushedRoughness,
-      transparent: false,
-      depthWrite: true,
-    }),
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0x26253b,
+        metalness: 0.88,
+        roughness: 0.28,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughnessMap: textures.brushedRoughness,
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
-  const dissolveUniforms = createMorphDissolveUniforms({
-    mode: 0,
-    span: 2.9,
-    noiseScale: 1.55,
-    edgeWidth: 0.095,
-  });
-  patchMaterialsWithDissolve(
-    [
-      obsidianMat,
-      columnTrimMat,
-      topChamferCatchlightMat,
-      titaniumFrameMat,
-      brushedTitaniumTrimMat,
-      innerLightRodMat,
-    ],
-    dissolveUniforms,
-    'gallery-v1',
+  const innerTrimMat = trackMat(
+    applyMorphDissolve(
+      new THREE.MeshStandardMaterial({
+        color: 0xb8b4d4,
+        metalness: 0.92,
+        roughness: 0.18,
+        normalMap: textures.brushedNormal,
+        normalScale: new THREE.Vector2(0.24, 0.24),
+        roughnessMap: textures.brushedRoughness,
+        envMapIntensity: 1.0,
+        transparent: false,
+        opacity: 1.0,
+        depthWrite: true,
+      }),
+      dissolveUniforms,
+    ),
   );
 
   const frameInstancedMesh = new THREE.InstancedMesh(
@@ -617,9 +797,21 @@ export function createGalleryColumnAssembly(
     GALLERY_PROJECT_IDS.length,
   );
   frameInstancedMesh.name = 'gallery-panel-frames';
+  frameInstancedMesh.userData = { morphSampleWeight: 2.0 };
   frameInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   frameInstancedMesh.frustumCulled = false;
   panelsGroup.add(frameInstancedMesh);
+
+  const innerTrimInstancedMesh = new THREE.InstancedMesh(
+    mergedInnerTrimGeo,
+    innerTrimMat,
+    GALLERY_PROJECT_IDS.length,
+  );
+  innerTrimInstancedMesh.name = 'gallery-panel-inner-trim';
+  innerTrimInstancedMesh.userData = { morphSampleWeight: 2.0 };
+  innerTrimInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  innerTrimInstancedMesh.frustumCulled = false;
+  panelsGroup.add(innerTrimInstancedMesh);
 
   const claspInstancedMesh = new THREE.InstancedMesh(
     mergedClaspGeo,
@@ -638,34 +830,51 @@ export function createGalleryColumnAssembly(
 
     const panelTex = textures.panelTextures[projectId] ?? null;
 
+    // Museum-glass sheen via MeshPhysicalMaterial clearcoat (no transmission)
     const frontMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        map: panelTex,
-        emissiveMap: panelTex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: BASE_EMISSIVE,
-        roughness: 0.28,
-        metalness: 0.08,
-        transparent: true,
-        opacity: 1,
-      }),
+      applyMorphDissolve(
+        new THREE.MeshPhysicalMaterial({
+          map: panelTex,
+          emissiveMap: panelTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: BASE_EMISSIVE,
+          roughness: 0.24,
+          metalness: 0.06,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.14,
+          envMapIntensity: 0.85,
+          transparent: false,
+          opacity: 1.0,
+          depthWrite: true,
+        }),
+        dissolveUniforms,
+      ),
     );
 
     const accentMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x9d9ab5,
-        emissive: 0x6e56cf,
-        emissiveIntensity: 0.24,
-        metalness: 0.85,
-        roughness: 0.22,
-        transparent: true,
-        opacity: 1,
-      }),
+      applyMorphDissolve(
+        new THREE.MeshStandardMaterial({
+          color: 0x9d9ab5,
+          emissive: 0x6e56cf,
+          emissiveIntensity: BASE_FILLET_EMISSIVE,
+          metalness: 0.85,
+          roughness: 0.22,
+          envMapIntensity: 1.0,
+          transparent: false,
+          opacity: 1.0,
+          depthWrite: true,
+        }),
+        dissolveUniforms,
+      ),
     );
 
     const frontMesh = new THREE.Mesh(frontPlateGeo, frontMat);
     frontMesh.name = `gallery-panel-${projectId}`;
-    frontMesh.userData = { projectId, panelIndex: i };
+    frontMesh.userData = {
+      projectId,
+      panelIndex: i,
+      morphSampleWeight: 2.0,
+    };
     panelRoot.add(frontMesh);
 
     const backingMesh = new THREE.Mesh(backingSlabGeo, backingGlassMat);
@@ -692,6 +901,7 @@ export function createGalleryColumnAssembly(
   const interactiveMeshes: THREE.Object3D[] = panels.map((p) => p.frontMesh);
 
   let hoveredIndex = -1;
+  let hoverPresence = 0;
   let lastTime: number | null = null;
 
   function getInteractiveMeshes(): THREE.Object3D[] {
@@ -708,7 +918,7 @@ export function createGalleryColumnAssembly(
     pointer: PointerState,
     isMobile: boolean,
   ): void {
-    if (progress < ENTER_START || progress > DISSOLVE_END) {
+    if (progress < VISIBLE_START || progress > VISIBLE_END) {
       group.visible = false;
       lastTime = time;
       return;
@@ -724,126 +934,96 @@ export function createGalleryColumnAssembly(
     // -----------------------------------------------------------------------
     // Choreography envelopes
     // -----------------------------------------------------------------------
-    // 0.720 -> 0.768: Column rise from y = -3.6 to 0 through Silicon plinth with spiral rotation
-    const riseT = smootherstep(ENTER_START, RISE_END, progress);
-    const entryFade = smootherstep(ENTER_START, 0.754, progress);
-
-    // 0.768 -> 0.816: Column recedes/dims behind panels while plates unfurl
+    const riseT = smootherstep(RISE_START, RISE_END, progress);
     const recedeT = smoothstep(UNFURL_START, UNFURL_END, progress);
-
-    // 0.775 -> 0.815: Central fluted column & plinths fade smoothly to 0
-    const columnFade = 1 - smoothstep(COLUMN_FADE_START, COLUMN_FADE_END, progress);
-
-    // 0.874 -> 0.935: Dissolve smoothly into Horizon's exact blade crest
-    const dissolveT = smoothstep(DISSOLVE_START, DISSOLVE_END, progress);
-    const dissolveFade = 1 - smootherstep(0.898, DISSOLVE_END, progress);
-    const globalOpacity = entryFade * dissolveFade;
-    const fusionPulse = Math.sin(clamp01((progress - 0.880) / 0.050) * Math.PI);
-
-    // Hover lift is active once the gallery frieze has substantially unfurled
     const hoverActiveWeight =
-      smoothstep(0.79, 0.825, progress) * (1 - smoothstep(0.874, 0.902, progress));
+      smoothstep(HOVER_IN_START, HOVER_IN_END, progress) *
+      (1 - smoothstep(HOVER_OUT_START, HOVER_OUT_END, progress));
 
-    // Spiral sweep lands at 0 at progress = RISE_END so panels peel out cleanly
-    const spiralYaw = lerp(-Math.PI * 1.15, 0, riseT);
-    const baseY = lerp(-3.6, 0, riseT);
+    const spiralYaw = lerp(-Math.PI * 1.1, 0, riseT);
+    const baseY = lerp(-2.2, 0, riseT);
     const mobileColScale = isMobile ? 0.72 : 1.0;
 
-    if (progress < 0.82) {
-      dissolveUniforms.uMorphMode.value = 0;
-      dissolveUniforms.uMorphAmount.value = 1.0 - entryFade;
-      dissolveUniforms.uMorphCenter.value.set(0, baseY, 0);
+    // -----------------------------------------------------------------------
+    // Morph Dissolve v2 Uniforms (Bridge 4 entry / Bridge 5 descending shear)
+    // -----------------------------------------------------------------------
+    const settledCenterY = isMobile ? 0.55 : 0.22;
+    dissolveUniforms.uMorphSpan.value = isMobile ? 2.85 : 2.65;
+
+    if (progress < EXIT_BRIDGE.pStart) {
+      const enterSpan = Math.max(ENTER_BRIDGE.pEnd - ENTER_BRIDGE.pStart, 1e-6);
+      const morphT = clamp01((progress - ENTER_BRIDGE.pStart) / enterSpan);
+      const { assembleB } = computeDissolveAmounts(morphT);
+      dissolveUniforms.uMorphAmount.value = 1.0 - assembleB;
+      dissolveUniforms.uMorphMode.value = ENTER_BRIDGE.modeB; // Y bottom -> top rise
+      dissolveUniforms.uMorphDirection.value = -1.0;
+      dissolveUniforms.uMorphCenter.value.set(
+        0,
+        lerp(baseY, settledCenterY, riseT),
+        0,
+      );
     } else {
-      dissolveUniforms.uMorphMode.value = 0;
-      dissolveUniforms.uMorphAmount.value = smoothstep(0.892, DISSOLVE_END, progress);
-      dissolveUniforms.uMorphCenter.value.set(0, isMobile ? 0.14 : -0.10, 0);
+      const exitSpan = Math.max(EXIT_BRIDGE.pEnd - EXIT_BRIDGE.pStart, 1e-6);
+      const morphT = clamp01((progress - EXIT_BRIDGE.pStart) / exitSpan);
+      const { dissolveA } = computeDissolveAmounts(morphT);
+      dissolveUniforms.uMorphAmount.value = dissolveA;
+      dissolveUniforms.uMorphMode.value = EXIT_BRIDGE.modeA; // Y top -> bottom shear
+      dissolveUniforms.uMorphDirection.value = 1.0;
+      dissolveUniforms.uMorphCenter.value.set(0, settledCenterY, 0);
     }
 
     // -----------------------------------------------------------------------
-    // Column Core State
+    // Recessed Fluted Rotunda Backdrop (stays alive at z = -2.85, dimmed 0.32)
     // -----------------------------------------------------------------------
-    const columnDim = lerp(1.0, 0.24, recedeT);
-    const columnOpacity = globalOpacity * columnDim * columnFade;
-    const colScale = mobileColScale * lerp(1.0, 0.76, recedeT) * lerp(0.55, 1.0, columnFade);
+    const backdropDim = lerp(1.0, BACKDROP_DIM_INTENSITY, recedeT);
+    const colScale = mobileColScale * lerp(1.0, 0.86, recedeT);
 
-    columnGroup.visible = columnOpacity > 0.002;
-    columnGroup.position.set(
-      0,
-      baseY - dissolveT * 1.15,
-      lerp(0, -2.55, recedeT),
-    );
-    columnGroup.rotation.y = spiralYaw + time * 0.08 * (1 - recedeT * 0.5);
-    columnGroup.scale.set(
-      colScale,
-      colScale * lerp(1.0, 0.08, dissolveT),
-      colScale,
-    );
+    columnGroup.visible = true;
+    columnGroup.position.set(0, baseY, lerp(0, -2.85, recedeT));
+    columnGroup.rotation.y = spiralYaw + time * 0.08 * (1 - recedeT * 0.55);
+    columnGroup.scale.set(colScale, colScale, colScale);
 
-    obsidianMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(OBSIDIAN_BASE_COLOR, columnOpacity);
-    obsidianMat.envMapIntensity = columnOpacity;
-
-    const columnTrimFade = globalOpacity * lerp(1.0, 0.45, recedeT) * columnFade;
-    columnTrimMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(TRIM_BASE_COLOR, columnTrimFade);
-    columnTrimMat.envMapIntensity = columnTrimFade;
-    columnTrimMat.emissiveIntensity = 0.26 * columnTrimFade;
-
-    topChamferCatchlightMat.color
-      .copy(VOID_OBSIDIAN_COLOR)
-      .lerp(CATCHLIGHT_BASE_COLOR, columnTrimFade);
-    topChamferCatchlightMat.envMapIntensity = columnTrimFade;
-    topChamferCatchlightMat.emissiveIntensity = 0.24 * columnTrimFade;
-
-    smokedGlassCoreMat.opacity =
-      0.38 * globalOpacity * lerp(1.0, 0.35, recedeT) * columnFade;
+    // Keep full albedo & opaque depthWrite; soften only emissive accents as backdrop
+    columnTrimMat.emissiveIntensity = COLUMN_TRIM_EMISSIVE_BASE * backdropDim;
+    topChamferCatchlightMat.emissiveIntensity = CATCHLIGHT_EMISSIVE_BASE * backdropDim;
+    coveDiffuserMat.emissiveIntensity =
+      (COVE_EMISSIVE_BASE + 0.06 * Math.sin(time * 1.65)) * backdropDim;
     smokedGlassCoreMat.emissiveIntensity =
-      (0.2 + 0.04 * Math.sin(time * 1.8)) * lerp(1.0, 0.3, recedeT) * columnFade;
-
-    const rodFade = globalOpacity * lerp(1.0, 0.22, recedeT) * columnFade;
-    innerLightRodMat.color.copy(VOID_OBSIDIAN_COLOR).lerp(LIGHT_ROD_BASE_COLOR, rodFade);
-    innerLightRodMat.envMapIntensity = rodFade;
+      (GLASS_CORE_EMISSIVE_BASE + 0.04 * Math.sin(time * 1.8)) * backdropDim;
     innerLightRodMat.emissiveIntensity =
-      (0.5 + 0.05 * Math.sin(time * 2.1)) * lerp(1.0, 0.25, recedeT) * columnFade;
-
-    brushedTitaniumTrimMat.color
-      .copy(VOID_OBSIDIAN_COLOR)
-      .lerp(TRIM_BASE_COLOR, globalOpacity);
-    brushedTitaniumTrimMat.envMapIntensity = globalOpacity;
-    brushedTitaniumTrimMat.emissiveIntensity = 0.26 * globalOpacity;
+      (LIGHT_ROD_EMISSIVE_BASE + 0.05 * Math.sin(time * 2.1)) * backdropDim;
 
     // -----------------------------------------------------------------------
-    // Panels State (Cylindrical Carousel -> Curved Gallery Frieze -> Horizon Bar)
+    // 6 Curved Vitrine Panels (Carousel -> Concave Amphitheater Frieze)
+    // Full opacity = 1.0, full albedo, full envMapIntensity, depthWrite = true
+    // right through the Bridge 5 descending fracture shear.
     // -----------------------------------------------------------------------
-    backingGlassMat.opacity = 0.92 * globalOpacity;
-    titaniumFrameMat.color
-      .copy(VOID_OBSIDIAN_COLOR)
-      .lerp(TITANIUM_FRAME_BASE_COLOR, globalOpacity);
-    titaniumFrameMat.envMapIntensity = globalOpacity;
-
     const hoverLerpFactor = 1 - Math.exp(-10 * dt);
+    const anyHovered = hoveredIndex >= 0 && hoveredIndex < panels.length ? 1 : 0;
+    hoverPresence = lerp(hoverPresence, anyHovered, hoverLerpFactor);
 
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i];
-      const isHovered = i === hoveredIndex;
-      const targetHover = isHovered ? 1 : 0;
+      const targetHover = i === hoveredIndex ? 1 : 0;
       panel.hoverAmount = lerp(panel.hoverAmount, targetHover, hoverLerpFactor);
 
       // Slight symmetric stagger: center pair peels first, outer pairs follow smoothly
-      const stagger = 0.005 * Math.abs(i - 2.5);
+      const stagger = 0.004 * Math.abs(i - 2.5);
       const panelUnfurl = smoothstep(
         UNFURL_START + stagger,
         UNFURL_END + stagger,
         progress,
       );
 
-      // 1) Cylindrical position during rise & spiral (0.736 -> 0.760)
+      // 1) Cylindrical column ring pose during Bridge 4 rise & spiral
       const cylTheta = panel.cylAngle + spiralYaw;
-      const cylRadius = PANEL_RADIUS * mobileColScale;
+      const cylRadius = CAROUSEL_RADIUS * mobileColScale;
       const cylX = cylRadius * Math.sin(cylTheta);
       const cylY = baseY;
       const cylZ = cylRadius * Math.cos(cylTheta);
       const cylRotY = cylTheta;
 
-      // 2) Target gallery frieze pose (desktop wide curved arc vs mobile 2x3 arc)
+      // 2) Concave amphitheater exhibition frieze pose (desktop wide arc vs mobile 2x3)
       let friezeX: number;
       let friezeY: number;
       let friezeZ: number;
@@ -856,80 +1036,78 @@ export function createGalleryColumnAssembly(
         const colNorm = col === 0 ? -0.5 : 0.5;
         friezeX = colNorm * 1.48;
         friezeY = row === 0 ? 1.88 : row === 1 ? 0.82 : -0.24;
-        friezeZ = -0.18 - Math.abs(colNorm) * 0.18;
-        friezeRotY = -colNorm * 0.08;
+        friezeZ = colNorm * colNorm * 0.22 - 0.18;
+        friezeRotY = -colNorm * 0.12;
         friezeScale = 0.58;
       } else {
         const u = (i - 2.5) / 2.5; // -1 .. +1
-        friezeX = u * 2.65;
+        friezeX = u * 2.72;
         friezeY = 0.58;
-        friezeZ = -Math.abs(u) * 0.42;
-        friezeRotY = -u * 0.22;
+        friezeZ = u * u * 0.36 - 0.22;
+        friezeRotY = -u * 0.24;
         friezeScale = 0.84;
       }
 
-      // 3) Smooth radial peel arc between cylinder and horizontal frieze
-      const peelArc = Math.sin(panelUnfurl * Math.PI) * (isMobile ? 0.35 : 0.65);
+      // 3) Smooth radial peel + spiral elevation flourish during unfurl
+      const unfurlSine = Math.sin(panelUnfurl * Math.PI);
+      const peelArc = unfurlSine * (isMobile ? 0.32 : 0.62);
+      const spiralElevation = unfurlSine * (isMobile ? 0.14 : 0.22);
+
       let x = lerp(cylX, friezeX, panelUnfurl);
-      let y = lerp(cylY, friezeY, panelUnfurl);
+      let y = lerp(cylY, friezeY, panelUnfurl) + spiralElevation;
       let z = lerp(cylZ, friezeZ, panelUnfurl) + peelArc;
-      const rotY = lerp(cylRotY, friezeRotY, panelUnfurl);
+      const baseRotY = lerp(cylRotY, friezeRotY, panelUnfurl);
 
       // Gentle ambient museum suspension once unfurled
-      const ambientFloat =
-        Math.sin(time * 0.95 + i * 0.85) * 0.018 * panelUnfurl * (1 - dissolveT);
-      y += ambientFloat;
+      y += Math.sin(time * 0.95 + i * 0.85) * 0.018 * panelUnfurl;
 
-      // Hover forward lift along the panel's facing direction (+0.28 toward camera)
-      const lift = HOVER_LIFT_Z * panel.hoverAmount * hoverActiveWeight;
-      x += Math.sin(rotY) * lift;
-      z += Math.cos(rotY) * lift;
-
-      // 4) Dissolve and fuse onto Horizon's exact blade crest (0.874 -> 0.935)
-      const horizonY = isMobile ? 0.14 : -0.10;
-      const horizonZ = 0.0;
-      const targetHorizonX = isMobile ? ((i - 2.5) / 2.5) * 1.55 : friezeX * 0.92;
-      x = lerp(x, targetHorizonX, dissolveT);
-      y = lerp(y, horizonY, dissolveT);
-      z = lerp(z, horizonZ, dissolveT);
+      // Hover spotlight: lift +0.32 along facing vector & flatten 35% toward camera
+      const selfHover = panel.hoverAmount * hoverActiveWeight;
+      const lift = HOVER_LIFT_Z * selfHover;
+      x += Math.sin(baseRotY) * lift;
+      z += Math.cos(baseRotY) * lift;
+      const rotY = baseRotY * (1 - HOVER_FLATTEN_RATIO * selfHover);
 
       const baseScale = lerp(mobileColScale, friezeScale, panelUnfurl);
-      const scaleX = baseScale * lerp(1.0, 1.05, dissolveT);
-      const scaleY = baseScale * lerp(1.0, 0.018, dissolveT);
-      const scaleZ = baseScale * lerp(1.0, 0.28, dissolveT);
-
       panel.root.position.set(x, y, z);
-      panel.root.rotation.set(0, lerp(rotY, 0, dissolveT), 0);
-      panel.root.scale.set(scaleX, scaleY, scaleZ);
+      panel.root.rotation.set(0, rotY, 0);
+      panel.root.scale.set(baseScale, baseScale, baseScale);
       panel.root.updateMatrix();
 
       frameInstancedMesh.setMatrixAt(i, panel.root.matrix);
+      innerTrimInstancedMesh.setMatrixAt(i, panel.root.matrix);
       claspInstancedMesh.setMatrixAt(i, panel.root.matrix);
 
-      // Plate emissive & opacity
-      panel.frontMat.opacity = globalOpacity;
-      panel.frontMat.depthWrite = globalOpacity > 0.45;
-      panel.frontMat.emissiveIntensity =
-        lerp(BASE_EMISSIVE, HOVER_EMISSIVE, panel.hoverAmount * hoverActiveWeight) *
-        globalOpacity;
+      // Spotlight emissive balance: brighten hovered, dim non-hovered siblings by 18%
+      const otherHover = Math.max(0, hoverPresence - panel.hoverAmount) * hoverActiveWeight;
+      const siblingScale = 1.0 - SIBLING_DIM_FACTOR * otherHover;
 
-      panel.accentMat.opacity = globalOpacity;
-      panel.accentMat.emissiveIntensity =
-        lerp(0.24, 0.82, panel.hoverAmount * hoverActiveWeight) * globalOpacity +
-        fusionPulse * 0.95;
+      panel.frontMat.emissiveIntensity = lerp(
+        BASE_EMISSIVE * siblingScale,
+        HOVER_EMISSIVE,
+        selfHover,
+      );
+      panel.accentMat.emissiveIntensity = lerp(
+        BASE_FILLET_EMISSIVE * siblingScale,
+        HOVER_FILLET_EMISSIVE,
+        selfHover,
+      );
     }
 
     frameInstancedMesh.instanceMatrix.needsUpdate = true;
+    innerTrimInstancedMesh.instanceMatrix.needsUpdate = true;
     claspInstancedMesh.instanceMatrix.needsUpdate = true;
 
-    // Subtle pointer parallax across the entire sculpture
-    const parallaxStrength = (pointer.active ? 1 : 0.45) * (1 - dissolveT);
+    // Subtle pointer parallax damped smoothly across morph bridges
+    const parallaxDamp = computeMorphParallaxDamping(progress);
+    const parallaxStrength = (pointer.active ? 1 : 0.45) * parallaxDamp;
     group.rotation.y = pointer.smoothX * 0.052 * parallaxStrength;
     group.rotation.x = -pointer.smoothY * 0.03 * parallaxStrength;
   }
 
   function dispose(): void {
     frameInstancedMesh.dispose();
+    innerTrimInstancedMesh.dispose();
     claspInstancedMesh.dispose();
     for (const geo of geometries) {
       geo.dispose();
