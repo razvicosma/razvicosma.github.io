@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://razvicosma.github.io/sitemap.xml

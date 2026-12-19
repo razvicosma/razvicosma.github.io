@@ -4,13 +4,50 @@ import type {
   SceneConfig,
 } from './types';
 
-export const SCENES: SceneConfig[] = [
+export type SceneRole =
+  | 'identity'
+  | 'architecture'
+  | 'trajectory'
+  | 'research'
+  | 'systems'
+  | 'onlychuds'
+  | 'works'
+  | 'horizon';
+
+export interface TimelineSceneConfig extends SceneConfig {
+  role: SceneRole;
+  morphStart?: number;
+  morphEnd?: number;
+}
+
+export interface OnlyChudsHudItem {
+  indexLabel: string;
+  badge: string;
+  title: string;
+  projectId: string;
+  nodeIndex: number;
+}
+
+export const SEGMENT_ENDS = [0.230, 0.370, 0.495, 0.620, 0.755, 0.890, 1.01] as const;
+
+export const TRANSITION_CENTERS = [0.232, 0.372, 0.497, 0.622, 0.757, 0.892] as const;
+
+export const TRANSITION_WIDTH = 0.019;
+
+export const GALLERY_INTERACTION_MIN_P = 0.765;
+export const GALLERY_INTERACTION_MAX_P = 0.890;
+
+export const ONLYCHUDS_INTERACTION_MIN_P = 0.628;
+export const ONLYCHUDS_INTERACTION_MAX_P = 0.748;
+
+export const SCENES: TimelineSceneConfig[] = [
   {
     id: 'scene-1',
+    role: 'identity',
     chapter: '01',
     label: 'Identity',
-    start: 0.0,
-    end: 0.14,
+    start: 0.000,
+    end: 0.110,
     headline: {
       before: 'Răzvan-Claudiu ',
       italic: 'Cosma',
@@ -21,10 +58,13 @@ export const SCENES: SceneConfig[] = [
   },
   {
     id: 'scene-2',
+    role: 'architecture',
     chapter: '02',
     label: 'Architecture',
-    start: 0.14,
-    end: 0.3,
+    start: 0.110,
+    end: 0.230,
+    morphStart: 0.205,
+    morphEnd: 0.260,
     headline: {
       before: 'Built from ',
       italic: 'First',
@@ -36,55 +76,85 @@ export const SCENES: SceneConfig[] = [
   },
   {
     id: 'scene-3',
+    role: 'trajectory',
     chapter: '03',
+    label: 'Trajectory',
+    start: 0.230,
+    end: 0.370,
+    morphStart: 0.345,
+    morphEnd: 0.400,
+    headline: {
+      before: 'Education & ',
+      italic: 'Experience',
+    },
+    copy: [
+      'Graduate ML studies at TUM following production engineering at NTT DATA and Bosch Romania.',
+    ],
+  },
+  {
+    id: 'scene-4',
+    role: 'research',
+    chapter: '04',
     label: 'Research',
-    start: 0.3,
-    end: 0.46,
+    start: 0.370,
+    end: 0.495,
+    morphStart: 0.470,
+    morphEnd: 0.525,
     headline: {
       before: 'Seeing in ',
       italic: 'Three',
       after: ' Dimensions',
     },
     copy: [
-      'Replaced sparse clinical OCT interpolation with a ResUNet trained on perceptual loss to reconstruct dense retinal volumes.',
-      'A fine-tuned DINOv3 Vision Transformer isolates the RPE surface to track volumetric drusen evolution over time.',
-    ],
-  },
-  {
-    id: 'scene-4',
-    chapter: '04',
-    label: 'Trajectory',
-    start: 0.46,
-    end: 0.61,
-    headline: {
-      before: 'Engineering at ',
-      italic: 'Scale',
-    },
-    copy: [
-      'Production software delivery across Bosch, NTT DATA, and European research institutions.',
+      'ResUNet perceptual reconstruction and fine-tuned DINOv3 Vision Transformer segmentation power longitudinal volumetric drusen evolution tracking.',
+      'Research paper presented at IEEE ICASC 2026 and proposed for publication in IEEE Xplore.',
     ],
   },
   {
     id: 'scene-5',
+    role: 'systems',
     chapter: '05',
     label: 'Systems',
-    start: 0.61,
-    end: 0.75,
+    start: 0.495,
+    end: 0.620,
+    morphStart: 0.595,
+    morphEnd: 0.650,
     headline: {
       before: 'From Silicon to ',
       italic: 'Cloud',
     },
     copy: [
-      'Hardware VHDL MMX SIMD units and C++/OpenGL engines paired with Point-Quadtree spatial routing.',
-      'Event-driven AWS microservices over FastAPI, RabbitMQ, WebSockets, and a local Phi-3 support assistant.',
+      'FastAPI, PostgreSQL, RabbitMQ, WebSockets, and local Phi-3 microservices paired with MIMIC-III clinical XGBoost.',
+      'VHDL FPGA MMX SIMD datapaths, Point-Quadtree routing, and C++/OpenGL real-time engines.',
     ],
   },
   {
     id: 'scene-6',
+    role: 'onlychuds',
     chapter: '06',
+    label: 'OnlyChuds',
+    start: 0.620,
+    end: 0.755,
+    morphStart: 0.730,
+    morphEnd: 0.785,
+    headline: {
+      before: 'The OnlyChuds ',
+      italic: 'Collective',
+    },
+    copy: [
+      'Independent engineering trio with Sebastian Duica and Cosmin Tianu spanning quant trading, security simulations, and agentic AI.',
+      'Podiums include 1st & 2nd at HRT × muniQuant, 3rd at START Hack Munich, and Takt at CSEE × OpenAI.',
+    ],
+  },
+  {
+    id: 'scene-7',
+    role: 'works',
+    chapter: '07',
     label: 'Works',
-    start: 0.75,
-    end: 0.9,
+    start: 0.755,
+    end: 0.890,
+    morphStart: 0.865,
+    morphEnd: 0.922,
     headline: {
       before: 'Selected ',
       italic: 'Works',
@@ -94,22 +164,23 @@ export const SCENES: SceneConfig[] = [
     ],
   },
   {
-    id: 'scene-7',
-    chapter: '07',
+    id: 'scene-8',
+    role: 'horizon',
+    chapter: '08',
     label: 'Horizon',
-    start: 0.9,
-    end: 1.0,
+    start: 0.890,
+    end: 1.000,
     headline: {
       before: 'Recognition & ',
       italic: 'Next',
     },
     copy: [
-      'Awarded at TUM.ai EHL Finale (BMW Group) and TU Sofia, alongside international hackathons and engineering volunteering.',
+      'Podiums at HRT × muniQuant, START Hack Munich, TUM.ai BMW Finale, and TU Sofia, alongside IEEE ICASC 2026 and engineering volunteering.',
     ],
   },
 ];
 
-export const SCENE2_PILLARS: PillarCallout[] = [
+export const PILLARS: PillarCallout[] = [
   {
     index: '01',
     title: 'ML & Computer Vision',
@@ -131,56 +202,94 @@ export const SCENE2_PILLARS: PillarCallout[] = [
   {
     index: '04',
     title: 'Applied Research',
-    detail: 'TUM MSc, 3D Medical Imaging',
+    detail: 'TUM MSc · IEEE ICASC 2026 · 3D OCT',
     side: 'right',
   },
 ];
 
-export const SCENE4_MILESTONES: MilestoneCallout[] = [
+export const SCENE2_PILLARS: PillarCallout[] = PILLARS;
+
+export const TRAJECTORY_MILESTONES: MilestoneCallout[] = [
   {
     id: 'tum-msc',
-    period: 'Oct. 2026 – Present',
+    period: 'Oct. 2026 – Aug. 2028',
     organization: 'Technical University of Munich',
     role: 'MSc in Informatics',
     detail: 'Machine Learning & Data Analysis',
     side: 'left',
-    progressCenter: 0.480,
+    progressCenter: 0.258,
   },
   {
     id: 'ntt-data',
     period: 'Dec. 2025 – Jun. 2026',
     organization: 'NTT DATA Romania',
     role: 'Software Developer',
-    detail: 'Spring Boot REST APIs, Agile & Enterprise Systems',
+    detail: 'Spring Boot REST APIs · Led a team of 4 interns',
     side: 'right',
-    progressCenter: 0.514,
+    progressCenter: 0.288,
   },
   {
     id: 'bosch',
     period: 'Aug. 2025 – Oct. 2025',
     organization: 'Bosch Romania',
     role: 'Software Developer',
-    detail: '80% faster Python pipelines, Flask/SQL & Monitoring',
+    detail: '80% faster Python pipelines, Flask/SQL & dashboards',
     side: 'left',
-    progressCenter: 0.548,
+    progressCenter: 0.318,
   },
   {
     id: 'tucn-porto',
-    period: '2022 – Jul. 2026',
+    period: 'Oct. 2022 – Jul. 2026',
     organization: 'TUCN & University of Porto',
     role: 'BEng CS & Erasmus',
-    detail: 'Informatics & Computing Engineering',
+    detail: 'Computer Science, IT & Distributed Systems',
     side: 'right',
-    progressCenter: 0.586,
+    progressCenter: 0.346,
   },
 ];
 
-export const SCENE7_RECOGNITION_ITEMS: string[] = [
-  'TUM.ai EHL Finale · BMW Group (2026)',
-  'Best Project Award · TU Sofia (Nov. 2025)',
-  'Innovation Labs Accelerator (Mar. 2024)',
-  'JunctionX Budapest (Nov. 2023)',
-  'Cloudflight Coding Contest (38th & 39th)',
-  'First Tech Challenge (2018 & 2019)',
-  'ESN Cluj-Napoca & NASA Space Apps',
+export const SCENE4_MILESTONES: MilestoneCallout[] = TRAJECTORY_MILESTONES;
+
+export const ONLYCHUDS_HUD_ITEMS: OnlyChudsHudItem[] = [
+  {
+    indexLabel: '01',
+    badge: '1st HRT',
+    title: 'Aluminium Bot',
+    projectId: 'onlychuds-aluminium-trading-bot',
+    nodeIndex: 2,
+  },
+  {
+    indexLabel: '02',
+    badge: '2nd HRT',
+    title: 'Algo Arena',
+    projectId: 'onlychuds-hrt-algo-arena',
+    nodeIndex: 2,
+  },
+  {
+    indexLabel: '03',
+    badge: '3rd START',
+    title: 'Social Honeypot',
+    projectId: 'onlychuds-agentic-social-honey-pot',
+    nodeIndex: 1,
+  },
+  {
+    indexLabel: '04',
+    badge: 'OpenAI',
+    title: 'Takt Engine',
+    projectId: 'onlychuds-takt-engine',
+    nodeIndex: 0,
+  },
 ];
+
+export const RECOGNITION_ITEMS: string[] = [
+  '1st & 2nd · HRT × muniQuant (Dec. 2026)',
+  '3rd · START Hack Munich (2026)',
+  'TUM.ai EHL Finale · BMW Group (Oct. 2026)',
+  'IEEE ICASC 2026 · OCT Paper',
+  'Best Project · TU Sofia (Nov. 2025)',
+  'Innovation Labs Accelerator (Mar. 2024)',
+  'JunctionX · CCC · FTC Robotics',
+  'ESN Cluj & NASA Space Apps',
+];
+
+export const SCENE7_RECOGNITION_ITEMS: string[] = RECOGNITION_ITEMS;

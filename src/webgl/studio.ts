@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { computeTransitionEnergy, getActiveBridge } from './shaders/morphField';
+
+export { computeTransitionEnergy };
 
 export interface StudioRig {
   envMap: THREE.Texture;
@@ -6,7 +9,7 @@ export interface StudioRig {
   counterRim: THREE.DirectionalLight;
   cursorLight: THREE.PointLight;
   updatePointer(smoothX: number, smoothY: number): void;
-  updateAtmosphere(scene: THREE.Scene, progress: number): void;
+  updateAtmosphere(scene: THREE.Scene, progress: number, elapsedTime?: number): void;
   dispose(): void;
 }
 
@@ -16,12 +19,17 @@ interface AtmosphereStop {
   fogDensity: number;
 }
 
+// 8 PDF-CV chapter atmosphere progression (obsidian -> indigo -> plum -> slate-iris -> museum slate -> twilight)
 const ATMOSPHERE_STOPS: readonly AtmosphereStop[] = [
-  { progress: 0.0, color: new THREE.Color('#07070D'), fogDensity: 0.05 },
-  { progress: 0.35, color: new THREE.Color('#0E0F1F'), fogDensity: 0.056 },
-  { progress: 0.65, color: new THREE.Color('#141026'), fogDensity: 0.062 },
-  { progress: 0.85, color: new THREE.Color('#0B0B19'), fogDensity: 0.046 },
-  { progress: 1.0, color: new THREE.Color('#090912'), fogDensity: 0.022 },
+  { progress: 0.0, color: new THREE.Color('#07070D'), fogDensity: 0.05 }, // 01 Identity — void obsidian
+  { progress: 0.23, color: new THREE.Color('#0B0D1D'), fogDensity: 0.052 }, // 02 Trajectory — deep indigo-slate
+  { progress: 0.37, color: new THREE.Color('#0D0F23'), fogDensity: 0.056 }, // 03 Research OCT — midnight indigo
+  { progress: 0.5, color: new THREE.Color('#121026'), fogDensity: 0.06 }, // 04 Systems — velvet plum
+  { progress: 0.62, color: new THREE.Color('#0D0D20'), fogDensity: 0.058 }, // 05 OnlyChuds start — deep obsidian-violet
+  { progress: 0.755, color: new THREE.Color('#0D0D20'), fogDensity: 0.058 }, // 05 OnlyChuds end — deep obsidian-violet
+  { progress: 0.76, color: new THREE.Color('#0C0C1A'), fogDensity: 0.048 }, // 06 Works start — museum slate
+  { progress: 0.89, color: new THREE.Color('#0C0C1A'), fogDensity: 0.044 }, // 06 Works end — museum slate
+  { progress: 1.0, color: new THREE.Color('#090914'), fogDensity: 0.024 }, // 07–08 Horizon — twilight
 ];
 
 interface RimColorStop {
@@ -30,30 +38,95 @@ interface RimColorStop {
 }
 
 const COUNTER_RIM_STOPS: readonly RimColorStop[] = [
-  { progress: 0.0, color: new THREE.Color('#6E56CF') },
-  { progress: 0.35, color: new THREE.Color('#7F7AE8') },
-  { progress: 0.62, color: new THREE.Color('#8C77F2') },
-  { progress: 0.85, color: new THREE.Color('#7A63DF') },
-  { progress: 1.0, color: new THREE.Color('#7A63DF') },
+  { progress: 0.0, color: new THREE.Color('#6E56CF') }, // Smoked amethyst
+  { progress: 0.23, color: new THREE.Color('#746BE0') }, // Indigo-violet
+  { progress: 0.37, color: new THREE.Color('#7D78EA') }, // Midnight lavender-iris
+  { progress: 0.5, color: new THREE.Color('#7E68DE') }, // Velvet plum amethyst
+  { progress: 0.62, color: new THREE.Color('#8874F2') }, // OnlyChuds electric slate-iris
+  { progress: 0.755, color: new THREE.Color('#8874F2') }, // OnlyChuds electric slate-iris
+  { progress: 0.76, color: new THREE.Color('#7C67E3') }, // Museum slate violet
+  { progress: 0.89, color: new THREE.Color('#7A63DF') }, // Smoked violet
+  { progress: 1.0, color: new THREE.Color('#7662DA') }, // Horizon twilight iris
 ];
-
-const MORPH_CENTERS: readonly number[] = [0.295, 0.452, 0.620, 0.740, 0.905];
 
 // Pre-allocated scratch colors so per-frame atmosphere sampling allocates nothing.
 const _scratchColor = new THREE.Color();
 const _scratchRimColor = new THREE.Color();
 
-export function computeTransitionEnergy(p: number): number {
-  let sum = 0;
-  for (let i = 0; i < MORPH_CENTERS.length; i++) {
-    const d = (p - MORPH_CENTERS[i]) / 0.024;
-    sum += Math.exp(-d * d);
+function smoothstep01(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+/**
+ * Generates a feathered studio softbox texture (256x256) with a smooth Gaussian
+ * vertical spine fading cleanly to pure #000000 at all four edges.
+ * Prevents hard rectangular sticker reflections on clearcoat obsidian & glass.
+ */
+function createFeatheredSoftboxTexture(
+  width = 256,
+  height = 256
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const img = ctx.createImageData(width, height);
+    const data = img.data;
+
+    for (let y = 0; y < height; y++) {
+      const v = (y + 0.5) / height;
+      const ny = v * 2 - 1;
+      const absNy = Math.abs(ny);
+      const isEdgeY = y === 0 || y === height - 1;
+
+      const gaussY = Math.exp(-(ny * ny) / 0.52);
+      const featherY = smoothstep01((1 - absNy) / 0.18);
+      const verticalWeight = isEdgeY ? 0 : gaussY * featherY;
+
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        const isEdgeX = x === 0 || x === width - 1;
+
+        let lum = 0;
+        if (!isEdgeX && verticalWeight > 0) {
+          const u = (x + 0.5) / width;
+          const nx = u * 2 - 1;
+          const absNx = Math.abs(nx);
+
+          const gaussX = Math.exp(-(nx * nx) / 0.24);
+          const featherX = smoothstep01((1 - absNx) / 0.2);
+          lum = gaussX * featherX * verticalWeight;
+        }
+
+        const byte = Math.max(0, Math.min(255, Math.round(lum * 255)));
+        data[idx] = byte;
+        data[idx + 1] = byte;
+        data[idx + 2] = byte;
+        data[idx + 3] = 255;
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
   }
-  return Math.max(0, Math.min(1, sum));
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.name = 'StudioFeatheredSoftbox';
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function createEmissiveStrip(
   geometry: THREE.PlaneGeometry,
+  softboxTexture: THREE.CanvasTexture,
   width: number,
   height: number,
   hex: string,
@@ -61,6 +134,22 @@ function createEmissiveStrip(
 ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const material = new THREE.MeshBasicMaterial({
     color: new THREE.Color(hex).multiplyScalar(intensity),
+    map: softboxTexture,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.set(width, height, 1);
+  return mesh;
+}
+
+function createNegativeFillFlag(
+  geometry: THREE.PlaneGeometry,
+  width: number,
+  height: number
+): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  const material = new THREE.MeshBasicMaterial({
+    color: 0x030306,
     side: THREE.DoubleSide,
     toneMapped: false,
   });
@@ -72,9 +161,12 @@ function createEmissiveStrip(
 function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
   pmremTarget: THREE.WebGLRenderTarget;
   envMap: THREE.Texture;
+  softboxTexture: THREE.CanvasTexture;
 } {
   const studioScene = new THREE.Scene();
   studioScene.background = new THREE.Color('#07070D');
+
+  const softboxTexture = createFeatheredSoftboxTexture(256, 256);
 
   const disposableGeometries: THREE.BufferGeometry[] = [];
   const disposableMaterials: THREE.Material[] = [];
@@ -92,7 +184,7 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
 
   // Subtle dark slate architectural ribs along side walls to break flat reflections.
   const ribGeo = new THREE.BoxGeometry(0.45, 14, 18);
-  const ribMat = new THREE.MeshBasicMaterial({ color: 0x0b0b17 });
+  const ribMat = new THREE.MeshBasicMaterial({ color: 0x090913 });
   disposableGeometries.push(ribGeo);
   disposableMaterials.push(ribMat);
 
@@ -104,7 +196,7 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
   rightWallRib.position.set(11.2, 0, 0);
   studioScene.add(rightWallRib);
 
-  // Single unit PlaneGeometry shared across all emissive softbox strips via mesh.scale.
+  // Single unit PlaneGeometry shared across all softbox strips and negative-fill flags.
   const stripGeo = new THREE.PlaneGeometry(1, 1);
   disposableGeometries.push(stripGeo);
 
@@ -114,61 +206,99 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
     hex: string,
     intensity: number
   ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> => {
-    const strip = createEmissiveStrip(stripGeo, width, height, hex, intensity);
+    const strip = createEmissiveStrip(
+      stripGeo,
+      softboxTexture,
+      width,
+      height,
+      hex,
+      intensity
+    );
     studioScene.add(strip);
     disposableMaterials.push(strip.material);
     return strip;
   };
 
-  // 1. Overhead cool mist pearl strip (#ECEAF4, modest HDR intensity 3.2).
-  const overheadStrip = addStrip(14, 3.2, '#ECEAF4', 3.2);
-  overheadStrip.position.set(0, 7.2, -1.0);
+  const addNegativeFill = (
+    width: number,
+    height: number
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> => {
+    const flag = createNegativeFillFlag(stripGeo, width, height);
+    studioScene.add(flag);
+    disposableMaterials.push(flag.material);
+    return flag;
+  };
+
+  // 1. Razor-thin high-back Cool Mist Pearl rim strip for crisp architectural top silhouettes.
+  const backRimStrip = addStrip(14, 0.75, '#ECEAF4', 4.4);
+  backRimStrip.position.set(0, 6.2, -7.8);
+  backRimStrip.lookAt(0, 0, 0);
+
+  // 2. Overhead cool mist pearl feathered strip (#ECEAF4).
+  const overheadStrip = addStrip(12.5, 2.4, '#ECEAF4', 2.4);
+  overheadStrip.position.set(0, 7.2, -0.6);
   overheadStrip.rotation.x = Math.PI / 2;
 
-  // 2. Left smoked amethyst vertical strip (#6E56CF, intensity 2.8).
-  const leftAmethystStrip = addStrip(3.2, 10.5, '#6E56CF', 2.8);
-  leftAmethystStrip.position.set(-9.2, 1.0, -1.6);
+  // 3. Left smoked amethyst vertical strip (#6E56CF).
+  const leftAmethystStrip = addStrip(3.0, 10.5, '#6E56CF', 2.75);
+  leftAmethystStrip.position.set(-9.4, 1.0, -2.0);
   leftAmethystStrip.rotation.y = Math.PI / 2.2;
 
-  // 3. Right soft violet-silver rim strip (#C4B5FD, intensity 3.6).
-  const rightRimStrip = addStrip(2.8, 11.0, '#C4B5FD', 3.6);
-  rightRimStrip.position.set(9.2, 1.6, -2.4);
+  // 4. Right soft violet-silver rim strip (#C4B5FD).
+  const rightRimStrip = addStrip(2.8, 11.0, '#C4B5FD', 3.5);
+  rightRimStrip.position.set(9.4, 1.6, -2.6);
   rightRimStrip.rotation.y = -Math.PI / 2.3;
 
-  // 4. Broad front-quarter studio bounce/diffuser panels so metallic obsidian faces
-  //    reflect sculptural obsidian-indigo gradients instead of black void.
-  const frontLeftDiffuser = addStrip(10.5, 11.5, '#3f3a70', 2.7);
-  frontLeftDiffuser.position.set(-7.2, 0.8, 8.6);
-  frontLeftDiffuser.lookAt(0, 0.4, 0);
+  // 5. Watch-studio narrow front left/right diffusers (width 3.6, intensity 1.75–2.0)
+  //    flanking outside the ±42° matte black negative-fill flags so obsidian stays deep.
+  const frontLeftDiffuser = addStrip(3.6, 10.5, '#463F7A', 1.8);
+  frontLeftDiffuser.position.set(-8.9, 1.1, 3.6);
+  frontLeftDiffuser.lookAt(0, 0.3, 0);
 
-  const frontRightDiffuser = addStrip(10.5, 11.5, '#4b457d', 2.8);
-  frontRightDiffuser.position.set(7.2, 1.0, 8.6);
-  frontRightDiffuser.lookAt(0, 0.4, 0);
+  const frontRightDiffuser = addStrip(3.6, 10.5, '#524B8A', 1.95);
+  frontRightDiffuser.position.set(8.9, 1.2, 3.6);
+  frontRightDiffuser.lookAt(0, 0.3, 0);
 
-  // Subtle oblique silver-lavender softbox for bevel sheen gradients.
-  const obliqueSoftbox = addStrip(5.0, 6.5, '#9d9ab5', 1.5);
-  obliqueSoftbox.position.set(4.5, 2.2, 8.5);
+  // 6. Two matte black negative-fill flags (#030306, 5.5x11) at ±42° front-quarter
+  //    carving crisp dark-to-bright bevel roll-off between diffusers and center sheen.
+  const flagAzimuth = (42 * Math.PI) / 180;
+  const flagRadius = 7.4;
+  const flagX = Math.sin(flagAzimuth) * flagRadius;
+  const flagZ = Math.cos(flagAzimuth) * flagRadius;
+
+  const leftNegativeFill = addNegativeFill(5.5, 11);
+  leftNegativeFill.position.set(-flagX, 0.2, flagZ);
+  leftNegativeFill.lookAt(0, 0.2, 0);
+
+  const rightNegativeFill = addNegativeFill(5.5, 11);
+  rightNegativeFill.position.set(flagX, 0.2, flagZ);
+  rightNegativeFill.lookAt(0, 0.2, 0);
+
+  // 7. Restrained oblique silver-lavender softbox for bevel sheen gradients (clear of ±42° flags).
+  const obliqueSoftbox = addStrip(3.6, 7.2, '#9D9AB5', 1.55);
+  obliqueSoftbox.position.set(1.6, 2.8, 9.6);
   obliqueSoftbox.lookAt(0, 0, 0);
 
-  // 5. Consolidated cool indigo / silver-lavender fill softbox (replaces dynamic fillLight).
-  const coolIndigoFillStrip = addStrip(7.5, 6.2, '#9a96c4', 1.95);
-  coolIndigoFillStrip.position.set(-3.2, 3.2, 8.8);
+  // 8. Cool indigo / silver-lavender fill softbox tucked near center-left axis.
+  const coolIndigoFillStrip = addStrip(3.8, 5.8, '#9A96C4', 1.75);
+  coolIndigoFillStrip.position.set(-1.9, 3.2, 9.4);
   coolIndigoFillStrip.lookAt(0, 0, 0);
 
-  // 6. Consolidated soft lower smoked-amethyst rim kicker (replaces dynamic lowerRim).
-  const lowerRimStrip = addStrip(8.5, 4.2, '#6E56CF', 2.1);
-  lowerRimStrip.position.set(2.4, -5.8, 6.4);
+  // 9. Soft lower smoked-amethyst rim kicker.
+  const lowerRimStrip = addStrip(7.6, 3.0, '#6E56CF', 1.9);
+  lowerRimStrip.position.set(2.2, -5.8, 6.4);
   lowerRimStrip.lookAt(0, 0, 0);
 
-  // 7. Lower deep midnight indigo bounce plane (#18142C) providing diffuse hemisphere floor return.
-  const lowerBounce = addStrip(16, 16, '#18142C', 1.35);
+  // 10. Lower deep midnight indigo bounce plane (#18142C) for subtle hemisphere floor return.
+  const lowerBounce = addStrip(16, 16, '#18142C', 1.0);
   lowerBounce.position.set(0, -6.8, 0);
   lowerBounce.rotation.x = -Math.PI / 2;
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const pmremTarget = pmremGenerator.fromScene(studioScene, 0.035);
 
-  // Immediately dispose temporary studio scene resources and generator.
+  // Dispose temporary studio scene geometry/materials and generator immediately.
+  // Keep softboxTexture tracked and disposed in rig.dispose().
   for (const geometry of disposableGeometries) {
     geometry.dispose();
   }
@@ -177,7 +307,7 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): {
   }
   pmremGenerator.dispose();
 
-  return { pmremTarget, envMap: pmremTarget.texture };
+  return { pmremTarget, envMap: pmremTarget.texture, softboxTexture };
 }
 
 function sampleAtmosphere(
@@ -229,10 +359,9 @@ export function createStudioRig(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene
 ): StudioRig {
-  const { pmremTarget, envMap } = buildStudioEnvironment(renderer);
+  const { pmremTarget, envMap, softboxTexture } = buildStudioEnvironment(renderer);
 
   scene.environment = envMap;
-  // Slightly lifted to preserve diffuse hemisphere irradiance from consolidated PMREM strips.
   scene.environmentIntensity = 1.25;
 
   const initialBg = new THREE.Color('#07070D');
@@ -240,25 +369,16 @@ export function createStudioRig(
   scene.background = initialBg;
   scene.fog = initialFog;
 
-  // Key rim directional light from high rear-right casting tight soft shadows.
+  // Key rim directional light from high rear-right. Shadows disabled (zero meshes cast shadows).
   const keyRim = new THREE.DirectionalLight(0xd8ceff, 2.4);
   keyRim.position.set(5, 6, -4);
-  keyRim.castShadow = true;
-  keyRim.shadow.mapSize.set(1024, 1024);
-  keyRim.shadow.camera.near = 1;
-  keyRim.shadow.camera.far = 20;
-  keyRim.shadow.camera.left = -4;
-  keyRim.shadow.camera.right = 4;
-  keyRim.shadow.camera.top = 4;
-  keyRim.shadow.camera.bottom = -4;
-  keyRim.shadow.bias = -0.0005;
-  keyRim.shadow.normalBias = 0.02;
-  keyRim.shadow.camera.updateProjectionMatrix();
+  keyRim.castShadow = false;
   scene.add(keyRim);
 
   // Smoked amethyst counter-rim from left-rear.
   const counterRim = new THREE.DirectionalLight(0x6e56cf, 2.25);
   counterRim.position.set(-6, 2.5, -3.5);
+  counterRim.castShadow = false;
   scene.add(counterRim);
 
   // Interactive soft violet-silver cursor light offset from optical axis for delicate rim shimmer.
@@ -285,17 +405,24 @@ export function createStudioRig(
   };
 
   let lastAtmosphereP = Number.NaN;
+  let lastAtmosphereTime = Number.NaN;
   let lastBgHex = -1;
   let lastAtmosphereScene: THREE.Scene | null = null;
 
-  const updateAtmosphere = (targetScene: THREE.Scene, progress: number): void => {
+  const updateAtmosphere = (
+    targetScene: THREE.Scene,
+    progress: number,
+    elapsedTime = 0
+  ): void => {
     const safeProgress = Number.isFinite(progress)
       ? Math.max(0, Math.min(1, progress))
       : 0;
+    const safeTime = Number.isFinite(elapsedTime) ? elapsedTime : 0;
 
     if (
       targetScene === lastAtmosphereScene &&
-      Math.abs(safeProgress - lastAtmosphereP) < 1e-4
+      Math.abs(safeProgress - lastAtmosphereP) < 1e-4 &&
+      Math.abs(safeTime - lastAtmosphereTime) < 1e-3
     ) {
       return;
     }
@@ -305,9 +432,12 @@ export function createStudioRig(
       lastAtmosphereScene = targetScene;
     }
     lastAtmosphereP = safeProgress;
+    lastAtmosphereTime = safeTime;
 
     const baseDensity = sampleAtmosphere(safeProgress, _scratchColor);
     const energy = computeTransitionEnergy(safeProgress);
+    const activeBridge = getActiveBridge(safeProgress);
+    const bridgeT = activeBridge ? activeBridge.localT : 0;
     const density = baseDensity + energy * 0.012;
     const nextHex = _scratchColor.getHex();
 
@@ -331,23 +461,40 @@ export function createStudioRig(
       targetScene.fog = initialFog;
     }
 
-    keyRim.intensity = 2.4 + energy * 0.35;
-    counterRim.intensity = 2.25 + energy * 0.45;
+    // Transition-locked softbox & rim intensity pulses for tumbling PBR shard highlights.
+    keyRim.intensity = 2.4 + energy * 1.2;
+    counterRim.intensity = 2.25 + energy * 1.15;
+    targetScene.environmentIntensity = 1.25 + energy * 0.33;
+    cursorLight.intensity = 1.5 + energy * 0.8;
+
     sampleRimColor(safeProgress, _scratchRimColor);
     counterRim.color.copy(_scratchRimColor);
 
-    // Deterministic, allocation-free rim-light orbital sweeps so metallic bevels
-    // and smoked glass catch smoothly travelling reflections across transitions.
+    // Counter-sweeping azimuth offset locked to active morph bridge phase.
     const orbit = safeProgress * Math.PI * 1.4;
+    const sweepOffset = Math.sin(bridgeT * Math.PI * 2) * energy * 1.15;
+    const idleBreathY = Math.sin(safeTime * 0.65) * 0.08;
+
+    const baseKeyX = 5.0 * Math.cos(orbit * 0.25) + 1.8 * Math.sin(orbit * 0.5);
+    const baseKeyY = 6.0 - Math.sin(orbit) * 0.85 + idleBreathY;
+    const baseKeyZ = -4.0 + Math.sin(orbit * 0.35) * 1.1;
+    const keyCos = Math.cos(sweepOffset);
+    const keySin = Math.sin(sweepOffset);
     keyRim.position.set(
-      5.0 * Math.cos(orbit * 0.25) + 1.8 * Math.sin(orbit * 0.5),
-      6.0 - Math.sin(orbit) * 0.85,
-      -4.0 + Math.sin(orbit * 0.35) * 1.1
+      baseKeyX * keyCos - baseKeyZ * keySin,
+      baseKeyY,
+      baseKeyX * keySin + baseKeyZ * keyCos
     );
+
+    const baseCounterX = -6.0 * Math.cos(orbit * 0.22) - 1.2 * Math.sin(orbit * 0.45);
+    const baseCounterY = 2.5 + Math.cos(orbit * 0.7) * 0.75 - idleBreathY;
+    const baseCounterZ = -3.5 - Math.cos(orbit * 0.3) * 0.9;
+    const counterCos = Math.cos(-sweepOffset);
+    const counterSin = Math.sin(-sweepOffset);
     counterRim.position.set(
-      -6.0 * Math.cos(orbit * 0.22) - 1.2 * Math.sin(orbit * 0.45),
-      2.5 + Math.cos(orbit * 0.7) * 0.75,
-      -3.5 - Math.cos(orbit * 0.3) * 0.9
+      baseCounterX * counterCos - baseCounterZ * counterSin,
+      baseCounterY,
+      baseCounterX * counterSin + baseCounterZ * counterCos
     );
 
     lastBgHex = nextHex;
@@ -364,6 +511,7 @@ export function createStudioRig(
       light.dispose();
     }
 
+    softboxTexture.dispose();
     // Disposing pmremTarget also disposes pmremTarget.texture (envMap).
     pmremTarget.dispose();
   };

@@ -4,35 +4,39 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {
+  GALLERY_INTERACTION_MAX_P,
+  GALLERY_INTERACTION_MIN_P,
+  ONLYCHUDS_INTERACTION_MAX_P,
+  ONLYCHUDS_INTERACTION_MIN_P,
+  SEGMENT_ENDS,
+} from '../data/scenes';
 import { createChronometerRingAssembly } from './scenes/ChronometerRingAssembly';
 import { createGalleryColumnAssembly } from './scenes/GalleryColumnAssembly';
 import { createHorizonAssembly } from './scenes/HorizonAssembly';
 import { createMonolithAssembly } from './scenes/MonolithAssembly';
 import { createOctVolumeAssembly } from './scenes/OctVolumeAssembly';
+import { createOnlyChudsCoreAssembly } from './scenes/OnlyChudsCoreAssembly';
 import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
-import {
-  createTransitionBridgeAssembly,
-  type TransitionBridgeController,
-} from './scenes/TransitionBridgeAssembly';
+import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
+import { computeTransitionEnergy, getActiveBridge } from './shaders/morphField';
 import { createTransitionPostPass } from './shaders/TransitionPostPass';
 import { createStudioRig, type StudioRig } from './studio';
 import { createStudioTextures } from './textures';
 import type {
   FilmEngineCallbacks,
   InteractiveGalleryAssembly,
+  InteractiveOnlyChudsAssembly,
   PointerState,
   SceneAssembly,
   StudioTextures,
+  TransitionBridgeController,
 } from './types';
 
-const INTERACTION_MIN_P = 0.76;
-const INTERACTION_MAX_P = 0.91;
 const QUALITY_WINDOW_FRAMES = 45;
 const QUALITY_THRESHOLD_MS = 30;
-const BLEND_HALF_WINDOW = 0.042;
-const SEGMENT_ENDS = [0.3, 0.46, 0.61, 0.75, 0.9, 1.01] as const;
-const TRANSITION_CENTERS = [0.295, 0.452, 0.620, 0.740, 0.905] as const;
-const TRANSITION_WIDTH = 0.024;
+const BLEND_HALF_WINDOW = 0.032;
+const SPRING_OMEGA = 16.0;
 
 interface CameraPose {
   x: number;
@@ -48,22 +52,17 @@ function clamp01(value: number): number {
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
+  const span = edge1 - edge0;
+  if (span === 0) return x >= edge1 ? 1 : 0;
+  const t = clamp01((x - edge0) / span);
   return t * t * (3 - 2 * t);
 }
 
 function smootherstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
+  const span = edge1 - edge0;
+  if (span === 0) return x >= edge1 ? 1 : 0;
+  const t = clamp01((x - edge0) / span);
   return t * t * t * (t * (t * 6 - 15) + 10);
-}
-
-function computeTransitionEnergy(p: number): number {
-  let energy = 0;
-  for (let i = 0; i < TRANSITION_CENTERS.length; i++) {
-    const d = (p - TRANSITION_CENTERS[i]) / TRANSITION_WIDTH;
-    energy += Math.exp(-d * d);
-  }
-  return clamp01(energy);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -84,6 +83,17 @@ function lerpPoseInPlace(
   out.lookZ = lerp(a.lookZ, b.lookZ, t);
 }
 
+/**
+ * Evaluates camera framing for the 7 persistent hero assemblies aligned to
+ * SEGMENT_ENDS = [0.230, 0.370, 0.495, 0.620, 0.755, 0.890, 1.01]:
+ *   0: Monolith (Ch. 01–02)
+ *   1: Chronometer (Ch. 03)
+ *   2: OctVolume (Ch. 04)
+ *   3: Silicon (Ch. 05)
+ *   4: OnlyChuds (Ch. 06)
+ *   5: Gallery (Ch. 07)
+ *   6: Horizon (Ch. 08)
+ */
 function evalSegmentPose(
   segmentIndex: number,
   p: number,
@@ -93,7 +103,8 @@ function evalSegmentPose(
 ): void {
   switch (segmentIndex) {
     case 0: {
-      const t = smootherstep(0.08, 0.24, p);
+      // Monolith Ch. 01–02 (0.000–0.230) — dramatic hero framing
+      const t = smootherstep(0.06, 0.21, p);
       if (isMobile) {
         out.x = 0;
         out.y = lerp(0.15, 0.28, t) + Math.sin(elapsedTime * 0.45) * 0.02;
@@ -109,17 +120,8 @@ function evalSegmentPose(
       return;
     }
     case 1: {
-      const t = smoothstep(0.3, 0.46, p);
-      out.x = lerp(-0.6, 0.5, t);
-      out.y = isMobile ? lerp(0.45, 0.72, t) : lerp(-0.35, 0.25, t);
-      out.z = isMobile ? lerp(6.7, 6.3, t) : lerp(6.2, 5.85, t);
-      out.lookX = isMobile ? 0 : -0.1;
-      out.lookY = isMobile ? -0.16 : 0.04;
-      out.lookZ = 0;
-      return;
-    }
-    case 2: {
-      const t = smoothstep(0.46, 0.61, p);
+      // Chronometer Ch. 03 (0.230–0.370) — centered horology framing
+      const t = smoothstep(SEGMENT_ENDS[0], SEGMENT_ENDS[1], p);
       out.x = 0;
       out.y = 0.05;
       out.z = isMobile ? lerp(8.4, 8.1, t) : lerp(7.25, 7.05, t);
@@ -128,18 +130,42 @@ function evalSegmentPose(
       out.lookZ = 0;
       return;
     }
+    case 2: {
+      // OctVolume Ch. 04 (0.370–0.495) — oblique retinal sweep
+      const t = smoothstep(SEGMENT_ENDS[1], SEGMENT_ENDS[2], p);
+      out.x = lerp(-0.55, 0.48, t);
+      out.y = isMobile ? lerp(0.45, 0.72, t) : lerp(-0.28, 0.25, t);
+      out.z = isMobile ? lerp(6.7, 6.3, t) : lerp(6.2, 5.85, t);
+      out.lookX = isMobile ? 0 : -0.1;
+      out.lookY = isMobile ? -0.16 : 0.04;
+      out.lookZ = 0;
+      return;
+    }
     case 3: {
-      const t = smoothstep(0.61, 0.75, p);
+      // Silicon Ch. 05 (0.495–0.620) — elevated wafer view
+      const t = smoothstep(SEGMENT_ENDS[2], SEGMENT_ENDS[3], p);
       out.x = isMobile ? lerp(0.24, -0.18, t) : 0.0;
-      out.y = isMobile ? 2.15 : 2.25;
-      out.z = isMobile ? 9.5 : 7.3;
-      out.lookX = isMobile ? 0 : -0.58;
-      out.lookY = isMobile ? -0.42 : -0.22;
+      out.y = isMobile ? 2.10 : 2.18;
+      out.z = isMobile ? 9.5 : 7.35;
+      out.lookX = isMobile ? 0 : -0.52;
+      out.lookY = isMobile ? -0.40 : -0.20;
       out.lookZ = 0;
       return;
     }
     case 4: {
-      const t = smoothstep(0.75, 0.9, p);
+      // OnlyChuds Ch. 06 (0.620–0.755) — sculpted triad hero
+      const t = smoothstep(SEGMENT_ENDS[3], SEGMENT_ENDS[4], p);
+      out.x = 0.0;
+      out.y = isMobile ? 0.18 : lerp(0.08, 0.16, t);
+      out.z = isMobile ? 7.6 : lerp(6.85, 6.55, t);
+      out.lookX = isMobile ? 0 : 0.14;
+      out.lookY = isMobile ? 0.12 : 0.02;
+      out.lookZ = 0;
+      return;
+    }
+    case 5: {
+      // Gallery Ch. 07 (0.755–0.890) — spiral rotunda unfurl into concave frieze
+      const t = smoothstep(SEGMENT_ENDS[4], SEGMENT_ENDS[5], p);
       const spiral = Math.sin((1 - t) * Math.PI * 0.5) * 0.45;
       out.x = spiral;
       out.y = lerp(-0.12, 0.22, t);
@@ -150,7 +176,8 @@ function evalSegmentPose(
       return;
     }
     default: {
-      const t = smoothstep(0.9, 1.0, p);
+      // Horizon Ch. 08 (0.890–1.000) — twilight descent
+      const t = smoothstep(SEGMENT_ENDS[5], 1.0, p);
       out.x = 0;
       out.y = isMobile ? 1.55 : lerp(1.05, 0.62, t);
       out.z = isMobile ? 7.5 : lerp(6.0, 5.4, t);
@@ -191,6 +218,7 @@ export class FilmEngine {
   };
 
   private renderer: THREE.WebGLRenderer | null = null;
+  private renderTarget: THREE.WebGLRenderTarget | null = null;
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
@@ -202,12 +230,17 @@ export class FilmEngine {
   private assemblies: SceneAssembly[] = [];
   private sceneAssemblies: SceneAssembly[] = [];
   private bridgeAssembly: TransitionBridgeController | null = null;
-  private capturedIsMobile: boolean | null = null;
+  private onlyChudsAssembly: InteractiveOnlyChudsAssembly | null = null;
   private galleryAssembly: InteractiveGalleryAssembly | null = null;
+  private capturedIsMobile: boolean | null = null;
   private interactiveMeshes: THREE.Object3D[] = [];
 
   private progress = 0;
-  private lastAtmosphereProgress = -1;
+  private targetProgress = 0;
+  private progressVelocity = 0;
+  private scrollVelocity = 0;
+  private lastReportedProgress = -1;
+  private lastReportedVelocity = -1;
   private elapsedTime = 0;
   private lastTimestamp = 0;
   private rafId = 0;
@@ -234,6 +267,7 @@ export class FilmEngine {
   private pointerHoveredIndex = -1;
   private pointerHoveredProjectId: string | null = null;
   private uiHoveredIndex = -1;
+  private onlyChudsHoveredIndex = -1;
 
   private readonly currentPose: CameraPose = {
     x: 0,
@@ -260,7 +294,12 @@ export class FilmEngine {
 
   private readonly handleCanvasClick = (event: MouseEvent): void => {
     if (this.disposed || !this.galleryAssembly) return;
-    if (this.progress < INTERACTION_MIN_P || this.progress > INTERACTION_MAX_P) return;
+    if (
+      this.progress < GALLERY_INTERACTION_MIN_P ||
+      this.progress > GALLERY_INTERACTION_MAX_P
+    ) {
+      return;
+    }
 
     const hit = this.pickGalleryPanelAtClient(event.clientX, event.clientY);
     if (hit) {
@@ -284,7 +323,7 @@ export class FilmEngine {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    this.camera.position.set(0, this.isMobile ? 0.15 : 0.16, this.isMobile ? 6.4 : 6.0);
+    this.camera.position.set(0, this.isMobile ? 0.15 : 0.12, this.isMobile ? 6.4 : 6.85);
     this.camera.lookAt(0, 0, 0);
   }
 
@@ -296,7 +335,7 @@ export class FilmEngine {
     this.isMobile = window.innerWidth < 768;
     const initialPixelRatio = this.computeTargetDpr();
 
-    // 15% Renderer (antialias disabled since EffectComposer renders offscreen)
+    // 15% Renderer (antialias disabled since EffectComposer handles MSAA offscreen)
     THREE.ColorManagement.enabled = true;
     const renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -309,8 +348,7 @@ export class FilmEngine {
     renderer.toneMappingExposure = 1.12;
     renderer.setPixelRatio(initialPixelRatio);
     renderer.setSize(width, height, false);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
     this.renderer = renderer;
 
     this.callbacks.onLoadProgress?.(15, 'Renderer');
@@ -329,29 +367,74 @@ export class FilmEngine {
     await yieldToPaint();
     if (this.disposed) return;
 
-    // 85% 3D Assemblies
+    // 85% 3D Assemblies in exact PDF-CV chapter order
     const monolith = createMonolithAssembly(this.textures);
-    const octVolume = createOctVolumeAssembly(this.textures);
     const chronometer = createChronometerRingAssembly(this.textures);
+    const octVolume = createOctVolumeAssembly(this.textures);
     const silicon = createSiliconCircuitAssembly(this.textures);
+    const onlyChuds = createOnlyChudsCoreAssembly(this.textures);
     const gallery = createGalleryColumnAssembly(this.textures);
     const horizon = createHorizonAssembly(this.textures);
     const bridge = createTransitionBridgeAssembly(this.textures);
 
+    this.onlyChudsAssembly = onlyChuds;
     this.galleryAssembly = gallery;
     this.interactiveMeshes = gallery.getInteractiveMeshes();
-    this.sceneAssemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon];
+    this.sceneAssemblies = [
+      monolith,
+      chronometer,
+      octVolume,
+      silicon,
+      onlyChuds,
+      gallery,
+      horizon,
+    ];
     this.bridgeAssembly = bridge;
-    this.assemblies = [monolith, octVolume, chronometer, silicon, gallery, horizon, bridge];
+    this.assemblies = [
+      monolith,
+      chronometer,
+      octVolume,
+      silicon,
+      onlyChuds,
+      gallery,
+      horizon,
+      bridge,
+    ];
     for (let i = 0; i < this.assemblies.length; i++) {
       this.scene.add(this.assemblies[i].group);
     }
 
-    // Post-processing pipeline with half-resolution UnrealBloomPass
-    const composer = new EffectComposer(renderer);
+    // True HDR HalfFloat + WebGL2 MSAA EffectComposer with safe fallback
+    const rtWidth = Math.max(1, Math.floor(width * initialPixelRatio));
+    const rtHeight = Math.max(1, Math.floor(height * initialPixelRatio));
+    let composer: EffectComposer;
+    try {
+      const gl = renderer.getContext();
+      const hasFloatRT = renderer.capabilities.isWebGL2
+        ? renderer.extensions.has('EXT_color_buffer_float')
+        : renderer.extensions.has('EXT_color_buffer_half_float');
+      const maxSamples = renderer.capabilities.isWebGL2
+        ? Number(gl.getParameter((gl as WebGL2RenderingContext).MAX_SAMPLES)) || 0
+        : 0;
+      const rtType = hasFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      const rtSamples =
+        renderer.capabilities.isWebGL2 && !this.isMobile && hasFloatRT
+          ? Math.min(4, maxSamples)
+          : 0;
+      const renderTarget = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
+        type: rtType,
+        samples: rtSamples,
+      });
+      composer = new EffectComposer(renderer, renderTarget);
+      this.renderTarget = renderTarget;
+    } catch {
+      this.renderTarget = null;
+      composer = new EffectComposer(renderer);
+    }
+
     const renderPass = new RenderPass(this.scene, this.camera);
-    const initialHalfW = Math.max(1, Math.floor(width * initialPixelRatio * 0.5));
-    const initialHalfH = Math.max(1, Math.floor(height * initialPixelRatio * 0.5));
+    const initialHalfW = Math.max(1, Math.floor(rtWidth * 0.5));
+    const initialHalfH = Math.max(1, Math.floor(rtHeight * 0.5));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(initialHalfW, initialHalfH),
       0.24,
@@ -393,8 +476,7 @@ export class FilmEngine {
     this.prewarmTexturesAndShaders(renderer);
 
     this.updateCamera(this.progress, this.isMobile);
-    this.studioRig.updateAtmosphere(this.scene, this.progress);
-    this.lastAtmosphereProgress = this.progress;
+    this.studioRig.updateAtmosphere(this.scene, this.progress, this.elapsedTime);
     for (let i = 0; i < this.assemblies.length; i++) {
       this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
     }
@@ -410,17 +492,31 @@ export class FilmEngine {
   }
 
   setProgress(p: number): void {
+    this.setTargetProgress(p, true);
+  }
+
+  setTargetProgress(p: number, immediate = false): void {
     const next = clamp01(Number.isFinite(p) ? p : 0);
-    if (next !== this.progress) {
+    this.targetProgress = next;
+
+    if (immediate) {
+      const prev = this.progress;
       this.progress = next;
+      this.progressVelocity = 0;
+      this.scrollVelocity = 0;
       this.renderNeeded = true;
+      this.syncHoverWindows(prev, next);
+      this.lastReportedProgress = this.progress;
+      this.lastReportedVelocity = 0;
+      this.callbacks.onProgressUpdate?.(this.progress, 0);
+      return;
     }
 
-    if (next < INTERACTION_MIN_P || next > INTERACTION_MAX_P) {
-      this.hoverRaycastPending = false;
-      this.clearPointerHover();
-    } else if (this.pointer.active) {
-      this.hoverRaycastPending = true;
+    if (
+      Math.abs(next - this.progress) > 1e-5 ||
+      Math.abs(this.progressVelocity) > 1e-4
+    ) {
+      this.renderNeeded = true;
     }
   }
 
@@ -446,7 +542,11 @@ export class FilmEngine {
       return;
     }
 
-    if (changed && this.progress >= INTERACTION_MIN_P && this.progress <= INTERACTION_MAX_P) {
+    if (
+      changed &&
+      this.progress >= GALLERY_INTERACTION_MIN_P &&
+      this.progress <= GALLERY_INTERACTION_MAX_P
+    ) {
       this.hoverRaycastPending = true;
     }
   }
@@ -457,6 +557,13 @@ export class FilmEngine {
     if (!this.galleryAssembly) return;
     const effectiveIndex = index >= 0 ? index : this.pointerHoveredIndex;
     this.galleryAssembly.setHoveredIndex(effectiveIndex);
+  }
+
+  setHoveredOnlyChudsNode(index: number): void {
+    this.onlyChudsHoveredIndex = index;
+    this.renderNeeded = true;
+    if (!this.onlyChudsAssembly) return;
+    this.onlyChudsAssembly.setHoveredNode(index);
   }
 
   resize(): void {
@@ -495,6 +602,9 @@ export class FilmEngine {
 
     if (this.initialized && this.bridgeAssembly && this.capturedIsMobile !== this.isMobile) {
       this.bridgeAssembly.captureKeyframes(this.sceneAssemblies, this.isMobile);
+      for (let i = 0; i < this.assemblies.length; i++) {
+        this.assemblies[i].update(this.progress, this.elapsedTime, this.pointer, this.isMobile);
+      }
       this.capturedIsMobile = this.isMobile;
     }
 
@@ -507,6 +617,26 @@ export class FilmEngine {
       if (this.rafId !== 0) {
         window.cancelAnimationFrame(this.rafId);
         this.rafId = 0;
+      }
+      const prevProgress = this.progress;
+      const changed =
+        this.progress !== this.targetProgress ||
+        this.progressVelocity !== 0 ||
+        this.scrollVelocity !== 0;
+      this.progress = this.targetProgress;
+      this.progressVelocity = 0;
+      this.scrollVelocity = 0;
+      if (changed) {
+        this.syncHoverWindows(prevProgress, this.progress);
+        this.renderNeeded = true;
+        if (
+          Math.abs(this.progress - this.lastReportedProgress) > 1e-6 ||
+          Math.abs(this.scrollVelocity - this.lastReportedVelocity) > 1e-4
+        ) {
+          this.lastReportedProgress = this.progress;
+          this.lastReportedVelocity = 0;
+          this.callbacks.onProgressUpdate?.(this.progress, 0);
+        }
       }
       return;
     }
@@ -542,9 +672,10 @@ export class FilmEngine {
     this.assemblies = [];
     this.sceneAssemblies = [];
     this.bridgeAssembly = null;
+    this.onlyChudsAssembly = null;
+    this.galleryAssembly = null;
     this.capturedIsMobile = null;
     this.interactiveMeshes = [];
-    this.galleryAssembly = null;
 
     this.studioRig?.dispose();
     this.studioRig = null;
@@ -556,15 +687,37 @@ export class FilmEngine {
     this.bloomPass?.dispose();
     this.transitionPostPass?.dispose();
     this.outputPass?.dispose();
+    this.renderTarget?.dispose();
     this.composer?.dispose();
     this.renderPass = null;
     this.bloomPass = null;
     this.transitionPostPass = null;
     this.outputPass = null;
+    this.renderTarget = null;
     this.composer = null;
 
     this.renderer?.dispose();
     this.renderer = null;
+  }
+
+  private syncHoverWindows(prevP: number, nextP: number): void {
+    const inGallery =
+      nextP >= GALLERY_INTERACTION_MIN_P && nextP <= GALLERY_INTERACTION_MAX_P;
+    if (!inGallery) {
+      this.hoverRaycastPending = false;
+      this.clearPointerHover();
+    } else if (this.pointer.active && prevP !== nextP) {
+      this.hoverRaycastPending = true;
+    }
+
+    const wasInOnlyChuds =
+      prevP >= ONLYCHUDS_INTERACTION_MIN_P && prevP <= ONLYCHUDS_INTERACTION_MAX_P;
+    const isInOnlyChuds =
+      nextP >= ONLYCHUDS_INTERACTION_MIN_P && nextP <= ONLYCHUDS_INTERACTION_MAX_P;
+    if (wasInOnlyChuds && !isInOnlyChuds && this.onlyChudsHoveredIndex !== -1) {
+      this.onlyChudsHoveredIndex = -1;
+      this.onlyChudsAssembly?.setHoveredNode(-1);
+    }
   }
 
   private computeTargetDpr(): number {
@@ -605,7 +758,7 @@ export class FilmEngine {
 
     try {
       this.updateCamera(this.progress, this.isMobile);
-      this.studioRig?.updateAtmosphere(this.scene, this.progress);
+      this.studioRig?.updateAtmosphere(this.scene, this.progress, 0);
       renderer.compile(this.scene, this.camera);
       if (this.composer) {
         this.composer.render();
@@ -618,6 +771,9 @@ export class FilmEngine {
       }
       for (let i = 0; i < savedVisibility.length; i++) {
         savedVisibility[i].node.visible = savedVisibility[i].visible;
+      }
+      for (let i = 0; i < this.assemblies.length; i++) {
+        this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
       }
     }
   }
@@ -678,7 +834,7 @@ export class FilmEngine {
 
     if (this.frameRingCount >= QUALITY_WINDOW_FRAMES && avgMs > QUALITY_THRESHOLD_MS) {
       if (this.qualityTier === 0) {
-        // Tier 1: disable UnrealBloomPass first before touching DPR
+        // Tier 1: disable UnrealBloomPass & TransitionPostPass before touching DPR
         this.qualityTier = 1;
         this.bloomEnabled = false;
         if (this.bloomPass) {
@@ -687,6 +843,7 @@ export class FilmEngine {
         if (this.transitionPostPass) {
           this.transitionPostPass.enabled = false;
         }
+        this.bridgeAssembly?.setQualityTier(this.qualityTier);
         this.resetQualityWindow();
       } else if (this.qualityTier === 1) {
         // Tier 2: drop DPR to 1 and resize both renderer and composer
@@ -704,12 +861,41 @@ export class FilmEngine {
           this.composer.setPixelRatio(1);
           this.composer.setSize(w, h);
         }
+        this.bridgeAssembly?.setQualityTier(this.qualityTier);
         this.resetQualityWindow();
       }
     }
   }
 
   private stepSimulation(dt: number): void {
+    // Advance single-rAF critically-damped spring toward targetProgress
+    const prevProgress = this.progress;
+    const delta = this.progress - this.targetProgress;
+    if (Math.abs(delta) < 1e-5 && Math.abs(this.progressVelocity) < 1e-4) {
+      this.progress = this.targetProgress;
+      this.progressVelocity = 0;
+    } else {
+      const exp = Math.exp(-SPRING_OMEGA * dt);
+      const temp = (this.progressVelocity + SPRING_OMEGA * delta) * dt;
+      this.progressVelocity = (this.progressVelocity - SPRING_OMEGA * temp) * exp;
+      this.progress = clamp01(this.targetProgress + (delta + temp) * exp);
+    }
+    this.scrollVelocity = Math.abs(this.progress - prevProgress) / Math.max(dt, 0.001);
+
+    if (this.progress !== prevProgress) {
+      this.syncHoverWindows(prevProgress, this.progress);
+    }
+
+    // Push unified progress + velocity to DOM HUD on the exact same rAF tick as WebGL (dirty-checked)
+    if (
+      Math.abs(this.progress - this.lastReportedProgress) > 1e-6 ||
+      Math.abs(this.scrollVelocity - this.lastReportedVelocity) > 1e-4
+    ) {
+      this.lastReportedProgress = this.progress;
+      this.lastReportedVelocity = this.scrollVelocity;
+      this.callbacks.onProgressUpdate?.(this.progress, this.scrollVelocity);
+    }
+
     const pointerEase = 1 - Math.exp(-dt * 8.5);
     const targetX = this.pointer.active ? this.pointer.x : 0;
     const targetY = this.pointer.active ? this.pointer.y : 0;
@@ -717,17 +903,13 @@ export class FilmEngine {
     this.pointer.smoothY = lerp(this.pointer.smoothY, targetY, pointerEase);
 
     this.studioRig?.updatePointer(this.pointer.smoothX, this.pointer.smoothY);
-    if (this.progress !== this.lastAtmosphereProgress) {
-      this.lastAtmosphereProgress = this.progress;
-      this.studioRig?.updateAtmosphere(this.scene, this.progress);
-    }
+    this.studioRig?.updateAtmosphere(this.scene, this.progress, this.elapsedTime);
 
-    // Phase-lock camera 1:1 with scrubbed scroll progress (zero double-lerp lag)
     this.updateCamera(this.progress, this.isMobile);
 
     const energy = computeTransitionEnergy(this.progress);
     if (this.bloomPass && this.bloomEnabled) {
-      const nextStrength = 0.24 + energy * 0.22;
+      const nextStrength = 0.24 + energy * 0.24;
       if (Math.abs(nextStrength - this.bloomPass.strength) > 0.001) {
         this.bloomPass.strength = nextStrength;
       }
@@ -738,6 +920,7 @@ export class FilmEngine {
       this.transitionPostPass.enabled = postActive;
       if (postActive) {
         this.transitionPostPass.uniforms.uEnergy.value = energy;
+        this.transitionPostPass.uniforms.uVelocity.value = this.scrollVelocity;
         this.transitionPostPass.uniforms.uTime.value = this.elapsedTime;
         this.transitionPostPass.uniforms.uAspect.value = this.camera.aspect;
       }
@@ -815,8 +998,8 @@ export class FilmEngine {
 
     const energy = computeTransitionEnergy(p);
     const baseFov = isMobile ? 48 : 42;
-    const targetFov = baseFov + energy * (isMobile ? 1.4 : 2.2);
-    if (Math.abs(targetFov - this.camera.fov) > 0.005) {
+    const targetFov = baseFov + energy * (isMobile ? 1.6 : 2.8);
+    if (Math.abs(targetFov - this.camera.fov) > 1e-4) {
       this.camera.fov = targetFov;
       this.camera.updateProjectionMatrix();
     }
@@ -825,21 +1008,30 @@ export class FilmEngine {
     const parallaxAtten = 1.0 - energy * 0.68;
     const parallaxX = this.pointer.smoothX * 0.16 * parallaxAtten;
     const parallaxY = this.pointer.smoothY * 0.1 * parallaxAtten;
+    const dollyOffsetZ = energy * (isMobile ? 0.28 : 0.42);
 
     this.camera.position.set(
       this.currentPose.x + parallaxX,
       this.currentPose.y + parallaxY,
-      this.currentPose.z
+      this.currentPose.z + dollyOffsetZ
     );
     this.cameraLookCurrent.set(
       this.currentPose.lookX,
       this.currentPose.lookY,
       this.currentPose.lookZ
     );
-    this.camera.lookAt(this.cameraLookCurrent);
 
-    const bank = Math.sin(p * Math.PI * 10.0) * energy * 0.018;
-    this.camera.rotation.z += bank;
+    // Local view-axis torsion roll applied via camera.up BEFORE lookAt
+    const activeBridge = getActiveBridge(p);
+    const velFactor = clamp01(this.scrollVelocity * 14.0);
+    const bank = activeBridge
+      ? Math.sign(activeBridge.bridge.torsion) *
+        Math.sin(activeBridge.localT * Math.PI) *
+        0.02 *
+        velFactor
+      : 0;
+    this.camera.up.set(Math.sin(bank), Math.cos(bank), 0);
+    this.camera.lookAt(this.cameraLookCurrent);
   }
 
   private pickGalleryPanelFromNdc(
@@ -880,7 +1072,10 @@ export class FilmEngine {
   private updateHoverFromPointerNdc(): void {
     if (this.disposed || !this.galleryAssembly || !this.pointer.active) return;
 
-    if (this.progress < INTERACTION_MIN_P || this.progress > INTERACTION_MAX_P) {
+    if (
+      this.progress < GALLERY_INTERACTION_MIN_P ||
+      this.progress > GALLERY_INTERACTION_MAX_P
+    ) {
       this.clearPointerHover();
       return;
     }

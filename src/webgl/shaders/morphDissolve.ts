@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MORPH_FIELD_GLSL } from './morphField';
 
 export interface MorphDissolveUniforms {
   uMorphAmount: { value: number }; // 0 = solid, 1 = dissolved
@@ -9,6 +10,10 @@ export interface MorphDissolveUniforms {
   uMorphEdgeWidth: { value: number };
   uMorphEdgeColor: { value: THREE.Color };
   uMorphCoreColor: { value: THREE.Color };
+  uMorphPeelAmp: { value: number }; // Vertex peel outward anticipation amplitude
+  uMorphSwirlAmp: { value: number }; // Tangential curl amplitude along dissolve front
+  uMorphPeelBand: { value: number }; // Width of vertex pre-fracture anticipation band
+  uMorphDirection: { value: number }; // +1.0 exit dissolve, -1.0 entry crystallize
 }
 
 export type MorphDissolveUniformOverrides = Partial<{
@@ -18,47 +23,15 @@ export type MorphDissolveUniformOverrides = Partial<{
   edgeWidth: number;
   edgeColor: THREE.ColorRepresentation;
   coreColor: THREE.ColorRepresentation;
+  peelAmp: number;
+  swirlAmp: number;
+  peelBand: number;
+  direction: number;
 }>;
 
-/**
- * Self-contained GLSL ES 3D value noise returning centered values in [-0.5, 0.5).
- * Avoids external shader module dependencies and integer-literal casts.
- */
-const MORPH_NOISE_GLSL = /* glsl */ `
-float morphHash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
+const MORPH_PROGRAM_CACHE_KEY = 'morph-dissolve-v2';
 
-float morphNoise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  vec3 u = f * f * (3.0 - 2.0 * f);
-
-  float n000 = morphHash31(i + vec3(0.0, 0.0, 0.0));
-  float n100 = morphHash31(i + vec3(1.0, 0.0, 0.0));
-  float n010 = morphHash31(i + vec3(0.0, 1.0, 0.0));
-  float n110 = morphHash31(i + vec3(1.0, 1.0, 0.0));
-  float n001 = morphHash31(i + vec3(0.0, 0.0, 1.0));
-  float n101 = morphHash31(i + vec3(1.0, 0.0, 1.0));
-  float n011 = morphHash31(i + vec3(0.0, 1.0, 1.0));
-  float n111 = morphHash31(i + vec3(1.0, 1.0, 1.0));
-
-  float nx00 = mix(n000, n100, u.x);
-  float nx10 = mix(n010, n110, u.x);
-  float nx01 = mix(n001, n101, u.x);
-  float nx11 = mix(n011, n111, u.x);
-
-  float nxy0 = mix(nx00, nx10, u.y);
-  float nxy1 = mix(nx01, nx11, u.y);
-
-  return mix(nxy0, nxy1, u.z) - 0.5;
-}
-`;
-
-const MORPH_FRAGMENT_COMMON = /* glsl */ `
-#include <common>
+const MORPH_SHARED_UNIFORMS_GLSL = /* glsl */ `
 uniform float uMorphAmount;
 uniform float uMorphMode;
 uniform vec3 uMorphCenter;
@@ -67,59 +40,107 @@ uniform float uMorphNoiseScale;
 uniform float uMorphEdgeWidth;
 uniform vec3 uMorphEdgeColor;
 uniform vec3 uMorphCoreColor;
+uniform float uMorphPeelAmp;
+uniform float uMorphSwirlAmp;
+uniform float uMorphPeelBand;
+uniform float uMorphDirection;
 varying vec3 vMorphWorldPos;
-${MORPH_NOISE_GLSL}
+${MORPH_FIELD_GLSL}
 `;
 
-const MORPH_VERTEX_PROJECT = /* glsl */ `
-#include <project_vertex>
-vec4 morphWp = vec4( transformed, 1.0 );
+const MORPH_VERTEX_COMMON = /* glsl */ `
+#include <common>
+${MORPH_SHARED_UNIFORMS_GLSL}
+`;
+
+const MORPH_VERTEX_BEGIN_NORMAL = /* glsl */ `
+#include <beginnormal_vertex>
+vec4 morphLocalPos = vec4(position, 1.0);
 #ifdef USE_INSTANCING
-  morphWp = instanceMatrix * morphWp;
+  morphLocalPos = instanceMatrix * morphLocalPos;
 #endif
-morphWp = modelMatrix * morphWp;
-vMorphWorldPos = morphWp.xyz;
+vec4 morphRestWp = modelMatrix * morphLocalPos;
+vMorphWorldPos = morphRestWp.xyz;
+
+float morphPeelWeight = 0.0;
+float morphCellRand = 0.5;
+vec3 morphSafeN = vec3(0.0, 1.0, 0.0);
+vec3 morphTangentSwirl = vec3(1.0, 0.0, 0.0);
+
+if (uMorphAmount > 0.001 && uMorphAmount < 0.999 && uMorphPeelAmp > 0.0001) {
+  float mField = evalMorphField(morphRestWp.xyz, uMorphCenter, uMorphSpan, uMorphMode);
+  float mN = morphNoise3(morphRestWp.xyz * uMorphNoiseScale);
+  float mThreshold = mix(-0.26, 1.26, uMorphAmount);
+  float mDiff = mField + mN * 0.24 - mThreshold;
+  float peelProx = 1.0 - smoothstep(0.0, max(uMorphPeelBand, 0.05), max(mDiff, 0.0));
+  float morphEnv = smoothstep(0.0, 0.08, uMorphAmount) * (1.0 - smoothstep(0.92, 1.0, uMorphAmount));
+  morphPeelWeight = peelProx * peelProx * morphEnv;
+  morphCellRand = morphHash31(floor(morphRestWp.xyz * uMorphNoiseScale * 2.2));
+
+  float morphNLen = length(objectNormal);
+  morphSafeN = morphNLen > 0.0001 ? objectNormal / morphNLen : vec3(0.0, 1.0, 0.0);
+  vec3 morphRefAxis = abs(morphSafeN.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 morphSwirlRaw = cross(morphSafeN, morphRefAxis);
+  float morphSwirlLen = length(morphSwirlRaw);
+  morphTangentSwirl = morphSwirlLen > 0.0001 ? morphSwirlRaw / morphSwirlLen : vec3(1.0, 0.0, 0.0);
+
+  if (morphPeelWeight > 0.0001) {
+    vec3 morphTiltedN = morphSafeN + morphTangentSwirl * (morphPeelWeight * 0.35 * (morphCellRand * 2.0 - 1.0));
+    float morphTiltedLen = length(morphTiltedN);
+    objectNormal = morphTiltedLen > 0.0001 ? morphTiltedN / morphTiltedLen : morphSafeN;
+  }
+}
+`;
+
+const MORPH_VERTEX_BEGIN = /* glsl */ `
+#include <begin_vertex>
+if (morphPeelWeight > 0.0001) {
+  transformed += morphSafeN * (morphPeelWeight * uMorphPeelAmp * (0.55 + 0.85 * morphCellRand))
+    + morphTangentSwirl * (morphPeelWeight * uMorphSwirlAmp * (morphCellRand * 2.0 - 1.0) * uMorphDirection);
+}
+`;
+
+const MORPH_FRAGMENT_COMMON = /* glsl */ `
+#include <common>
+${MORPH_SHARED_UNIFORMS_GLSL}
 `;
 
 const MORPH_FRAGMENT_CLIP = /* glsl */ `
 #include <clipping_planes_fragment>
-float morphEdgeFactor = 0.0;
+float morphCliffFactor = 0.0;
+float morphCrackFactor = 0.0;
 if (uMorphAmount > 0.001) {
-  vec3 morphDelta = vMorphWorldPos - uMorphCenter;
-  float safeSpan = max(uMorphSpan, 0.001);
-  float morphField = 0.5;
-  if (uMorphMode < 0.5) {
-    morphField = clamp((morphDelta.y / safeSpan) * 0.5 + 0.5, 0.0, 1.0);
-  } else if (uMorphMode < 1.5) {
-    morphField = clamp(length(morphDelta) / safeSpan, 0.0, 1.0);
-  } else if (uMorphMode < 2.5) {
-    morphField = clamp(1.0 - length(morphDelta) / safeSpan, 0.0, 1.0);
-  } else if (uMorphMode < 3.5) {
-    morphField = clamp(abs(morphDelta.x) / safeSpan, 0.0, 1.0);
-  } else {
-    morphField = clamp((morphDelta.z / safeSpan) * 0.5 + 0.5, 0.0, 1.0);
-  }
-  float morphJitter = morphNoise3(vMorphWorldPos * uMorphNoiseScale) * 0.24;
-  float morphVal = morphField + morphJitter;
-  float morphThreshold = uMorphAmount * (1.0 + uMorphEdgeWidth * 2.0 + 0.24) - uMorphEdgeWidth - 0.12;
-  float morphDiff = morphVal - morphThreshold;
-  if (morphDiff < 0.0) discard;
-  if (uMorphAmount < 0.999) {
-    morphEdgeFactor = 1.0 - smoothstep(0.0, max(uMorphEdgeWidth, 0.001), morphDiff);
-  }
+  if (uMorphAmount >= 0.999) discard;
+  float mField = evalMorphField(vMorphWorldPos, uMorphCenter, uMorphSpan, uMorphMode);
+  float mN = morphNoise3(vMorphWorldPos * uMorphNoiseScale);
+  float mThreshold = mix(-0.26, 1.26, uMorphAmount);
+  float mDiff = mField + mN * 0.24 - mThreshold;
+  if (mDiff < 0.0) discard;
+  float edgeW = max(uMorphEdgeWidth, 0.001);
+  morphCliffFactor = 1.0 - smoothstep(0.0, edgeW, mDiff);
+  float mRidge = 1.0 - abs(morphNoise3(vMorphWorldPos * uMorphNoiseScale * 3.6) * 2.0);
+  morphCrackFactor = smoothstep(0.76, 0.96, mRidge) * (1.0 - smoothstep(0.0, edgeW * 2.6, mDiff));
+}
+`;
+
+const MORPH_FRAGMENT_COLOR = /* glsl */ `
+#include <color_fragment>
+if (morphCliffFactor > 0.001) {
+  diffuseColor.rgb *= 1.0 - morphCliffFactor * 0.52;
 }
 `;
 
 const MORPH_FRAGMENT_EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>
-if (morphEdgeFactor > 0.001) {
-  vec3 morphEdgeGlow = mix(uMorphEdgeColor, uMorphCoreColor, morphEdgeFactor * morphEdgeFactor);
-  totalEmissiveRadiance += morphEdgeGlow * morphEdgeFactor * 2.6;
+if (morphCliffFactor > 0.001 || morphCrackFactor > 0.001) {
+  totalEmissiveRadiance += mix(uMorphEdgeColor, uMorphCoreColor, morphCliffFactor * morphCliffFactor) * (morphCliffFactor * 3.1)
+    + uMorphEdgeColor * (morphCrackFactor * 1.15);
 }
 `;
 
 /**
- * Create a shared uniform object for driving world-space dissolve across one or more materials.
+ * Create a shared uniform object for driving world-space dissolve v2
+ * (vertex pre-fracture anticipation + dual-band stress cracks) across one or more materials.
  */
 export function createMorphDissolveUniforms(
   overrides?: MorphDissolveUniformOverrides,
@@ -133,20 +154,27 @@ export function createMorphDissolveUniforms(
     uMorphEdgeWidth: { value: overrides?.edgeWidth ?? 0.09 },
     uMorphEdgeColor: { value: new THREE.Color(overrides?.edgeColor ?? '#9B87F5') },
     uMorphCoreColor: { value: new THREE.Color(overrides?.coreColor ?? '#ECEAF4') },
+    uMorphPeelAmp: { value: overrides?.peelAmp ?? 0.14 },
+    uMorphSwirlAmp: { value: overrides?.swirlAmp ?? 0.09 },
+    uMorphPeelBand: { value: overrides?.peelBand ?? 0.18 },
+    uMorphDirection: { value: overrides?.direction ?? 1.0 },
   };
 }
 
 /**
- * Patch a Three.js MeshStandardMaterial / MeshPhysicalMaterial (including InstancedMesh materials)
- * with world-space morph dissolve and emissive edge glow via onBeforeCompile + customProgramCacheKey.
+ * Patch a Three.js MeshStandardMaterial / MeshPhysicalMaterial (with or without InstancedMesh)
+ * with world-space morph dissolve v2 via onBeforeCompile + shared customProgramCacheKey.
+ *
+ * The optional `keySuffix` argument is retained for call-site compatibility but intentionally
+ * ignored so all scenes share one compiled PBR shader program variant.
  */
-export function patchMaterialWithDissolve<T extends THREE.Material>(
+export function applyMorphDissolve<T extends THREE.Material>(
   material: T,
   uniforms: MorphDissolveUniforms,
-  keySuffix = 'v1',
+  _keySuffix = 'v2',
 ): T {
-  const cacheKey = `morph-dissolve-${keySuffix}`;
-  material.customProgramCacheKey = () => cacheKey;
+  void _keySuffix;
+  material.customProgramCacheKey = () => MORPH_PROGRAM_CACHE_KEY;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uMorphAmount = uniforms.uMorphAmount;
@@ -157,14 +185,20 @@ export function patchMaterialWithDissolve<T extends THREE.Material>(
     shader.uniforms.uMorphEdgeWidth = uniforms.uMorphEdgeWidth;
     shader.uniforms.uMorphEdgeColor = uniforms.uMorphEdgeColor;
     shader.uniforms.uMorphCoreColor = uniforms.uMorphCoreColor;
+    shader.uniforms.uMorphPeelAmp = uniforms.uMorphPeelAmp;
+    shader.uniforms.uMorphSwirlAmp = uniforms.uMorphSwirlAmp;
+    shader.uniforms.uMorphPeelBand = uniforms.uMorphPeelBand;
+    shader.uniforms.uMorphDirection = uniforms.uMorphDirection;
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMorphWorldPos;')
-      .replace('#include <project_vertex>', MORPH_VERTEX_PROJECT);
+      .replace('#include <common>', MORPH_VERTEX_COMMON)
+      .replace('#include <beginnormal_vertex>', MORPH_VERTEX_BEGIN_NORMAL)
+      .replace('#include <begin_vertex>', MORPH_VERTEX_BEGIN);
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', MORPH_FRAGMENT_COMMON)
       .replace('#include <clipping_planes_fragment>', MORPH_FRAGMENT_CLIP)
+      .replace('#include <color_fragment>', MORPH_FRAGMENT_COLOR)
       .replace('#include <emissivemap_fragment>', MORPH_FRAGMENT_EMISSIVE);
   };
 
@@ -173,14 +207,19 @@ export function patchMaterialWithDissolve<T extends THREE.Material>(
 }
 
 /**
+ * Backwards-compatible alias for `applyMorphDissolve`.
+ */
+export const patchMaterialWithDissolve = applyMorphDissolve;
+
+/**
  * Patch an array of materials to share the same MorphDissolveUniforms state.
  */
 export function patchMaterialsWithDissolve(
   materials: readonly THREE.Material[],
   uniforms: MorphDissolveUniforms,
-  keySuffix = 'v1',
+  keySuffix = 'v2',
 ): void {
   for (const material of materials) {
-    patchMaterialWithDissolve(material, uniforms, keySuffix);
+    applyMorphDissolve(material, uniforms, keySuffix);
   }
 }

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
-const PLATE_WIDTH = 640;
-const PLATE_HEIGHT = 960;
+const DESIGN_WIDTH = 640;
+const DESIGN_HEIGHT = 960;
+const PLATE_WIDTH = 768;
+const PLATE_HEIGHT = 1152;
 
 const PALETTE = {
   voidObsidian: '#07070D',
@@ -15,9 +17,9 @@ const PALETTE = {
   smokedAmethyst: '#6E56CF',
   electricIris: '#9B87F5',
   softVioletGlow: '#C4B5FD',
-  frameStroke: 'rgba(196, 181, 253, 0.28)',
-  hairlineSoft: 'rgba(196, 181, 253, 0.16)',
-  gridLine: 'rgba(157, 154, 181, 0.13)',
+  frameStroke: 'rgba(196, 181, 253, 0.38)',
+  hairlineSoft: 'rgba(196, 181, 253, 0.26)',
+  gridLine: 'rgba(157, 154, 181, 0.22)',
 } as const;
 
 const FONT_SERIF = '"Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif';
@@ -46,46 +48,46 @@ function createBackdropAndFrame(
   spec: PlateSpec,
 ): void {
   // Base smoked obsidian gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, PLATE_HEIGHT);
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, DESIGN_HEIGHT);
   bgGrad.addColorStop(0, PALETTE.backdropTop);
   bgGrad.addColorStop(0.48, PALETTE.backdropMid);
   bgGrad.addColorStop(1, PALETTE.backdropBottom);
   ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);
+  ctx.fillRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
 
   // Subtle smoked amethyst studio aura behind diagram center
   const auraGrad = ctx.createRadialGradient(
-    PLATE_WIDTH * 0.5,
-    PLATE_HEIGHT * 0.46,
+    DESIGN_WIDTH * 0.5,
+    DESIGN_HEIGHT * 0.46,
     24,
-    PLATE_WIDTH * 0.5,
-    PLATE_HEIGHT * 0.46,
+    DESIGN_WIDTH * 0.5,
+    DESIGN_HEIGHT * 0.46,
     360,
   );
   auraGrad.addColorStop(0, 'rgba(110, 86, 207, 0.15)');
   auraGrad.addColorStop(0.55, 'rgba(24, 20, 44, 0.08)');
   auraGrad.addColorStop(1, 'rgba(7, 7, 13, 0)');
   ctx.fillStyle = auraGrad;
-  ctx.fillRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);
+  ctx.fillRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
 
   // Edge studio vignette
   const vignette = ctx.createRadialGradient(
-    PLATE_WIDTH * 0.5,
-    PLATE_HEIGHT * 0.5,
-    PLATE_WIDTH * 0.28,
-    PLATE_WIDTH * 0.5,
-    PLATE_HEIGHT * 0.5,
-    PLATE_HEIGHT * 0.64,
+    DESIGN_WIDTH * 0.5,
+    DESIGN_HEIGHT * 0.5,
+    DESIGN_WIDTH * 0.28,
+    DESIGN_WIDTH * 0.5,
+    DESIGN_HEIGHT * 0.5,
+    DESIGN_HEIGHT * 0.64,
   );
   vignette.addColorStop(0, 'rgba(7, 7, 13, 0)');
   vignette.addColorStop(1, 'rgba(7, 7, 13, 0.52)');
   ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);
+  ctx.fillRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT);
 
   // Crisp 1px inset hairline frame
   const inset = 24;
-  const frameW = PLATE_WIDTH - inset * 2;
-  const frameH = PLATE_HEIGHT - inset * 2;
+  const frameW = DESIGN_WIDTH - inset * 2;
+  const frameH = DESIGN_HEIGHT - inset * 2;
   ctx.strokeStyle = PALETTE.frameStroke;
   ctx.lineWidth = 1;
   ctx.strokeRect(inset + 0.5, inset + 0.5, frameW - 1, frameH - 1);
@@ -94,11 +96,11 @@ function createBackdropAndFrame(
   const tickLen = 12;
   const corners: Array<[number, number, number, number]> = [
     [inset, inset, 1, 1],
-    [PLATE_WIDTH - inset, inset, -1, 1],
-    [inset, PLATE_HEIGHT - inset, 1, -1],
-    [PLATE_WIDTH - inset, PLATE_HEIGHT - inset, -1, -1],
+    [DESIGN_WIDTH - inset, inset, -1, 1],
+    [inset, DESIGN_HEIGHT - inset, 1, -1],
+    [DESIGN_WIDTH - inset, DESIGN_HEIGHT - inset, -1, -1],
   ];
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.68)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.78)';
   ctx.lineWidth = 1.25;
   for (const [cx, cy, dx, dy] of corners) {
     ctx.beginPath();
@@ -125,7 +127,7 @@ function createBackdropAndFrame(
   ctx.fillText(spec.index, 48, 68);
 
   // Index pill / divider tick
-  ctx.strokeStyle = 'rgba(155, 135, 245, 0.45)';
+  ctx.strokeStyle = 'rgba(155, 135, 245, 0.55)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(84, 68);
@@ -135,7 +137,7 @@ function createBackdropAndFrame(
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
   ctx.textAlign = 'right';
-  ctx.fillText(`PLATE // ${spec.index}`, PLATE_WIDTH - 48, 68);
+  ctx.fillText(`PLATE // ${spec.index}`, DESIGN_WIDTH - 48, 68);
 
   // Editorial Serif Title
   ctx.font = `700 36px ${FONT_SERIF}`;
@@ -154,7 +156,7 @@ function createBackdropAndFrame(
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(48, 192.5);
-  ctx.lineTo(PLATE_WIDTH - 48, 192.5);
+  ctx.lineTo(DESIGN_WIDTH - 48, 192.5);
   ctx.stroke();
 
   ctx.strokeStyle = PALETTE.electricIris;
@@ -167,13 +169,13 @@ function createBackdropAndFrame(
   // Middle 55% recessed diagram stage
   ctx.fillStyle = 'rgba(7, 7, 13, 0.48)';
   ctx.fillRect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.16)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.26)';
   ctx.lineWidth = 1;
   ctx.strokeRect(STAGE.x + 0.5, STAGE.y + 0.5, STAGE.w - 1, STAGE.h - 1);
 
   // Subtle stage corner ticks
   const st = 7;
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.35)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.45)';
   const stageCorners: Array<[number, number, number, number]> = [
     [STAGE.x, STAGE.y, 1, 1],
     [STAGE.x + STAGE.w, STAGE.y, -1, 1],
@@ -193,11 +195,11 @@ function createBackdropAndFrame(
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(48, 762.5);
-  ctx.lineTo(PLATE_WIDTH - 48, 762.5);
+  ctx.lineTo(DESIGN_WIDTH - 48, 762.5);
   ctx.stroke();
 
   ctx.font = `500 11px ${FONT_MONO}`;
-  ctx.fillStyle = 'rgba(157, 154, 181, 0.72)';
+  ctx.fillStyle = 'rgba(157, 154, 181, 0.82)';
   ctx.textAlign = 'left';
   ctx.fillText('SYSTEM SPECIFICATION', 48, 796);
   ctx.fillText('ARCHITECTURE', 332, 796);
@@ -209,7 +211,7 @@ function createBackdropAndFrame(
 
   // Bottom registration ruler
   const rulerY = 890;
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.24)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.34)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(48, rulerY);
@@ -226,9 +228,9 @@ function createBackdropAndFrame(
   }
 
   ctx.font = `500 10px ${FONT_MONO}`;
-  ctx.fillStyle = 'rgba(157, 154, 181, 0.65)';
+  ctx.fillStyle = 'rgba(157, 154, 181, 0.75)';
   ctx.textAlign = 'right';
-  ctx.fillText(spec.id.toUpperCase(), PLATE_WIDTH - 48, rulerY + 3);
+  ctx.fillText(spec.id.toUpperCase(), DESIGN_WIDTH - 48, rulerY + 3);
   ctx.restore();
 }
 
@@ -338,7 +340,7 @@ function drawOctDrusenDiagram(ctx: CanvasRenderingContext2D): void {
         ctx.lineTo(ilmPoints[i][0], ilmPoints[i][1]);
       }
       ctx.strokeStyle =
-        s === sliceCount - 1 ? 'rgba(157, 154, 181, 0.55)' : 'rgba(157, 154, 181, 0.18)';
+        s === sliceCount - 1 ? 'rgba(157, 154, 181, 0.66)' : 'rgba(157, 154, 181, 0.28)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -386,11 +388,11 @@ function drawOctDrusenDiagram(ctx: CanvasRenderingContext2D): void {
   const boxH = 152;
   ctx.fillStyle = 'rgba(14, 15, 31, 0.72)';
   ctx.fillRect(boxX, boxY, boxW, boxH);
-  ctx.strokeStyle = 'rgba(155, 135, 245, 0.25)';
+  ctx.strokeStyle = 'rgba(155, 135, 245, 0.36)';
   ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxW - 1, boxH - 1);
 
   // Crosshair axes inside contour map
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.16)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.26)';
   ctx.beginPath();
   ctx.moveTo(boxX + boxW * 0.5, boxY);
   ctx.lineTo(boxX + boxW * 0.5, boxY + boxH);
@@ -432,7 +434,7 @@ function drawOctDrusenDiagram(ctx: CanvasRenderingContext2D): void {
         ctx.strokeStyle = PALETTE.electricIris;
         ctx.lineWidth = 1.2;
       } else {
-        ctx.strokeStyle = 'rgba(110, 86, 207, 0.68)';
+        ctx.strokeStyle = 'rgba(110, 86, 207, 0.78)';
         ctx.lineWidth = 1;
       }
       ctx.stroke();
@@ -460,7 +462,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.clip();
 
   // Subtle architectural grid dots
-  ctx.fillStyle = 'rgba(157, 154, 181, 0.16)';
+  ctx.fillStyle = 'rgba(157, 154, 181, 0.25)';
   for (let gx = STAGE.x + 28; gx < STAGE.x + STAGE.w - 16; gx += 28) {
     for (let gy = STAGE.y + 28; gy < STAGE.y + STAGE.h - 16; gy += 28) {
       ctx.fillRect(gx, gy, 1.5, 1.5);
@@ -484,7 +486,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
     drawRoundedRect(ctx, x, y, w, h, 4);
     ctx.fill();
 
-    ctx.strokeStyle = accent ? PALETTE.electricIris : 'rgba(196, 181, 253, 0.36)';
+    ctx.strokeStyle = accent ? PALETTE.electricIris : 'rgba(196, 181, 253, 0.46)';
     ctx.lineWidth = accent ? 1.5 : 1;
     ctx.stroke();
 
@@ -539,7 +541,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   const tCenterX = traefik.x + traefik.w / 2;
   const tBottomY = traefik.y + traefik.h;
 
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.45)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.56)';
   ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(tCenterX, tBottomY);
@@ -558,7 +560,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   const lowerBusB = STAGE.y + 340; // DB bus for Postgres
 
   // Event bus lines (Device, Monitor, Chat -> RabbitMQ)
-  ctx.strokeStyle = 'rgba(155, 135, 245, 0.62)';
+  ctx.strokeStyle = 'rgba(155, 135, 245, 0.74)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   for (const idx of [1, 2, 3]) {
@@ -573,7 +575,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 
   // Persistence lines (Auth, Device, Monitor -> Postgres)
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.42)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.54)';
   ctx.lineWidth = 1.1;
   ctx.setLineDash([4, 3]);
   ctx.beginPath();
@@ -590,7 +592,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.setLineDash([]);
 
   // Sync link RabbitMQ <-> Postgres
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.4)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.52)';
   ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(rabbit.x + rabbit.w, rabbit.y + rabbit.h / 2);
@@ -648,7 +650,7 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.fillStyle = 'rgba(11, 11, 23, 0.72)';
   ctx.fillRect(scopeX, scopeY, scopeW, scopeH);
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.22)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.32)';
   ctx.lineWidth = 1;
   ctx.strokeRect(scopeX + 0.5, scopeY + 0.5, scopeW - 1, scopeH - 1);
 
@@ -699,7 +701,7 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = 'rgba(155, 135, 245, 0.36)';
+  ctx.strokeStyle = 'rgba(155, 135, 245, 0.46)';
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.strokeStyle = PALETTE.coolMistPearl;
@@ -745,14 +747,14 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   const rowStep = 34;
 
   // Vertical zero-axis
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.35)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.46)';
   ctx.beginPath();
   ctx.moveTo(axisX + 0.5, limeTop + 40);
   ctx.lineTo(axisX + 0.5, rowsStart + rowStep * 5 + 22);
   ctx.stroke();
 
   ctx.font = `500 10px ${FONT_MONO}`;
-  ctx.fillStyle = 'rgba(157, 154, 181, 0.72)';
+  ctx.fillStyle = 'rgba(157, 154, 181, 0.82)';
   ctx.textAlign = 'center';
   ctx.fillText('0.00', axisX, rowsStart + rowStep * 5 + 36);
   ctx.fillText('-0.5', axisX - barScale * 0.5, rowsStart + rowStep * 5 + 36);
@@ -772,7 +774,7 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
     const ry = rowsStart + idx * rowStep;
 
     // Subtle horizontal guide
-    ctx.strokeStyle = 'rgba(157, 154, 181, 0.09)';
+    ctx.strokeStyle = 'rgba(157, 154, 181, 0.19)';
     ctx.beginPath();
     ctx.moveTo(scopeX, ry + 7);
     ctx.lineTo(scopeX + scopeW, ry + 7);
@@ -789,7 +791,7 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
     const bx = feat.weight >= 0 ? axisX : axisX - barW;
 
     ctx.fillStyle =
-      feat.weight >= 0 ? 'rgba(155, 135, 245, 0.28)' : 'rgba(110, 86, 207, 0.24)';
+      feat.weight >= 0 ? 'rgba(155, 135, 245, 0.36)' : 'rgba(110, 86, 207, 0.32)';
     ctx.fillRect(bx, ry + 1, barW, barH);
 
     ctx.strokeStyle = feat.weight >= 0 ? PALETTE.softVioletGlow : PALETTE.smokedAmethyst;
@@ -888,7 +890,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.fillStyle = 'rgba(11, 11, 23, 0.78)';
   ctx.fillRect(gx, gy, gridSize, gridSize);
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.42)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.52)';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(gx + 0.5, gy + 0.5, gridSize - 1, gridSize - 1);
 
@@ -943,7 +945,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
     if (!node.children) return;
     const midX = node.x + node.w / 2;
     const midY = node.y + node.h / 2;
-    const alpha = Math.max(0.14, 0.48 - node.depth * 0.08);
+    const alpha = Math.max(0.24, 0.58 - node.depth * 0.08);
     ctx.strokeStyle = `rgba(196, 181, 253, ${alpha.toFixed(2)})`;
     ctx.lineWidth = node.depth === 0 ? 1.2 : 1;
     ctx.beginPath();
@@ -988,7 +990,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
 
     if (matched) {
       matchedCount++;
-      ctx.strokeStyle = 'rgba(236, 234, 244, 0.35)';
+      ctx.strokeStyle = 'rgba(236, 234, 244, 0.46)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(queryX, queryY);
@@ -1006,7 +1008,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
       ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(157, 154, 181, 0.68)';
+      ctx.fillStyle = 'rgba(157, 154, 181, 0.78)';
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -1056,7 +1058,7 @@ function drawSiliconMmxDiagram(ctx: CanvasRenderingContext2D): void {
   const regH = 34;
   ctx.fillStyle = 'rgba(14, 15, 31, 0.9)';
   ctx.fillRect(startX, regAY, totalW, regH);
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.45)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.56)';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(startX + 0.5, regAY + 0.5, totalW - 1, regH - 1);
 
@@ -1084,7 +1086,7 @@ function drawSiliconMmxDiagram(ctx: CanvasRenderingContext2D): void {
     // Partition lines inside registers
     if (i > 0) {
       const divX = lx - laneGap / 2;
-      ctx.strokeStyle = 'rgba(157, 154, 181, 0.28)';
+      ctx.strokeStyle = 'rgba(157, 154, 181, 0.38)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(divX, regAY);
@@ -1105,7 +1107,7 @@ function drawSiliconMmxDiagram(ctx: CanvasRenderingContext2D): void {
     ctx.fillText(`OUT${3 - i}`, center, outY + 21);
 
     // Parallel bus drops into ALU lanes
-    ctx.strokeStyle = 'rgba(196, 181, 253, 0.42)';
+    ctx.strokeStyle = 'rgba(196, 181, 253, 0.54)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(center - 18, regAY + regH);
@@ -1158,7 +1160,7 @@ function drawSiliconMmxDiagram(ctx: CanvasRenderingContext2D): void {
   const cycleW = traceW / cycleCount;
 
   // Vertical rising clock edge markers
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.16)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.26)';
   ctx.setLineDash([3, 3]);
   for (let c = 0; c <= cycleCount; c++) {
     const cx = traceX + c * cycleW;
@@ -1271,7 +1273,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
   const vanishX = STAGE.x + STAGE.w * 0.5;
   const groundBottom = STAGE.y + 286;
 
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.14)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.24)';
   ctx.lineWidth = 1;
   for (let i = -6; i <= 6; i++) {
     ctx.beginPath();
@@ -1336,7 +1338,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
   }
 
   // Wireframe track cross-ribs
-  ctx.strokeStyle = 'rgba(110, 86, 207, 0.55)';
+  ctx.strokeStyle = 'rgba(110, 86, 207, 0.66)';
   ctx.lineWidth = 1;
   for (let i = 0; i < splinePts; i += 3) {
     ctx.beginPath();
@@ -1361,7 +1363,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
 
   drawPoly(outerScreen, PALETTE.coolMistPearl, 1.5);
   drawPoly(innerScreen, PALETTE.electricIris, 1.3);
-  drawPoly(centerScreen, 'rgba(196, 181, 253, 0.45)', 1, true);
+  drawPoly(centerScreen, 'rgba(196, 181, 253, 0.56)', 1, true);
 
   // Apex node callout
   const apex = centerScreen[18];
@@ -1393,7 +1395,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.fillStyle = 'rgba(11, 11, 23, 0.72)';
   ctx.fillRect(gridX, gridY, gridW, gridH);
-  ctx.strokeStyle = 'rgba(157, 154, 181, 0.2)';
+  ctx.strokeStyle = 'rgba(157, 154, 181, 0.30)';
   ctx.strokeRect(gridX + 0.5, gridY + 0.5, gridW - 1, gridH - 1);
 
   // Orthographic projection grid
@@ -1444,7 +1446,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(157, 154, 181, 0.45)';
+    ctx.strokeStyle = 'rgba(157, 154, 181, 0.56)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(w.cx, w.cy, w.r * 0.48, 0, Math.PI * 2);
@@ -1455,7 +1457,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
   const streamOffsets = [0, 14, 28];
   streamOffsets.forEach((offset, idx) => {
     const sy = floorY - 34 - offset;
-    ctx.strokeStyle = idx === 0 ? PALETTE.electricIris : 'rgba(196, 181, 253, 0.42)';
+    ctx.strokeStyle = idx === 0 ? PALETTE.electricIris : 'rgba(196, 181, 253, 0.54)';
     ctx.lineWidth = idx === 0 ? 1.3 : 1;
     ctx.beginPath();
     ctx.moveTo(gridX + 14, sy + 18);
@@ -1579,9 +1581,9 @@ function renderPlateTexture(
     throw new Error(`Unable to acquire 2D context for gallery plate "${spec.id}"`);
   }
 
-  if (scale !== 1) {
-    ctx.scale(scale, scale);
-  }
+  const drawScaleX = canvas.width / DESIGN_WIDTH;
+  const drawScaleY = canvas.height / DESIGN_HEIGHT;
+  ctx.scale(drawScaleX, drawScaleY);
 
   createBackdropAndFrame(ctx, spec);
   spec.drawDiagram(ctx);

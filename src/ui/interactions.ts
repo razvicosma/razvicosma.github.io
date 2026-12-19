@@ -177,8 +177,19 @@ export function initInteractions(
   });
 
   // 3. Timeline Filter
-  const timelineFilters = Array.from(cvRoot.querySelectorAll<HTMLElement>('[data-timeline-filter]'));
-  const timelineEntries = Array.from(cvRoot.querySelectorAll<HTMLElement>('.timeline-entry'));
+  const timelineScope = cvRoot.querySelector<HTMLElement>('#cv-timeline') ?? cvRoot;
+  const timelineFilters = Array.from(
+    timelineScope.querySelectorAll<HTMLElement>('[data-timeline-filter]')
+  );
+  const timelineEntries = Array.from(
+    timelineScope.querySelectorAll<HTMLElement>('.timeline-entry')
+  );
+  const timelineGroups = Array.from(
+    timelineScope.querySelectorAll<HTMLElement>('.timeline-group')
+  );
+  const standaloneTimelineHeadings = Array.from(
+    timelineScope.querySelectorAll<HTMLElement>('.timeline-group-heading')
+  ).filter((heading) => !heading.closest('.timeline-group'));
 
   timelineFilters.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -191,11 +202,31 @@ export function initInteractions(
       });
 
       timelineEntries.forEach((entry) => {
-        const kind = (entry.dataset.kind ?? '').trim().toLowerCase();
+        const kind = (entry.dataset.timelineKind ?? entry.dataset.kind ?? '').trim().toLowerCase();
         const visible = filterValue === 'all' || kind === filterValue;
         const shouldHide = !visible;
         if (entry.hidden !== shouldHide) {
           entry.hidden = shouldHide;
+        }
+      });
+
+      timelineGroups.forEach((group) => {
+        const groupEntries = Array.from(group.querySelectorAll<HTMLElement>('.timeline-entry'));
+        const hasVisibleEntry = groupEntries.some((entry) => !entry.hidden);
+        const shouldHideGroup = !hasVisibleEntry;
+        if (group.hidden !== shouldHideGroup) {
+          group.hidden = shouldHideGroup;
+        }
+      });
+
+      standaloneTimelineHeadings.forEach((heading) => {
+        const headingKind = (heading.dataset.timelineKind ?? heading.dataset.kind ?? '')
+          .trim()
+          .toLowerCase();
+        const shouldHide =
+          filterValue !== 'all' && headingKind.length > 0 && headingKind !== filterValue;
+        if (heading.hidden !== shouldHide) {
+          heading.hidden = shouldHide;
         }
       });
     });
@@ -224,11 +255,18 @@ export function initInteractions(
   });
 
   // 5. Project Domain Filter
-  const projectFilters = Array.from(cvRoot.querySelectorAll<HTMLElement>('[data-project-filter]'));
-  const projectEntries = Array.from(cvRoot.querySelectorAll<HTMLElement>('.project-entry'));
-  const projectCountEl = cvRoot.querySelector<HTMLElement>(
-    '[data-project-count], [data-projects-count], #project-count, .project-count, .projects-count'
-  );
+  const projectsSection = cvRoot.querySelector<HTMLElement>('#cv-projects');
+  const projectFilters = projectsSection
+    ? Array.from(projectsSection.querySelectorAll<HTMLElement>('[data-project-filter]'))
+    : [];
+  const projectEntries = projectsSection
+    ? Array.from(projectsSection.querySelectorAll<HTMLElement>('.project-entry'))
+    : [];
+  const projectCountEl = projectsSection
+    ? projectsSection.querySelector<HTMLElement>(
+        '[data-project-count], [data-projects-count], #project-count, .project-count, .projects-count'
+      )
+    : null;
   const initialCountText = projectCountEl?.textContent?.trim() ?? '';
 
   projectFilters.forEach((btn) => {

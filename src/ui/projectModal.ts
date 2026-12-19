@@ -37,7 +37,10 @@ function sanitizeUrl(rawUrl: string): string | null {
   }
 }
 
-function renderSecondaryLinks(links: SecondaryRepoLink[] | undefined): string {
+function renderSecondaryLinks(
+  links: SecondaryRepoLink[] | undefined,
+  label = 'Related Repositories',
+): string {
   if (!links || links.length === 0) {
     return '';
   }
@@ -59,25 +62,97 @@ function renderSecondaryLinks(links: SecondaryRepoLink[] | undefined): string {
 
   return `
     <div class="project-modal-secondary">
-      <span class="project-modal-secondary-label">Linked Hardware &amp; Embedded Repositories</span>
+      <span class="project-modal-secondary-label">${escapeHtml(label)}</span>
       <div class="project-modal-secondary-list">${pills}</div>
     </div>
   `;
 }
 
+function renderModalBadges(project: ProjectEntry): string {
+  const badges: string[] = [];
+
+  if (project.placement) {
+    const rankAttr = project.placementRank ? ` data-rank="${project.placementRank}"` : '';
+    badges.push(`<span class="org-project-badge"${rankAttr}>${escapeHtml(project.placement)}</span>`);
+  }
+
+  if (project.license) {
+    badges.push(`<span class="org-project-badge is-license">${escapeHtml(project.license)}</span>`);
+  }
+
+  if (badges.length === 0) {
+    return '';
+  }
+
+  return `<div class="project-modal-badges">${badges.join('')}</div>`;
+}
+
+function renderModalMetrics(project: ProjectEntry): string {
+  if (!project.metrics || project.metrics.length === 0) {
+    return '';
+  }
+
+  const metricsHtml = project.metrics
+    .map(
+      (metric) => `
+        <div class="org-project-metric">
+          <dt class="org-project-metric-label">${escapeHtml(metric.label)}</dt>
+          <dd class="org-project-metric-value tabular-nums">${escapeHtml(metric.value)}</dd>
+        </div>
+      `,
+    )
+    .join('');
+
+  return `<dl class="org-project-metrics project-modal-metrics">${metricsHtml}</dl>`;
+}
+
 function renderVerifiedLinks(project: ProjectEntry): string {
   const safeRepoUrl = project.repoUrl ? sanitizeUrl(project.repoUrl) : null;
-  const primaryLinkHtml = safeRepoUrl
-    ? `<a class="project-modal-repo-btn" href="${escapeHtml(safeRepoUrl)}" target="_blank" rel="noopener noreferrer"><span>View Repository on GitHub</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10L10 4M5 4H10V9" /></svg><span class="sr-only"> (opens in new tab)</span></a>`
-    : `<p class="project-modal-status-note">Private or academic repository — architectural details documented above.</p>`;
+  const safeDemoUrl = project.demoUrl ? sanitizeUrl(project.demoUrl) : null;
+  const safeOrgUrl = project.organizationUrl ? sanitizeUrl(project.organizationUrl) : null;
 
-  const secondaryLinksHtml = renderSecondaryLinks(project.secondaryLinks);
+  const rowLinks: string[] = [];
+
+  if (safeRepoUrl) {
+    rowLinks.push(
+      `<a class="project-modal-repo-btn" href="${escapeHtml(safeRepoUrl)}" target="_blank" rel="noopener noreferrer"><span>View Repository on GitHub</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10L10 4M5 4H10V9" /></svg><span class="sr-only"> (opens in new tab)</span></a>`,
+    );
+  }
+
+  if (safeDemoUrl) {
+    const demoLabel = project.demoLabel ?? 'Watch Demo Video';
+    rowLinks.push(
+      `<a class="project-modal-demo-btn" href="${escapeHtml(safeDemoUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(demoLabel)}</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5L10.5 7L5 10.5V3.5Z" /></svg><span class="sr-only"> (opens in new tab)</span></a>`,
+    );
+  }
+
+  if (safeOrgUrl) {
+    const orgLabel = `${project.organization ?? 'OnlyChuds'} on GitHub`;
+    rowLinks.push(
+      `<a class="project-modal-org-btn" href="${escapeHtml(safeOrgUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(orgLabel)}</span><span aria-hidden="true">↗</span><span class="sr-only"> (opens in new tab)</span></a>`,
+    );
+  }
+
+  const primaryBlockHtml =
+    rowLinks.length > 0
+      ? `<div class="project-modal-links-row">${rowLinks.join('')}</div>`
+      : '';
+
+  const statusNoteHtml = !safeRepoUrl
+    ? `<p class="project-modal-status-note">Private or academic repository — architectural details documented above.</p>`
+    : '';
+
+  const secondaryLinksHtml = renderSecondaryLinks(
+    project.secondaryLinks,
+    project.secondaryLinksLabel,
+  );
 
   return `
     <section class="project-modal-section project-modal-links" aria-labelledby="modal-links-title">
       <h3 id="modal-links-title" class="project-modal-heading">Verified Links</h3>
       <div class="project-modal-links-body">
-        ${primaryLinkHtml}
+        ${primaryBlockHtml}
+        ${statusNoteHtml}
         ${secondaryLinksHtml}
       </div>
     </section>
@@ -93,6 +168,13 @@ function renderModalMarkup(project: ProjectEntry): string {
     .map((tech) => `<li class="project-modal-tag">${escapeHtml(tech)}</li>`)
     .join('');
 
+  const orgPrefixHtml = project.organization
+    ? `<span class="project-modal-org">${escapeHtml(project.organization)}</span><span class="project-modal-meta-sep" aria-hidden="true">/</span>`
+    : '';
+
+  const badgesHtml = renderModalBadges(project);
+  const metricsHtml = renderModalMetrics(project);
+
   return `
     <div class="project-modal-backdrop" data-close-modal="true" aria-hidden="true"></div>
     <div
@@ -104,6 +186,7 @@ function renderModalMarkup(project: ProjectEntry): string {
     >
       <div class="project-modal-topbar">
         <div class="project-modal-meta">
+          ${orgPrefixHtml}
           <span class="project-modal-category">${escapeHtml(project.category)}</span>
           <span class="project-modal-meta-sep" aria-hidden="true">/</span>
           <span class="project-modal-context">${escapeHtml(project.context)}</span>
@@ -120,8 +203,10 @@ function renderModalMarkup(project: ProjectEntry): string {
         </button>
       </div>
 
+      ${badgesHtml}
       <h2 id="modal-project-title" class="project-modal-title">${escapeHtml(project.title)}</h2>
       <p class="project-modal-summary">${escapeHtml(project.summary)}</p>
+      ${metricsHtml}
 
       <section class="project-modal-section" aria-labelledby="modal-arch-title">
         <h3 id="modal-arch-title" class="project-modal-heading">Architecture &amp; Implementation</h3>
@@ -164,9 +249,11 @@ export function initProjectModal(root: HTMLElement): ProjectModalController {
     modalOpen = false;
     document.removeEventListener('keydown', handleKeyDown);
     document.removeEventListener('focusin', handleFocusIn);
-    document.body.classList.remove('modal-open');
     root.removeAttribute('data-modal-open');
     root.innerHTML = '';
+    if (!document.querySelector('[data-modal-open="true"]')) {
+      document.body.classList.remove('modal-open');
+    }
 
     const restoreTarget = previouslyFocused;
     previouslyFocused = null;

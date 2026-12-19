@@ -65,7 +65,11 @@
   #project-modal-root,
   .skip-link,
   .filter-bar,
+  .timeline-filter-bar,
   .timeline-toggle,
+  .org-profile-link,
+  .org-demo-link,
+  .award-inspect-btn,
   .project-repo-link,
   .project-inspect-btn,
   .project-secondary-links,
@@ -153,6 +157,7 @@
   .section-index,
   .projects-count,
   .project-count,
+  .org-section-count,
   .timeline-period,
   .timeline-location,
   .timeline-meta,
@@ -287,7 +292,8 @@
   }
 
   .projects-count,
-  .project-count {
+  .project-count,
+  .org-section-count {
     font-size: 7.4pt !important;
     line-height: 1.2 !important;
   }
@@ -330,6 +336,12 @@
     gap: 4.5pt !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  .timeline-group-entries {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4.5pt !important;
   }
 
   .timeline-entry {
@@ -505,6 +517,394 @@
   .timeline-details li:last-child,
   .timeline-highlights li:last-child {
     margin-bottom: 0 !important;
+  }
+
+  .timeline-group-heading {
+    margin: 3pt 0 1.5pt 0 !important;
+    padding: 0 0 1pt 0 !important;
+    border-bottom: 1px solid #d4d4de !important;
+    font-size: 7.4pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: #2b235a !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* ------------------------------------------------------------------------
+     6b. Organizations & Collective — OnlyChuds (Compact Black-on-White A4)
+     ------------------------------------------------------------------------ */
+  .org-dossier {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4.5pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .org-masthead {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) !important;
+    gap: 4pt 10pt !important;
+    align-items: start !important;
+    padding: 4pt 6pt !important;
+    border: 1px solid #b8b8c8 !important;
+    border-radius: 2pt !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .org-identity {
+    display: grid !important;
+    grid-template-columns: 22pt minmax(0, 1fr) !important;
+    column-gap: 5pt !important;
+    row-gap: 0.75pt !important;
+    align-items: start !important;
+    min-width: 0 !important;
+  }
+
+  .org-identity-copy {
+    display: contents !important;
+  }
+
+  .org-identity-top {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5pt !important;
+  }
+
+  .org-monogram {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    align-self: center !important;
+    width: 22pt !important;
+    height: 22pt !important;
+    min-width: 22pt !important;
+    min-height: 22pt !important;
+    border: 1px solid #111118 !important;
+    border-radius: 2pt !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 9pt !important;
+    font-weight: 700 !important;
+    color: #111118 !important;
+  }
+
+  .org-kicker-group {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.5pt !important;
+  }
+
+  .org-kicker {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    margin: 0 !important;
+    font-size: 6.8pt !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-name {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    align-self: start !important;
+    margin: 0 !important;
+    font-size: 11.5pt !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    color: #111118 !important;
+  }
+
+  .org-name em {
+    color: #2b235a !important;
+    font-style: italic !important;
+  }
+
+  .org-bio {
+    grid-column: 1 / -1 !important;
+    margin: 1.5pt 0 0 0 !important;
+    font-size: 7.7pt !important;
+    line-height: 1.28 !important;
+    color: #111118 !important;
+  }
+
+  .org-scope {
+    grid-column: 1 / -1 !important;
+    margin: 1.5pt 0 0 0 !important;
+    padding-top: 2pt !important;
+    border-top: 1px solid #d4d4de !important;
+    font-size: 7pt !important;
+    line-height: 1.24 !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-identity .project-url {
+    grid-column: 1 / -1 !important;
+  }
+
+  .org-roster {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2pt !important;
+    padding-left: 8pt !important;
+    border-left: 1px solid #d4d4de !important;
+    min-width: 0 !important;
+  }
+
+  .org-roster-label,
+  .org-roster-heading {
+    margin: 0 !important;
+    font-size: 6.8pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-team-list,
+  .org-roster-list {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2pt 4pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+  }
+
+  .org-team-item,
+  .org-roster-item {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .org-member-link {
+    display: inline-flex !important;
+    min-height: 0 !important;
+    padding: 0.5pt 3pt !important;
+    border: 1px solid #c2c2d0 !important;
+    border-radius: 1.5pt !important;
+    font-size: 7pt !important;
+    line-height: 1.2 !important;
+    color: #111118 !important;
+  }
+
+  .org-member-link.is-self {
+    border-color: #2b235a !important;
+    font-weight: 600 !important;
+    color: #2b235a !important;
+  }
+
+  .org-podium-strip {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .org-podium-item {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1pt !important;
+    min-height: 0 !important;
+    padding: 2.5pt 4.5pt !important;
+    border: 1px solid #c2c2d0 !important;
+    border-top: 1.5pt solid #111118 !important;
+    border-radius: 2pt !important;
+    color: #111118 !important;
+    font-size: 7.1pt !important;
+    line-height: 1.22 !important;
+  }
+
+  .org-podium-rank {
+    font-size: 6.4pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    font-variant-numeric: tabular-nums !important;
+    line-height: 1.15 !important;
+  }
+
+  .org-podium-title {
+    font-size: 8.2pt !important;
+    font-weight: 700 !important;
+    line-height: 1.16 !important;
+    color: #111118 !important;
+  }
+
+  .org-podium-meta {
+    font-size: 6.5pt !important;
+    line-height: 1.2 !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-podium-item[data-rank="1"] {
+    border-top-color: #111118 !important;
+  }
+
+  .org-podium-item[data-rank="1"] .org-podium-rank {
+    color: #111118 !important;
+  }
+
+  .org-podium-item[data-rank="2"] {
+    border-top-color: #3a3a4a !important;
+  }
+
+  .org-podium-item[data-rank="2"] .org-podium-rank {
+    color: #3a3a4a !important;
+  }
+
+  .org-podium-item[data-rank="3"] {
+    border-top-color: #2b235a !important;
+  }
+
+  .org-podium-item[data-rank="3"] .org-podium-rank {
+    color: #2b235a !important;
+  }
+
+  .org-projects-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4pt 8pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .org-project-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.5pt !important;
+    margin: 0 !important;
+    padding: 3pt 4.5pt !important;
+    border: 1px solid #c2c2d0 !important;
+    border-radius: 2pt !important;
+  }
+
+  .org-project-top {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: baseline !important;
+    gap: 3pt !important;
+  }
+
+  .org-project-slug {
+    font-size: 6.7pt !important;
+    line-height: 1.2 !important;
+    color: #3a3a4a !important;
+    word-break: break-all !important;
+  }
+
+  .org-project-badge {
+    padding: 0 2.5pt !important;
+    border: 1px solid #2b235a !important;
+    border-radius: 1.5pt !important;
+    font-size: 6.4pt !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    color: #2b235a !important;
+    white-space: nowrap !important;
+  }
+
+  .org-project-title {
+    margin: 0 !important;
+    font-size: 8.6pt !important;
+    font-weight: 700 !important;
+    line-height: 1.18 !important;
+    color: #111118 !important;
+  }
+
+  .org-project-title-btn {
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    font: inherit !important;
+    color: #111118 !important;
+    text-align: left !important;
+  }
+
+  .org-project-event {
+    margin: 0 !important;
+    font-size: 6.8pt !important;
+    line-height: 1.2 !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-project-metrics {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2pt 8pt !important;
+    margin: 0 !important;
+    padding: 1.5pt 0 !important;
+    border-top: 1px solid #d4d4de !important;
+    border-bottom: 1px solid #d4d4de !important;
+  }
+
+  .org-metric,
+  .org-project-metric {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    gap: 2pt !important;
+  }
+
+  .org-metric-label,
+  .org-project-metric-label {
+    font-size: 6.4pt !important;
+    text-transform: uppercase !important;
+    color: #3a3a4a !important;
+  }
+
+  .org-metric-value,
+  .org-project-metric-value {
+    margin: 0 !important;
+    font-size: 7.4pt !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums !important;
+    color: #111118 !important;
+  }
+
+  .org-project-summary {
+    margin: 0 !important;
+    font-size: 7.3pt !important;
+    line-height: 1.24 !important;
+    color: #111118 !important;
+  }
+
+  .org-project-stack {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 1.5pt 2.5pt !important;
+    margin: 0.5pt 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+  }
+
+  .org-project-footer {
+    margin-top: 0.5pt !important;
+    padding-top: 1pt !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.5pt !important;
+  }
+
+  .org-dossier .project-url,
+  .org-dossier .print-only,
+  .org-dossier .print-only-inline {
+    font-size: 6.8pt !important;
+    line-height: 1.2 !important;
+    color: #3a3a4a !important;
+    word-break: break-all !important;
+    overflow-wrap: anywhere !important;
   }
 
   /* ------------------------------------------------------------------------

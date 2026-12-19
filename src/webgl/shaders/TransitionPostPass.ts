@@ -11,12 +11,13 @@ const TRANSITION_VERTEX_SHADER = /* glsl */ `
 `;
 
 /**
- * Linear-space optical transition shader.
+ * Linear-space velocity-coupled optical transition shader.
  * Must run in EffectComposer before OutputPass (no sRGB encoding or tone mapping here).
  */
 const TRANSITION_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform float uEnergy;
+  uniform float uVelocity;
   uniform float uTime;
   uniform float uAspect;
 
@@ -25,27 +26,35 @@ const TRANSITION_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     vec2 dir = vUv - 0.5;
     float r2 = dot(dir, dir);
+    float safeDist = sqrt(max(r2, 1e-6));
 
-    // Subtle optical lens warp during chapter transitions
-    vec2 warpedUv = clamp(vUv - dir * r2 * (uEnergy * 0.045), 0.001, 0.999);
+    // Couple chromatic aberration and barrel warp to scroll velocity so pausing
+    // mid-morph renders a razor-sharp frozen sculpture.
+    float velFactor = clamp(uVelocity * 14.0, 0.0, 1.0);
+    float dynamicEnergy = uEnergy * (0.14 + 0.86 * velFactor);
 
-    // Subtle anamorphic RGB chromatic aberration peaking at uEnergy
-    vec2 caOffset = dir * (uEnergy * 0.0042 * (0.35 + r2 * 2.2));
+    // Subtle optical barrel warp driven by velocity-coupled energy
+    vec2 warpedUv = clamp(vUv - dir * r2 * (dynamicEnergy * 0.036), 0.001, 0.999);
+
+    // Anamorphic horizontal RGB chromatic aberration bias
+    vec2 offset = vec2(dir.x * 1.35, dir.y * 0.45) * dynamicEnergy * 0.0036;
     vec4 baseSample = texture2D(tDiffuse, warpedUv);
-    float r = texture2D(tDiffuse, clamp(warpedUv + caOffset, 0.001, 0.999)).r;
-    float b = texture2D(tDiffuse, clamp(warpedUv - caOffset, 0.001, 0.999)).b;
+    float r = texture2D(tDiffuse, clamp(warpedUv + offset, 0.001, 0.999)).r;
+    float b = texture2D(tDiffuse, clamp(warpedUv - offset, 0.001, 0.999)).b;
     vec3 col = vec3(r, baseSample.g, b);
 
-    // Soft cool-indigo radial vignette during transitions
-    float aspectDist = length(dir * vec2(uAspect, 1.0));
-    col = mix(
-      col,
-      col * vec3(0.78, 0.76, 0.92),
-      smoothstep(0.28, 0.92, aspectDist) * uEnergy * 0.36
-    );
+    // Clean dark obsidian-indigo radial vignette (zero-guarded length)
+    float safeAspect = max(uAspect, 0.001);
+    vec2 aspectDir = dir * vec2(safeAspect, 1.0);
+    float aspectDist = sqrt(max(dot(aspectDir, aspectDir), 1e-6));
 
-    // Subtle violet center sheen
-    col += vec3(0.025, 0.016, 0.055) * uEnergy * (1.0 - smoothstep(0.0, 0.65, length(dir)));
+    float baseVignette = smoothstep(0.46, 1.12, aspectDist) * 0.16;
+    float dynamicVignette = smoothstep(0.28, 0.92, aspectDist) * dynamicEnergy * 0.34;
+    col *= mix(vec3(1.0), vec3(0.76, 0.74, 0.90), clamp(baseVignette + dynamicVignette, 0.0, 0.65));
+
+    // Subtle smoked-violet center sheen during active scroll transitions
+    float sheenBreath = 0.94 + 0.06 * sin(uTime * 1.4);
+    col += vec3(0.022, 0.014, 0.048) * dynamicEnergy * sheenBreath * (1.0 - smoothstep(0.0, 0.65, safeDist));
 
     // Preserve linear RGBA for downstream OutputPass
     gl_FragColor = vec4(col, baseSample.a);
@@ -63,6 +72,7 @@ export function createTransitionPostPass(): ShaderPass {
     uniforms: {
       tDiffuse: { value: null },
       uEnergy: { value: 0 },
+      uVelocity: { value: 0 },
       uTime: { value: 0 },
       uAspect: { value: 1.0 },
     },
