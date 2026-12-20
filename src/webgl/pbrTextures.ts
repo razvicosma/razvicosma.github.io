@@ -629,9 +629,13 @@ function createCircuitBumpTexture(size = 512, anisotropy = 4): THREE.CanvasTextu
 }
 
 /**
- * Generates a translucent 512x256 retinal OCT B-scan cross-section with laminar
- * retinal bands (RNFL/GCL/INL/ELM/RPE), Gaussian drusen elevation ridges near center,
- * and subtle interferometric speckle grain in cool mist-indigo (#9B87F5 / #ECEAF4).
+ * Generates a clinical monochrome-silver / cool mist-pearl 512x256 retinal OCT B-scan
+ * cross-section (#0E1018 -> #5A5F72 -> #B8BAC8 -> #ECEAF4) with a whisper-subtle
+ * smoked-amethyst tint on the undulating RPE band & shadowed drusen interiors.
+ * Features concave top macula curvature, straighter bottom edge, fibrous RNFL/GCL/IPL/INL/OPL
+ * stratification, unmistakable dark hyporeflective ONL band, razor-bright EZ line,
+ * multiple crisp drusen elevations, mottled vascular choroidal lacunae fading to void black,
+ * and fine interferometric OCT speckle grain.
  */
 function createOctSliceTexture(
   width = 512,
@@ -640,89 +644,7 @@ function createOctSliceTexture(
 ): THREE.CanvasTexture {
   const data = new Uint8Array(width * height * 4);
 
-  // Precompute 1D anatomical laminar contours and edge fade LUTs along x
-  const yRNFL = new Float32Array(width);
-  const yGCL = new Float32Array(width);
-  const yINL = new Float32Array(width);
-  const yOPL = new Float32Array(width);
-  const yEZ = new Float32Array(width);
-  const yRPE = new Float32Array(width);
-  const yBruch = new Float32Array(width);
-  const drusenStrength = new Float32Array(width);
-  const hFadeTable = new Float32Array(width);
-  const vFadeTable = new Float32Array(height);
-
-  // Precompute 1D trig LUTs for choroidMottle so inner loop uses zero sin/cos calls
-  const sinAx = new Float32Array(width);
-  const cosAx = new Float32Array(width);
-  const cosBx = new Float32Array(width);
-  const sinBx = new Float32Array(width);
-
-  const invWidthMinus1 = 1 / (width - 1);
-  for (let x = 0; x < width; x++) {
-    const u = x * invWidthMinus1;
-    const centered = u - 0.5;
-    const c2 = centered * centered;
-
-    hFadeTable[x] = smoothstep(0.02, 0.14, u) * (1 - smoothstep(0.86, 0.98, u));
-    sinAx[x] = Math.sin(x * 0.14);
-    cosAx[x] = Math.cos(x * 0.14);
-    cosBx[x] = Math.cos(x * 0.08);
-    sinBx[x] = Math.sin(x * 0.08);
-
-    // Gentle physiological retinal curvature & shallow central foveal pit
-    const maculaCurve = 12 * c2;
-    const fovealPit = 16 * Math.exp(-c2 / 0.011);
-
-    // Smooth Gaussian drusen elevation domes near the center beneath RPE
-    const du1 = u - 0.435;
-    const du2 = u - 0.515;
-    const du3 = u - 0.595;
-    const d1 = 15 * Math.exp(-(du1 * du1) / 0.0011);
-    const d2 = 21 * Math.exp(-(du2 * du2) / 0.0015);
-    const d3 = 11 * Math.exp(-(du3 * du3) / 0.0009);
-    const drusenBump = d1 + d2 + d3;
-
-    // Subtle organic undulation
-    const organic =
-      1.8 * Math.sin(u * Math.PI * 7 + 0.4) + 1.1 * Math.sin(u * Math.PI * 15 + 1.3);
-
-    const baseUpper = 68 + maculaCurve + fovealPit + organic * 0.55;
-    yRNFL[x] = baseUpper;
-    yGCL[x] = baseUpper + 18 * (1 - 0.68 * Math.exp(-c2 / 0.009));
-    yINL[x] = yGCL[x] + 15 * (1 - 0.45 * Math.exp(-c2 / 0.012));
-    yOPL[x] = yINL[x] + 14 - drusenBump * 0.12;
-
-    // Bruch's membrane stays smooth underneath; RPE and EZ drape over the drusen domes
-    const bruchBase = 168 + maculaCurve * 0.75 + organic * 0.35;
-    yBruch[x] = bruchBase;
-    yRPE[x] = bruchBase - 2.5 - drusenBump;
-    yEZ[x] = yRPE[x] - 11.5;
-    drusenStrength[x] = drusenBump > 1.5 ? Math.min(1, drusenBump / 16) : 0;
-  }
-
-  for (let y = 0; y < height; y++) {
-    vFadeTable[y] = smoothstep(14, 52, y) * (1 - smoothstep(height - 54, height - 10, y));
-  }
-
-  // Inverse squared Gaussian widths and 11*sigma^2 cutoff thresholds (exp(-11) < 2e-5)
-  const invRnfl2 = 1 / (4.8 * 4.8);
-  const maxRnfl2 = 11 * (4.8 * 4.8);
-  const invGcl2 = 1 / (6.2 * 6.2);
-  const maxGcl2 = 11 * (6.2 * 6.2);
-  const invInl2 = 1 / (4.5 * 4.5);
-  const maxInl2 = 11 * (4.5 * 4.5);
-  const invOpl2 = 1 / (3.8 * 3.8);
-  const maxOpl2 = 11 * (3.8 * 3.8);
-  const invEz2 = 1 / (2.6 * 2.6);
-  const maxEz2 = 11 * (2.6 * 2.6);
-  const invRpe2 = 1 / (3.6 * 3.6);
-  const maxRpe2 = 11 * (3.6 * 3.6);
-  const invBruch2 = 1 / (2.0 * 2.0);
-  const maxBruch2 = 11 * (2.0 * 2.0);
-  const invChoroidDepth = 1 / 24;
-
-  // Fast inline xorshift32 PRNG for OCT interferometric speckle grain
+  // Deterministic PRNG (xorshift32) for clinical speckle, smooth value noise, and lacunae layout
   let rng = 0x9e3779b9;
   const nextRand = () => {
     rng ^= rng << 13;
@@ -731,14 +653,214 @@ function createOctSliceTexture(
     return ((rng >>> 0) & 0xffff) / 65535;
   };
 
+  // Build deterministic 2D lattice value noise for organic isotropic choroid/tissue mottling (no striping!)
+  const gridW = 64;
+  const gridH = 32;
+  const noiseGrid = new Float32Array(gridW * gridH);
+  for (let i = 0; i < noiseGrid.length; i++) noiseGrid[i] = nextRand();
+
+  const sampleNoise = (nx: number, ny: number): number => {
+    const gx = ((nx % gridW) + gridW) % gridW;
+    const gy = ((ny % gridH) + gridH) % gridH;
+    const x0 = gx | 0;
+    const y0 = gy | 0;
+    const x1 = (x0 + 1) % gridW;
+    const y1 = (y0 + 1) % gridH;
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const row0 = y0 * gridW;
+    const row1 = y1 * gridW;
+    const v00 = noiseGrid[row0 + x0];
+    const v10 = noiseGrid[row0 + x1];
+    const v01 = noiseGrid[row1 + x0];
+    const v11 = noiseGrid[row1 + x1];
+    const top = v00 + (v10 - v00) * sx;
+    const bot = v01 + (v11 - v01) * sx;
+    return top + (bot - top) * sy;
+  };
+
+  const sampleFbm = (x: number, y: number): number =>
+    sampleNoise(x * 0.055, y * 0.085) * 0.52 +
+    sampleNoise(x * 0.13 + 17.3, y * 0.19 + 9.1) * 0.30 +
+    sampleNoise(x * 0.29 + 41.7, y * 0.39 + 23.4) * 0.18;
+
+  // Precompute 1D anatomical laminar contours and edge fade LUTs along x
+  const yRNFL = new Float32Array(width);
+  const yGCL = new Float32Array(width);
+  const yIPL = new Float32Array(width);
+  const yINL = new Float32Array(width);
+  const yOPL = new Float32Array(width);
+  const yELM = new Float32Array(width);
+  const yEZ = new Float32Array(width);
+  const yRPE = new Float32Array(width);
+  const yBruch = new Float32Array(width);
+  const rnflScale = new Float32Array(width);
+  const gclScale = new Float32Array(width);
+  const drusenStrength = new Float32Array(width);
+  const drusenSlope = new Float32Array(width);
+  const aScanJitter = new Float32Array(width);
+  const hFadeTable = new Float32Array(width);
+  const vFadeTable = new Float32Array(height);
+
+  // Subtle column-level A-scan optical attenuation variation
+  let prevAScan = 1.0;
+  for (let x = 0; x < width; x++) {
+    const raw = 0.90 + 0.20 * nextRand();
+    prevAScan = prevAScan * 0.55 + raw * 0.45;
+    aScanJitter[x] = prevAScan;
+  }
+
+  const invWidthMinus1 = 1 / (width - 1);
+  for (let x = 0; x < width; x++) {
+    const u = x * invWidthMinus1;
+    const centered = u - 0.5;
+    const c2 = centered * centered;
+
+    hFadeTable[x] = smoothstep(0.015, 0.11, u) * (1 - smoothstep(0.89, 0.985, u));
+
+    // Concave sweeping top curvature vs flatter/straighter bottom Bruch's datum
+    const topConcave = -64 * c2;
+    const foveaNarrow = Math.exp(-c2 / 0.0085);
+    const fovealPit = 22 * foveaNarrow;
+    const absOffset = Math.abs(centered) - 0.16;
+    const parafoveaPeak = Math.exp(-(absOffset * absOffset) / 0.016);
+
+    // Organic physiological micro-undulation along ILM
+    const organicTop =
+      1.6 * Math.sin(u * Math.PI * 5 + 0.5) +
+      0.9 * Math.sin(u * Math.PI * 11 + 1.9) +
+      (sampleNoise(x * 0.09, 2.4) - 0.5) * 2.1;
+
+    // Asymmetric, clinically authentic drusen elevations (1 broad hero dome, confluent shoulders,
+    // minor satellite bump — avoids repetitive sinusoidal look)
+    const du1 = u - 0.355;
+    const du2 = u - 0.445;
+    const du3 = u - 0.518;
+    const du4 = u - 0.625;
+    const du5 = u - 0.265;
+    const d1 = 9.5 * Math.exp(-(du1 * du1) / 0.00085);
+    const d2 = 16.5 * Math.exp(-(du2 * du2) / 0.0022);
+    const d3 = 20.5 * Math.exp(-(du3 * du3) / 0.0014);
+    const d4 = 12.0 * Math.exp(-(du4 * du4) / 0.0013);
+    const d5 = 4.0 * Math.exp(-(du5 * du5) / 0.00075);
+    const microRpe = (sampleNoise(x * 0.08 + 5.1, 14.2) - 0.5) * 1.9;
+    const drusenBump = Math.min(28, d1 + d2 + d3 + d4 + d5);
+
+    // Slightly lower inner-retinal contour so the inner complex, dark ONL, and photoreceptors balance naturally
+    const baseUpper = 72 + topConcave + fovealPit + organicTop;
+    const rnflThick =
+      (10.5 + 4.0 * Math.exp(-((u - 0.13) * (u - 0.13)) / 0.055)) * (1 - 0.78 * foveaNarrow);
+    const gclThick = (14.5 + 4.5 * parafoveaPeak) * (1 - 0.74 * foveaNarrow);
+    const iplThick = (11.5 + 2.5 * parafoveaPeak) * (1 - 0.68 * foveaNarrow);
+    const inlThick = (9.5 + 1.5 * parafoveaPeak) * (1 - 0.60 * foveaNarrow);
+    const oplThick = 6.5 * (1 - 0.35 * foveaNarrow);
+
+    yRNFL[x] = baseUpper;
+    yGCL[x] = yRNFL[x] + rnflThick;
+    yIPL[x] = yGCL[x] + gclThick * 0.82;
+    yINL[x] = yIPL[x] + iplThick * 0.85;
+    yOPL[x] = yINL[x] + inlThick + oplThick * 0.45 - drusenBump * 0.16;
+
+    rnflScale[x] = Math.max(0.20, 1 - 0.76 * foveaNarrow);
+    gclScale[x] = Math.max(0.24, 1 - 0.66 * foveaNarrow);
+
+    // Flatter, straighter Bruch's membrane underneath with subtle organic micro-variation
+    const bruchBase =
+      174 - 10 * c2 + 0.85 * Math.sin(u * Math.PI * 4 + 0.3) + (sampleNoise(x * 0.06, 22.8) - 0.5) * 1.4;
+    yBruch[x] = bruchBase;
+    yRPE[x] = bruchBase - 2.6 - drusenBump + microRpe * (0.45 + 0.55 * Math.min(1, drusenBump / 10));
+    yEZ[x] = yRPE[x] - (8.8 - 1.5 * Math.min(1, drusenBump / 24)) + microRpe * 0.25;
+    yELM[x] = yEZ[x] - 5.2;
+    drusenStrength[x] = drusenBump > 1.2 ? Math.min(1, drusenBump / 14) : 0;
+  }
+
+  for (let x = 1; x < width - 1; x++) {
+    drusenSlope[x] = Math.min(1, Math.abs(yRPE[x + 1] - yRPE[x - 1]) * 0.42);
+  }
+
+  for (let y = 0; y < height; y++) {
+    vFadeTable[y] = smoothstep(8, 30, y) * (1 - smoothstep(height - 30, height - 4, y));
+  }
+
+  // Distribute Sattler's (upper smaller) & Haller's (deeper larger) vascular lacunae UNIFORMLY across full width
+  const sattlerCount = 18;
+  const hallerCount = 16;
+  const lacunaCount = sattlerCount + hallerCount;
+  const lacCx = new Float32Array(lacunaCount);
+  const lacCy = new Float32Array(lacunaCount);
+  const lacInvRx2 = new Float32Array(lacunaCount);
+  const lacInvRy2 = new Float32Array(lacunaCount);
+  const lacMinY = new Float32Array(lacunaCount);
+  const lacMaxY = new Float32Array(lacunaCount);
+  const lacMinX = new Float32Array(lacunaCount);
+  const lacMaxX = new Float32Array(lacunaCount);
+  const lacDepth = new Float32Array(lacunaCount);
+
+  for (let i = 0; i < lacunaCount; i++) {
+    const isHaller = i >= sattlerCount;
+    const tierIdx = isHaller ? i - sattlerCount : i;
+    const tierTotal = isHaller ? hallerCount : sattlerCount;
+    const jitter = (nextRand() - 0.5) * 0.65;
+    const cx = 28 + ((tierIdx + 0.5 + jitter) / tierTotal) * (width - 56);
+    const clampedX = Math.max(0, Math.min(width - 1, Math.round(cx)));
+    const bY = yBruch[clampedX];
+    const rx = isHaller ? 13 + nextRand() * 14 : 6.5 + nextRand() * 6.5;
+    const ry = isHaller ? 6.5 + nextRand() * 6.0 : 3.4 + nextRand() * 3.0;
+    const cy = isHaller
+      ? bY + 26 + nextRand() * 20
+      : bY + 9.5 + nextRand() * 11;
+
+    lacCx[i] = cx;
+    lacCy[i] = cy;
+    lacInvRx2[i] = 1 / (rx * rx);
+    lacInvRy2[i] = 1 / (ry * ry);
+    lacMinX[i] = cx - rx * 1.25;
+    lacMaxX[i] = cx + rx * 1.25;
+    lacMinY[i] = cy - ry * 1.25;
+    lacMaxY[i] = cy + ry * 1.25;
+    lacDepth[i] = isHaller ? 0.85 + nextRand() * 0.14 : 0.72 + nextRand() * 0.20;
+  }
+
+  // Inverse squared Gaussian widths and 11*sigma^2 cutoff thresholds
+  const invIlm2 = 1 / (1.8 * 1.8);
+  const maxIlm2 = 11 * (1.8 * 1.8);
+  const invRnfl2 = 1 / (5.2 * 5.2);
+  const maxRnfl2 = 11 * (5.2 * 5.2);
+  const invGcl2 = 1 / (5.8 * 5.8);
+  const maxGcl2 = 11 * (5.8 * 5.8);
+  const invIpl2 = 1 / (4.8 * 4.8);
+  const maxIpl2 = 11 * (4.8 * 4.8);
+  const invInl2 = 1 / (3.8 * 3.8);
+  const maxInl2 = 11 * (3.8 * 3.8);
+  const invOpl2 = 1 / (2.8 * 2.8);
+  const maxOpl2 = 11 * (2.8 * 2.8);
+  const invElm2 = 1 / (1.45 * 1.45);
+  const maxElm2 = 11 * (1.45 * 1.45);
+  const invEz2 = 1 / (1.65 * 1.65);
+  const maxEz2 = 11 * (1.65 * 1.65);
+  const invRpe2 = 1 / (3.0 * 3.0);
+  const maxRpe2 = 11 * (3.0 * 3.0);
+  const invBruch2 = 1 / (1.5 * 1.5);
+  const maxBruch2 = 11 * (1.5 * 1.5);
+  const invChoroidDepth = 1 / 42;
+
   for (let y = 0; y < height; y++) {
     const vFade = vFadeTable[y];
-    const sinAy = Math.sin(y * 0.19);
-    const cosAy = Math.cos(y * 0.19);
-    const cosBy = Math.cos(y * 0.11);
-    const sinBy = Math.sin(y * 0.11);
-    // Flip row index so flipY=false DataTexture matches CanvasTexture UV orientation
+    const fineBandShimmer = 0.92 + 0.08 * Math.sin(y * 1.65 + 0.4);
     const outRow = (height - 1 - y) * width;
+
+    // Collect active lacuna indices for this scanline
+    const activeLacs: number[] = [];
+    for (let i = 0; i < lacunaCount; i++) {
+      if (y >= lacMinY[i] && y <= lacMaxY[i]) {
+        activeLacs.push(i);
+      }
+    }
+    const activeLacCount = activeLacs.length;
+
+    let prevSpeckle = 1.0;
 
     for (let x = 0; x < width; x++) {
       const edgeAlpha = vFade * hFadeTable[x];
@@ -746,79 +868,221 @@ function createOctSliceTexture(
 
       if (edgeAlpha <= 0.002) {
         data[idx] = 14;
-        data[idx + 1] = 15;
-        data[idx + 2] = 31;
+        data[idx + 1] = 16;
+        data[idx + 2] = 24;
         data[idx + 3] = 0;
         continue;
       }
 
       const rnflY = yRNFL[x];
       const gclY = yGCL[x];
+      const iplY = yIPL[x];
       const inlY = yINL[x];
       const oplY = yOPL[x];
+      const elmY = yELM[x];
       const ezY = yEZ[x];
       const rpeY = yRPE[x];
       const bruchY = yBruch[x];
 
-      const dRnfl2 = (y - rnflY) * (y - rnflY);
-      const dGcl2 = (y - gclY) * (y - gclY);
-      const dInl2 = (y - inlY) * (y - inlY);
-      const dOpl2 = (y - oplY) * (y - oplY);
-      const dEz2 = (y - ezY) * (y - ezY);
-      const dRpe2 = (y - rpeY) * (y - rpeY);
-      const dBruch2 = (y - bruchY) * (y - bruchY);
+      const dRnfl = y - rnflY;
+      const dGcl = y - gclY;
+      const dIpl = y - iplY;
+      const dInl = y - inlY;
+      const dOpl = y - oplY;
+      const dElm = y - elmY;
+      const dEz = y - ezY;
+      const dRpe = y - rpeY;
+      const dBruch = y - bruchY;
 
-      const rnfl = dRnfl2 < maxRnfl2 ? Math.exp(-dRnfl2 * invRnfl2) : 0;
-      const gcl = dGcl2 < maxGcl2 ? Math.exp(-dGcl2 * invGcl2) : 0;
+      const dRnfl2 = dRnfl * dRnfl;
+      const dGcl2 = dGcl * dGcl;
+      const dIpl2 = dIpl * dIpl;
+      const dInl2 = dInl * dInl;
+      const dOpl2 = dOpl * dOpl;
+      const dElm2 = dElm * dElm;
+      const dEz2 = dEz * dEz;
+      const dRpe2 = dRpe * dRpe;
+      const dBruch2 = dBruch * dBruch;
+
+      const ilm = dRnfl2 < maxIlm2 ? Math.exp(-dRnfl2 * invIlm2) : 0;
+      const rnfl =
+        dRnfl2 < maxRnfl2 ? Math.exp(-((dRnfl - 2.4) * (dRnfl - 2.4)) * invRnfl2) * rnflScale[x] : 0;
+      const gcl = dGcl2 < maxGcl2 ? Math.exp(-dGcl2 * invGcl2) * gclScale[x] : 0;
+      const ipl = dIpl2 < maxIpl2 ? Math.exp(-dIpl2 * invIpl2) : 0;
       const inl = dInl2 < maxInl2 ? Math.exp(-dInl2 * invInl2) : 0;
       const opl = dOpl2 < maxOpl2 ? Math.exp(-dOpl2 * invOpl2) : 0;
+      const elm = dElm2 < maxElm2 ? Math.exp(-dElm2 * invElm2) : 0;
       const ez = dEz2 < maxEz2 ? Math.exp(-dEz2 * invEz2) : 0;
       const rpe = dRpe2 < maxRpe2 ? Math.exp(-dRpe2 * invRpe2) : 0;
       const bruch = dBruch2 < maxBruch2 ? Math.exp(-dBruch2 * invBruch2) : 0;
 
-      // Sub-retinal drusen deposit dome fill between RPE and Bruch's membrane
-      const drusenWeight = drusenStrength[x];
-      const inDrusen =
-        drusenWeight > 0 && y > rpeY && y < bruchY
-          ? smoothstep(rpeY, rpeY + 3, y) *
-            (1 - smoothstep(bruchY - 2.5, bruchY, y)) *
-            drusenWeight
-          : 0;
-
-      // Subtle inner-retinal parenchymal haze between RNFL and EZ
-      const tissueSpan =
-        y > rnflY - 4 && y < rpeY + 4
-          ? smoothstep(rnflY - 4, rnflY + 6, y) * (1 - smoothstep(ezY - 2, rpeY + 4, y))
-          : 0;
-
-      // Faint mottled choroidal stroma beneath Bruch's membrane
-      let deepMistBase = 0;
-      if (y > bruchY) {
-        const belowBruch = Math.exp(-(y - bruchY) * invChoroidDepth);
-        const sinTerm = sinAx[x] * cosAy + cosAx[x] * sinAy;
-        const cosTerm = cosBx[x] * cosBy + sinBx[x] * sinBy;
-        const choroidMottle = 0.5 + 0.5 * sinTerm * cosTerm;
-        deepMistBase = belowBruch * (0.28 + 0.25 * choroidMottle);
+      // Evaluate organic isotropic FBM tissue mottling only where tissue actually exists
+      let tissueMottle = 0.5;
+      if (y > rnflY - 3 && y < 246) {
+        tissueMottle = sampleFbm(x, y);
       }
 
-      const speckle = 0.8 + 0.4 * (nextRand() * 0.65 + nextRand() * 0.35);
+      // Delicate horizontal nerve-fiber striations across RNFL & IPL
+      const fiberStria =
+        0.74 + 0.26 * (Math.sin(dRnfl * 1.85 + tissueMottle * 2.2) * fineBandShimmer);
 
-      const brightBand = Math.min(1, (rnfl * 0.82 + ez * 0.78 + rpe * 1.05 + bruch * 0.42) * speckle);
-      const midBand = Math.min(
+      // Sub-retinal drusen deposit dome interiors beneath undulating RPE
+      const drusenWeight = drusenStrength[x];
+      let inDrusen = 0;
+      if (drusenWeight > 0 && y > rpeY && y < bruchY) {
+        const innerFill =
+          smoothstep(rpeY + 0.5, rpeY + 4.0, y) * (1 - smoothstep(bruchY - 2.0, bruchY + 0.2, y));
+        inDrusen = innerFill * drusenWeight * (0.28 + 0.42 * tissueMottle);
+      }
+
+      // Continuous inner-retinal parenchymal matrix spanning ILM -> OPL so layers fuse organically
+      let innerParenchyma = 0;
+      if (y > rnflY - 2 && y < oplY + 4) {
+        innerParenchyma =
+          smoothstep(rnflY - 1, rnflY + 4, y) * (1 - smoothstep(oplY - 0.5, oplY + 4.0, y));
+      }
+
+      // Unmistakable dark hyporeflective Outer Nuclear Layer (ONL) chasm
+      let onlDarkMask = 0;
+      if (y > oplY - 1 && y < elmY + 2) {
+        onlDarkMask =
+          smoothstep(oplY, oplY + 5.0, y) * (1 - smoothstep(elmY - 3.5, elmY + 1.5, y));
+      }
+
+      // Subtle hyporeflective separation inside INL so IPL/INL/OPL stack reads like real SD-OCT
+      const inlTrough = 1 - 0.44 * inl;
+
+      // Mottled dark vascular choroidal stroma + soft organic oval dark vessel lacunae
+      let choroidStroma = 0;
+      let choroidShadow = 0;
+      if (y > bruchY - 0.5) {
+        const depth = y - bruchY;
+        const belowBruch = Math.exp(-depth * invChoroidDepth);
+        const bottomFade = 1 - smoothstep(208, 248, y);
+
+        // Choriocapillaris bright thin rim just beneath Bruch's + mottled stroma below
+        const choriocap = Math.exp(-depth * 0.22) * 0.35;
+        const mottle = 0.22 + 0.92 * tissueMottle;
+
+        let maxLac = 0;
+        for (let k = 0; k < activeLacCount; k++) {
+          const i = activeLacs[k];
+          if (x < lacMinX[i] || x > lacMaxX[i]) continue;
+          const dx = x - lacCx[i];
+          const dy = y - lacCy[i];
+          const normR2 = dx * dx * lacInvRx2[i] + dy * dy * lacInvRy2[i];
+          if (normR2 < 1.38) {
+            const warp = (tissueMottle - 0.5) * 0.36;
+            const dNorm = Math.sqrt(Math.max(0, normR2)) + warp;
+            const oval = (1 - smoothstep(0.24, 0.96, dNorm)) * lacDepth[i];
+            if (oval > maxLac) maxLac = oval;
+          }
+        }
+
+        // Authentic optical posterior shadowing beneath steep drusen flanks
+        const drusenAtten = 1 - 0.28 * drusenWeight - 0.22 * drusenSlope[x];
+        const stromaOpen = 1 - maxLac * 0.88;
+        choroidStroma =
+          belowBruch * bottomFade * (choriocap + mottle * 0.62) * stromaOpen * drusenAtten;
+        choroidShadow = belowBruch * bottomFade * maxLac;
+      }
+
+      // Fine clinical interferometric OCT speckle with Rayleigh-like micro-glints & subtle horizontal cohesion
+      const r1 = nextRand();
+      const r2 = nextRand();
+      const r3 = nextRand();
+      const rawSpeckle = 0.58 + 0.86 * (r1 * r2 * 0.42 + r3 * 0.58);
+      const speckle = (prevSpeckle * 0.30 + rawSpeckle * 0.70) * aScanJitter[x];
+      prevSpeckle = rawSpeckle;
+
+      // Specular outer & inner boundary bands (ILM, razor-bright EZ, luminous RPE, subtle ELM/Bruch)
+      const peakSpec =
+        ilm * 0.92 +
+        ez * 1.18 +
+        rpe * 1.12 +
+        elm * 0.40 +
+        bruch * 0.50;
+      const brightBand = Math.min(1, peakSpec * speckle);
+
+      // Continuously filled, delicately striated inner retina (RNFL -> GCL -> IPL -> INL -> OPL)
+      const innerBands =
+        (rnfl * 0.78 * fiberStria +
+          gcl * 0.36 * inlTrough +
+          ipl * 0.58 * fiberStria +
+          opl * 0.62 +
+          innerParenchyma * (0.28 + 0.16 * tissueMottle) * inlTrough) *
+        (1 - onlDarkMask * 0.88);
+
+      // Unmistakable dark ONL carries sparse fine clinical speckle (looks like real retina, not dead void)
+      const onlNoise = onlDarkMask * (0.048 + 0.042 * tissueMottle) * rawSpeckle;
+      const midBand = Math.min(1, (innerBands + onlNoise) * speckle);
+      const drusenInterior = Math.min(1, inDrusen * speckle);
+      const choroidSignal = Math.min(1, choroidStroma * (0.78 + 0.44 * rawSpeckle));
+
+      // Monochrome clinical silver / cool mist-pearl luminance ramp:
+      // #0E1018 (14,16,24) -> #5A5F72 (90,95,114) -> #B8BAC8 (184,186,200) -> #ECEAF4 (236,234,244)
+      const intensity = Math.min(
         1,
-        (gcl * 0.52 + inl * 0.38 + opl * 0.46 + inDrusen * 0.55 + tissueSpan * 0.16) * speckle
+        Math.max(
+          brightBand * 0.98,
+          midBand * 0.80 + choroidSignal * 0.64 + drusenInterior * 0.38
+        )
       );
-      const deepMist = deepMistBase * speckle;
 
-      // Palette blend: dark indigo base (#0E0F1F) -> electric iris (#9B87F5) -> cool mist pearl (#ECEAF4)
-      const irisMix = Math.min(1, midBand * 0.9 + deepMist * 0.7);
-      const pearlMix = Math.min(1, brightBand * 0.92);
+      let r = 14;
+      let g = 16;
+      let b = 24;
 
-      const r = 14 + irisMix * (155 - 14) + pearlMix * (236 - 155);
-      const g = 15 + irisMix * (135 - 15) + pearlMix * (234 - 135);
-      const b = 31 + irisMix * (245 - 31) + pearlMix * (244 - 245);
+      if (intensity < 0.36) {
+        const t = intensity / 0.36;
+        r = 14 + t * (90 - 14);
+        g = 16 + t * (95 - 16);
+        b = 24 + t * (114 - 24);
+      } else if (intensity < 0.72) {
+        const t = (intensity - 0.36) / 0.36;
+        r = 90 + t * (184 - 90);
+        g = 95 + t * (186 - 95);
+        b = 114 + t * (200 - 114);
+      } else {
+        const t = (intensity - 0.72) / 0.28;
+        r = 184 + t * (236 - 184);
+        g = 186 + t * (234 - 186);
+        b = 200 + t * (244 - 200);
+      }
 
-      const rawAlpha = Math.min(1, brightBand * 0.9 + midBand * 0.56 + deepMist * 0.34);
+      // Whisper-subtle smoked-amethyst tint (~14–16%) strictly on the undulating RPE band
+      const rpeTintMix = Math.min(0.18, rpe * 0.16);
+      if (rpeTintMix > 0.002) {
+        r = r * (1 - rpeTintMix) + 128 * rpeTintMix;
+        g = g * (1 - rpeTintMix) + 98 * rpeTintMix;
+        b = b * (1 - rpeTintMix) + 216 * rpeTintMix;
+      }
+
+      // Dark-amethyst shadowed drusen interiors underneath elevated RPE arches
+      if (drusenInterior > 0.01) {
+        const druseMix = Math.min(0.55, drusenInterior * 0.75);
+        r = r * (1 - druseMix) + 46 * druseMix;
+        g = g * (1 - druseMix) + 37 * druseMix;
+        b = b * (1 - druseMix) + 74 * druseMix;
+      }
+
+      // Deepen choroidal vessel lacunae lumens smoothly toward void obsidian-black
+      if (choroidShadow > 0.02) {
+        const cav = 1 - Math.min(0.90, choroidShadow * 0.90);
+        r *= cav;
+        g *= cav;
+        b *= cav;
+      }
+
+      // Strong anatomical alpha hierarchy
+      const rawAlpha = Math.min(
+        1,
+        brightBand * 0.96 +
+          midBand * 0.74 +
+          choroidSignal * 0.68 +
+          drusenInterior * 0.54 +
+          onlDarkMask * 0.16
+      );
 
       data[idx] = clampByte(r);
       data[idx + 1] = clampByte(g);
