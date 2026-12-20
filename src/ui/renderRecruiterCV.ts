@@ -82,10 +82,45 @@ function renderHeader(): string {
   const safeEmail = escapeHtml(CONTACT.email);
   const safeGithubUrl = escapeHtml(sanitizeUrl(CONTACT.githubUrl) ?? '#');
   const safeLinkedinUrl = escapeHtml(sanitizeUrl(CONTACT.linkedinUrl) ?? '#');
+  const safeScholarUrl = CONTACT.scholarUrl ? sanitizeUrl(CONTACT.scholarUrl) : null;
+  const safeResearchGateUrl = CONTACT.researchGateUrl
+    ? sanitizeUrl(CONTACT.researchGateUrl)
+    : null;
   const safeSiteUrl = escapeHtml(sanitizeUrl(CONTACT.siteUrl) ?? '#');
   const displayGithub = escapeHtml(stripProtocol(CONTACT.githubUrl));
   const displaySite = escapeHtml(stripProtocol(CONTACT.siteUrl));
   const displayLinkedin = escapeHtml(stripProtocol(CONTACT.linkedinUrl));
+
+  const scholarActionHtml = safeScholarUrl
+    ? `
+        <a
+          class="cv-action-btn no-print"
+          href="${escapeHtml(safeScholarUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google Scholar<span class="sr-only"> (opens in new tab)</span>
+        </a>
+      `
+    : '';
+  const researchGateActionHtml = safeResearchGateUrl
+    ? `
+        <a
+          class="cv-action-btn no-print"
+          href="${escapeHtml(safeResearchGateUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          ResearchGate<span class="sr-only"> (opens in new tab)</span>
+        </a>
+      `
+    : '';
+  const scholarPrintMetaHtml = safeScholarUrl
+    ? `<a href="${escapeHtml(safeScholarUrl)}">${escapeHtml(stripProtocol(safeScholarUrl))}</a>`
+    : '';
+  const researchGatePrintMetaHtml = safeResearchGateUrl
+    ? `<a href="${escapeHtml(safeResearchGateUrl)}">${escapeHtml(stripProtocol(safeResearchGateUrl))}</a>`
+    : '';
 
   const primaryOrg = ORGANIZATIONS[0];
   const safeOrgUrl = primaryOrg ? sanitizeUrl(primaryOrg.url) : null;
@@ -140,6 +175,8 @@ function renderHeader(): string {
         >
           LinkedIn<span class="sr-only"> (opens in new tab)</span>
         </a>
+        ${scholarActionHtml}
+        ${researchGateActionHtml}
         <button type="button" class="cv-action-btn print-cv-btn no-print">
           Download CV
         </button>
@@ -152,6 +189,8 @@ function renderHeader(): string {
         <a href="${safeGithubUrl}">${displayGithub}</a>
         ${orgPrintMetaHtml}
         <a href="${safeLinkedinUrl}">${displayLinkedin}</a>
+        ${scholarPrintMetaHtml}
+        ${researchGatePrintMetaHtml}
       </div>
     </header>
   `;
@@ -562,6 +601,7 @@ function renderProjectEntry(project: ProjectEntry): string {
   const safeId = escapeHtml(project.id);
   const safeCategory = escapeHtml(project.category);
   const safeRepoUrl = project.repoUrl ? sanitizeUrl(project.repoUrl) : null;
+  const safePaperUrl = project.paperUrl ? sanitizeUrl(project.paperUrl) : null;
 
   const stackHtml = project.stack
     .map((tech) => `<li class="stack-tag">${escapeHtml(tech)}</li>`)
@@ -583,6 +623,23 @@ function renderProjectEntry(project: ProjectEntry): string {
       </a>
     `
     : `<span class="repo-private-tag">Private / Local Repository</span>`;
+
+  const paperLinkHtml = safePaperUrl
+    ? `
+      <a
+        class="project-repo-link org-demo-link"
+        href="${escapeHtml(safePaperUrl)}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        ${escapeHtml(project.paperLabel ?? 'Published Paper (DOI)')}<span class="sr-only"> (opens in new tab)</span>
+      </a>
+    `
+    : '';
+
+  const printPaperUrlHtml = safePaperUrl
+    ? `<span class="project-url print-only">DOI: ${escapeHtml(safePaperUrl)}</span>`
+    : '';
 
   const printRepoUrlHtml = safeRepoUrl
     ? `<span class="project-url print-only">${escapeHtml(safeRepoUrl)}</span>`
@@ -643,9 +700,11 @@ function renderProjectEntry(project: ProjectEntry): string {
       <footer class="project-footer">
         <div class="project-footer-primary">
           ${primaryRepoHtml}
+          ${paperLinkHtml}
           ${inspectButtonHtml}
         </div>
         ${printRepoUrlHtml}
+        ${printPaperUrlHtml}
         ${secondaryLinksHtml}
       </footer>
     </article>
@@ -809,7 +868,36 @@ function renderFooter(): string {
   const safeEmail = escapeHtml(CONTACT.email);
   const safeGithubUrl = escapeHtml(sanitizeUrl(CONTACT.githubUrl) ?? '#');
   const safeLinkedinUrl = escapeHtml(sanitizeUrl(CONTACT.linkedinUrl) ?? '#');
+  const safeScholarUrl = CONTACT.scholarUrl ? sanitizeUrl(CONTACT.scholarUrl) : null;
+  const safeResearchGateUrl = CONTACT.researchGateUrl
+    ? sanitizeUrl(CONTACT.researchGateUrl)
+    : null;
   const displaySite = escapeHtml(stripProtocol(CONTACT.siteUrl));
+
+  const scholarFooterLinkHtml = safeScholarUrl
+    ? `
+        <a
+          class="cv-footer-link"
+          href="${escapeHtml(safeScholarUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google Scholar<span class="sr-only"> (opens in new tab)</span>
+        </a>
+      `
+    : '';
+  const researchGateFooterLinkHtml = safeResearchGateUrl
+    ? `
+        <a
+          class="cv-footer-link"
+          href="${escapeHtml(safeResearchGateUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          ResearchGate<span class="sr-only"> (opens in new tab)</span>
+        </a>
+      `
+    : '';
 
   const primaryOrg = ORGANIZATIONS[0];
   const safeOrgUrl = primaryOrg ? sanitizeUrl(primaryOrg.url) : null;
@@ -859,6 +947,8 @@ function renderFooter(): string {
           >
             LinkedIn<span class="sr-only"> (opens in new tab)</span>
           </a>
+          ${scholarFooterLinkHtml}
+          ${researchGateFooterLinkHtml}
         </div>
       </div>
 

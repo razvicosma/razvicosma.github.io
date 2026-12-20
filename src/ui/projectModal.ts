@@ -108,6 +108,7 @@ function renderModalMetrics(project: ProjectEntry): string {
 
 function renderVerifiedLinks(project: ProjectEntry): string {
   const safeRepoUrl = project.repoUrl ? sanitizeUrl(project.repoUrl) : null;
+  const safePaperUrl = project.paperUrl ? sanitizeUrl(project.paperUrl) : null;
   const safeDemoUrl = project.demoUrl ? sanitizeUrl(project.demoUrl) : null;
   const safeOrgUrl = project.organizationUrl ? sanitizeUrl(project.organizationUrl) : null;
 
@@ -116,6 +117,13 @@ function renderVerifiedLinks(project: ProjectEntry): string {
   if (safeRepoUrl) {
     rowLinks.push(
       `<a class="project-modal-repo-btn" href="${escapeHtml(safeRepoUrl)}" target="_blank" rel="noopener noreferrer"><span>View Repository on GitHub</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10L10 4M5 4H10V9" /></svg><span class="sr-only"> (opens in new tab)</span></a>`,
+    );
+  }
+
+  if (safePaperUrl) {
+    const paperLabel = project.paperLabel ?? 'Read Published Paper (DOI)';
+    rowLinks.push(
+      `<a class="project-modal-demo-btn" href="${escapeHtml(safePaperUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(paperLabel)}</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10L10 4M5 4H10V9" /></svg><span class="sr-only"> (opens in new tab)</span></a>`,
     );
   }
 

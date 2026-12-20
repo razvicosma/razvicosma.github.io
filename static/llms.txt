@@ -8,6 +8,8 @@
 - [CV (PDF)](https://razvicosma.github.io/cv/Razvan-Claudiu-Cosma-CV.pdf): Printable curriculum vitae.
 - [GitHub](https://github.com/razvicosma): Personal open-source repositories.
 - [LinkedIn](https://linkedin.com/in/razvicosma): Professional profile.
+- [Google Scholar](https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works): Research publications and citations.
+- [ResearchGate](https://www.researchgate.net/profile/Razvan-Claudiu-Cosma): Academic profile and research outputs.
 - [OnlyChuds](https://github.com/OnlyChuds): 3-person engineering and hackathon team building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes.
 - Contact: razvicosma@icloud.com
 
@@ -25,7 +27,7 @@
 
 ## Research & Awards
 
-- **IEEE ICASC 2026** — Presented research paper based on BEng thesis (*3D OCT Drusen Evolution Tracking* using ResUNet segmentation and DINOv3 representations); proposed for publication in IEEE Xplore.
+- **IEEE Xplore (IEEE ICASC 2026)** — Published research paper based on BEng thesis (*3D OCT Drusen Evolution Tracking* using ResUNet segmentation and DINOv3 representations): [DOI 10.1109/ICASC71360.2026.11815716](https://doi.org/10.1109/ICASC71360.2026.11815716).
 - **HRT × muniQuant — 1st Place (Trading)** (Dec. 2026, Live Commodity Challenge · OnlyChuds): Built *Aluminium Trading Bot*, a strictly causal online StrategyEngine trained on 22 years of hourly data (+9.14% ann. return, 1.19 full Sharpe, 93.8% H2 OOS win rate).
 - **HRT × muniQuant — 2nd Place (Algo Design)** (Dec. 2026, Hudson River Trading Challenge · OnlyChuds): Built *HRT Algo Arena*, reverse-engineering the synthetic market simulator with a Bayesian EM + HGBR + BFGS ensemble lifting OOF Sharpe from 0.57 to 3.52 across 10,000 sessions.
 - **START Hack Munich 2026 — 3rd Place** (revel8 Challenge · OnlyChuds): Built *Agentic Social Honeypot*, a deterministic 6-state, 6-agent orchestrator with 131 automated tests and a live SSE Target Intelligence & Campaign Monitor dashboard.
@@ -34,7 +36,7 @@
 
 ## Selected Open-Source Projects
 
-- [3D OCT Drusen Evolution Tracking](https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking): Python, PyTorch, ResUNet, DINOv3, and 3D visualization pipeline for longitudinal AMD progression analysis (BEng thesis · IEEE ICASC 2026).
+- [3D OCT Drusen Evolution Tracking](https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking): Python, PyTorch, ResUNet, DINOv3, and 3D visualization pipeline for longitudinal AMD progression analysis (BEng thesis · published in IEEE Xplore, IEEE ICASC 2026: https://doi.org/10.1109/ICASC71360.2026.11815716).
 - [Aluminium Trading Bot](https://github.com/OnlyChuds/aluminium-trading-bot): Causal online commodity trading system (OnlyChuds · HRT × muniQuant 1st Place).
 - [HRT Algo Arena](https://github.com/OnlyChuds/hrt-algo-arena): Quantitative trading strategy using Bayesian EM, HGBR, and BFGS (OnlyChuds · HRT × muniQuant 2nd Place).
 - [Agentic Social Honeypot](https://github.com/OnlyChuds/agentic-social-honey-pot): Multi-agent platform with a deterministic Python FSM, FastAPI, vLLM, Next.js, and Playwright (OnlyChuds · START Hack Munich 2026 3rd Place).

@@ -107,7 +107,7 @@ export const SCENES: TimelineSceneConfig[] = [
     },
     copy: [
       'ResUNet perceptual reconstruction and fine-tuned DINOv3 Vision Transformer segmentation power longitudinal volumetric drusen evolution tracking.',
-      'Research paper presented at IEEE ICASC 2026 and proposed for publication in IEEE Xplore.',
+      'Research paper published in IEEE Xplore (IEEE ICASC 2026).',
     ],
   },
   {
@@ -202,7 +202,7 @@ export const PILLARS: PillarCallout[] = [
   {
     index: '04',
     title: 'Applied Research',
-    detail: 'TUM MSc · IEEE ICASC 2026 · 3D OCT',
+    detail: 'TUM MSc · IEEE Xplore (ICASC 2026) · 3D OCT',
     side: 'right',
   },
 ];
@@ -285,7 +285,7 @@ export const RECOGNITION_ITEMS: string[] = [
   '1st & 2nd · HRT × muniQuant (Dec. 2026)',
   '3rd · START Hack Munich (2026)',
   'TUM.ai EHL Finale · BMW Group (Oct. 2026)',
-  'IEEE ICASC 2026 · OCT Paper',
+  'IEEE Xplore · ICASC 2026 Paper',
   'Best Project · TU Sofia (Nov. 2025)',
   'Innovation Labs Accelerator (Mar. 2024)',
   'JunctionX · CCC · FTC Robotics',

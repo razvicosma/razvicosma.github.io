@@ -18,6 +18,8 @@ export const CONTACT: ContactInfo = {
   githubUrl: 'https://github.com/razvicosma',
   siteUrl: 'https://razvicosma.github.io',
   linkedinUrl: 'https://linkedin.com/in/razvicosma',
+  scholarUrl: 'https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works',
+  researchGateUrl: 'https://www.researchgate.net/profile/Razvan-Claudiu-Cosma',
 };
 
 export const TIMELINE: TimelineEntry[] = [
@@ -115,7 +117,7 @@ export const TIMELINE: TimelineEntry[] = [
     summary: 'Undergraduate engineering degree spanning algorithms, computer architecture, operating systems, and applied AI.',
     highlights: [
       'Bachelor thesis focused on 3D OCT retinal drusen evolution tracking with ResUNet segmentation and DINOv3 representations.',
-      'Research paper based on the bachelor thesis presented at IEEE ICASC 2026 and proposed for publication in IEEE Xplore.',
+      'Research paper based on the bachelor thesis published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
     ],
     expandedByDefault: false,
   },
@@ -172,7 +174,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     title: '3D OCT Drusen Evolution Tracking',
     shortTitle: '3D OCT Drusen Tracking',
     category: 'ML & AI',
-    context: 'BEng Thesis · Medical Computer Vision · IEEE ICASC 2026',
+    context: 'BEng Thesis · Medical Computer Vision · Published in IEEE Xplore (ICASC 2026)',
     stack: ['Python', 'PyTorch', 'ResUNet', 'DINOv3', '3D Visualization'],
     summary:
       'Deep learning pipeline combining retinal layer/drusen segmentation and 3D reconstruction with a multidimensional viewer to track age-related macular degeneration (AMD) progression across longitudinal OCT scans.',
@@ -181,9 +183,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     highlights: [
       'Couples automated segmentation with 3D volumetric reconstruction for longitudinal retinal evaluation.',
       'Provides multidimensional slice and volume inspection to monitor drusen morphology over time.',
-      'Research paper presented at IEEE ICASC 2026 and proposed for publication in IEEE Xplore.',
+      'Research paper published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
     ],
     repoUrl: 'https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking',
+    paperUrl: 'https://doi.org/10.1109/ICASC71360.2026.11815716',
+    paperLabel: 'IEEE Xplore Paper (DOI)',
     featured: true,
   },
   {

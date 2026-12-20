@@ -81,9 +81,9 @@ const ONLYCHUDS_ORG = ORGANIZATIONS.find((org) => org.id === 'onlychuds');
 const ONLYCHUDS_ORG_URL = ONLYCHUDS_ORG?.url ?? 'https://github.com/OnlyChuds';
 const ONLYCHUDS_ORG_HANDLE = ONLYCHUDS_ORG?.handle ?? 'github.com/OnlyChuds';
 
-const FADE_EDGE = 0.022;
-const FADE_OUT_EDGE = 0.020;
-const OVERLAP_PAD = 0.006;
+const FADE_EDGE = 0.018;
+const FADE_OUT_EDGE = 0.016;
+const BOUNDARY_GAP = 0.004;
 const HUD_TAIL_START = 0.972;
 const HUD_TAIL_DURATION = 0.028;
 
@@ -740,9 +740,9 @@ function buildHudCache(
   const pillarInStart = archStart + archSpan * 0.14;
   const pillarInStep = archSpan * 0.08;
   const pillarInDuration = archSpan * 0.2;
-  const pillarOutDuration = archSpan * 0.18;
-  const pillarOutStep = archSpan * 0.045;
-  const pillarOutEnd = archEnd - archSpan * 0.05;
+  const pillarOutDuration = archSpan * 0.16;
+  const pillarOutStep = archSpan * 0.04;
+  const pillarOutEnd = archEnd - 0.008;
   const pillarOutStart =
     pillarOutEnd - pillarOutDuration - (pillarCount - 1) * pillarOutStep;
 
@@ -1042,8 +1042,8 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
 
       const isFirst = i === 0;
       const isLast = i === SCENES.length - 1;
-      const winStart = isFirst ? 0 : scene.start - OVERLAP_PAD;
-      const winEnd = isLast ? 1 : scene.end + OVERLAP_PAD;
+      const winStart = isFirst ? 0 : scene.start + BOUNDARY_GAP;
+      const winEnd = isLast ? 1 : scene.end - BOUNDARY_GAP;
       const isActive = i === activeScene;
 
       let inAlpha = 0;
@@ -1310,10 +1310,10 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
             ? cache.milestoneCenters[i + 1]
             : trajEnd;
         const winStart =
-          i === 0 ? trajStart + 0.006 : (prevCenter + center) * 0.5;
+          i === 0 ? trajStart + 0.008 : (prevCenter + center) * 0.5;
         const winEnd =
           i === cache.milestoneCenters.length - 1
-            ? trajEnd - 0.006
+            ? trajEnd - 0.008
             : (center + nextCenter) * 0.5;
 
         let mAlpha = 0;

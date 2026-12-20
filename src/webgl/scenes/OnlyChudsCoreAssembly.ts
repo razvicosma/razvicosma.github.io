@@ -578,8 +578,8 @@ export function createOnlyChudsCoreAssembly(
   // Shared dissolve uniforms (mode/amount/direction/center updated per frame)
   const dissolveUniforms = createMorphDissolveUniforms({
     mode: entryBridge.modeB,
-    span: 2.55,
-    noiseScale: 1.7,
+    span: 2.6,
+    noiseScale: 0.95,
     edgeWidth: 0.095,
     edgeColor: '#9B87F5',
     coreColor: '#ECEAF4',
@@ -592,8 +592,8 @@ export function createOnlyChudsCoreAssembly(
   // Dedicated vernier uniforms sharing the exact `morph-dissolve-v2` program cache key
   const vernierDissolveUniforms = createMorphDissolveUniforms({
     mode: entryBridge.modeB,
-    span: 2.55,
-    noiseScale: 1.7,
+    span: 2.6,
+    noiseScale: 0.95,
     edgeWidth: 0.095,
     edgeColor: '#9B87F5',
     coreColor: '#ECEAF4',

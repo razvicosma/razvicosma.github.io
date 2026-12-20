@@ -131,13 +131,13 @@ function evalSegmentPose(
       return;
     }
     case 2: {
-      // OctVolume Ch. 04 (0.370–0.495) — oblique retinal sweep
+      // OctVolume Ch. 04 (0.370–0.495) — elevated 3/4 oblique retinal & RPE showcase
       const t = smoothstep(SEGMENT_ENDS[1], SEGMENT_ENDS[2], p);
-      out.x = lerp(-0.55, 0.48, t);
-      out.y = isMobile ? lerp(0.45, 0.72, t) : lerp(-0.28, 0.25, t);
-      out.z = isMobile ? lerp(6.7, 6.3, t) : lerp(6.2, 5.85, t);
-      out.lookX = isMobile ? 0 : -0.1;
-      out.lookY = isMobile ? -0.16 : 0.04;
+      out.x = isMobile ? lerp(-0.18, 0.18, t) : lerp(-0.42, 0.42, t);
+      out.y = isMobile ? lerp(1.22, 1.80, t) : lerp(0.92, 1.68, t);
+      out.z = isMobile ? lerp(6.8, 6.3, t) : lerp(5.95, 5.45, t);
+      out.lookX = isMobile ? 0 : 0.12;
+      out.lookY = isMobile ? -0.10 : 0.06;
       out.lookZ = 0;
       return;
     }

@@ -21,6 +21,8 @@ export interface ContactInfo {
   githubUrl: string;
   siteUrl: string;
   linkedinUrl: string;
+  scholarUrl?: string;
+  researchGateUrl?: string;
 }
 
 export interface TimelineEntry {
@@ -91,6 +93,8 @@ export interface ProjectEntry {
   architecture: string;
   highlights: string[];
   repoUrl?: string;
+  paperUrl?: string;
+  paperLabel?: string;
   demoUrl?: string;
   demoLabel?: string;
   secondaryLinksLabel?: string;
