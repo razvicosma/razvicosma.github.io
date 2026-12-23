@@ -20,6 +20,7 @@ export const CONTACT: ContactInfo = {
   linkedinUrl: 'https://linkedin.com/in/razvicosma',
   scholarUrl: 'https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works',
   researchGateUrl: 'https://www.researchgate.net/profile/Razvan-Claudiu-Cosma',
+  orcidUrl: 'https://orcid.org/0009-0001-5220-7404',
 };
 
 export const TIMELINE: TimelineEntry[] = [
@@ -116,7 +117,7 @@ export const TIMELINE: TimelineEntry[] = [
     logoAlt: 'Technical University of Cluj-Napoca logo',
     summary: 'Undergraduate engineering degree spanning algorithms, computer architecture, operating systems, and applied AI.',
     highlights: [
-      'Bachelor thesis focused on 3D OCT retinal drusen evolution tracking with ResUNet segmentation and DINOv3 representations.',
+      'Bachelor thesis focused on 3D OCT retinal drusen evolution tracking with ResUNet reconstruction and DINOv3 segmentation.',
       'Research paper based on the bachelor thesis published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
     ],
     expandedByDefault: false,
@@ -177,13 +178,13 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'BEng Thesis · Medical Computer Vision · Published in IEEE Xplore (ICASC 2026)',
     stack: ['Python', 'PyTorch', 'ResUNet', 'DINOv3', '3D Visualization'],
     summary:
-      'Deep learning pipeline combining retinal layer/drusen segmentation and 3D reconstruction with a multidimensional viewer to track age-related macular degeneration (AMD) progression across longitudinal OCT scans.',
+      'Deep learning pipeline combining 3D reconstruction and retinal layer segmentation with a multidimensional viewer to compare retinal OCT scans from different visits, for example in age-related macular degeneration (AMD).',
     architecture:
-      'Integrates a ResUNet segmentation stage with DINOv3 feature representations and volumetric alignment feeding an interactive multidimensional OCT inspection view.',
+      'A ResUNet reconstructs dense volumes from sparse slices and a fine-tuned DINOv3 model segments the retinal layers, feeding an interactive multidimensional OCT inspection view.',
     highlights: [
-      'Couples automated segmentation with 3D volumetric reconstruction for longitudinal retinal evaluation.',
-      'Provides multidimensional slice and volume inspection to monitor drusen morphology over time.',
-      'Research paper published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
+      'Stacks dated scans into a 4D volume so visits can be compared side by side.',
+      'Lets a clinician inspect drusen visually, slice by slice or in 3D. It does not measure drusen volume automatically.',
+      'First-author paper “Sparse Is All You Need” published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
     ],
     repoUrl: 'https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking',
     paperUrl: 'https://doi.org/10.1109/ICASC71360.2026.11815716',
@@ -198,12 +199,12 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Distributed Microservices & Local AI',
     stack: ['Python', 'FastAPI', 'PostgreSQL', 'RabbitMQ', 'WebSockets', 'Phi-3', 'Docker'],
     summary:
-      'Microservices-based smart energy monitoring platform built with FastAPI, PostgreSQL, RabbitMQ, WebSockets, and Docker for real-time device telemetry, threshold alerting, and a local Phi-3 assistant.',
+      'Microservices platform that monitors simulated smart-meter readings, built with FastAPI, PostgreSQL, RabbitMQ, WebSockets, and Docker with real-time threshold alerts and a local Phi-3 assistant.',
     architecture:
-      'Decoupled FastAPI services backed by PostgreSQL communicating over RabbitMQ queues, pushing live consumption alerts via WebSockets and exposing a local Phi-3 query layer with prompt-engineered topic restrictions.',
+      'FastAPI services exchange messages over RabbitMQ and store data in PostgreSQL. Alerts reach the browser over WebSockets, and a local Phi-3 model answers questions limited to the app’s topics.',
     highlights: [
-      'Asynchronous device telemetry ingestion and decoupled service orchestration through RabbitMQ with PostgreSQL persistence.',
-      'Real-time WebSocket alerting paired with an integrated local Phi-3 language model assistant constrained via prompt-engineered topic restrictions.',
+      'Devices send readings through RabbitMQ, so services run independently, and PostgreSQL stores the results.',
+      'Users get an alert as soon as a device exceeds its limit.',
     ],
     repoUrl: 'https://github.com/razvicosma/Energy-Management-System',
     featured: true,
@@ -221,7 +222,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
       'Data preprocessing and cohort extraction over MIMIC-III feeding gradient-boosted trees (XGBoost) with local surrogate explanations generated via LIME.',
     highlights: [
       'Models clinical stay duration on MIMIC-III tachycardia cohorts using XGBoost.',
-      'Surfaces per-patient feature attributions with LIME to keep predictions interpretable.',
+      'Shows how LIME explains an individual prediction, using one test patient as the example.',
     ],
     repoUrl: 'https://github.com/razvicosma/ICU-Length-of-Stay-Prediction',
     featured: true,
@@ -232,14 +233,14 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     shortTitle: 'Ride Sharing Platform',
     category: 'Backend & Full-Stack',
     context: 'Spatial Indexing & Full-Stack Engineering',
-    stack: ['Java', 'Spring Boot', 'Vaadin', 'Point Quadtree', 'JUnit'],
+    stack: ['Java', 'Spring Boot', 'Vaadin', 'Point Quadtree'],
     summary:
-      'Full-stack ride-sharing platform backed by custom Point Quadtree spatial indexing and driver-passenger matching algorithms.',
+      'Full-stack ride-sharing platform with driver-passenger matching and a custom Point Quadtree implementation.',
     architecture:
-      'Spring Boot domain and matching services paired with a Vaadin web interface and an in-memory Point Quadtree spatial index verified by JUnit test suites.',
+      'Spring Boot domain and matching services paired with a Vaadin web interface, alongside a standalone Point Quadtree spatial index module.',
     highlights: [
-      'Implemented a custom Point Quadtree spatial index for fast proximity lookup and rider-driver pairing.',
-      'Covered core spatial and matching algorithms with comprehensive JUnit unit tests.',
+      'Implemented a custom Point Quadtree data structure for spatial lookup.',
+      'Matches drivers and passengers, with results sortable by better, cheaper or closer.',
     ],
     repoUrl: 'https://github.com/razvicosma/Ride-Sharing-App',
     featured: true,
@@ -254,7 +255,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     summary:
       'Hardware design of an MMX SIMD execution unit mapped to an FPGA for parallel multimedia instructions, alongside processor design and autonomous embedded robotics.',
     architecture:
-      'Synthesizable VHDL datapath and SIMD ALU pipelines for FPGA targets, complemented by bare-metal C++ firmware for sensor acquisition and closed-loop actuation.',
+      'Synthesizable VHDL datapath and SIMD ALU for FPGA targets, complemented by Arduino C++ firmware for sensor acquisition and closed-loop actuation.',
     highlights: [
       'Designed and mapped a Multimedia Extension (MMX) SIMD instruction unit onto FPGA hardware in VHDL.',
       'Spans low-level digital logic (16-bit MIPS, hardware calculator) through embedded C++ sensing and robotics.',
@@ -277,11 +278,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Real-Time 3D Graphics & Rendering',
     stack: ['C++', 'OpenGL', 'GLSL', 'Blender'],
     summary:
-      'Interactive 3D racing simulation built from custom OpenGL shaders and Blender assets with dynamic lighting, weather systems, and free camera control.',
+      'Interactive 3D racetrack scene built from custom OpenGL shaders and Blender assets, with dynamic lighting, weather effects, and free camera control.',
     architecture:
-      'Real-time C++ rendering loop driving Blinn-Phong/dynamic lighting, directional day-night transitions, fog, rain particle passes, and exported Blender meshes.',
+      'Real-time C++ rendering loop driving Phong dynamic lighting, adjustable day and night lighting, fog, rain particle passes, and exported Blender meshes.',
     highlights: [
-      'Implements dynamic lighting, rain and fog atmospheric effects, and smooth day-night cycles.',
+      'Implements dynamic lighting, rain and fog atmospheric effects, and user-controlled day and night lighting.',
       'Includes custom Blender 3D track/vehicle modeling and interactive user-controlled camera navigation.',
     ],
     repoUrl: 'https://github.com/razvicosma/Tropical-GrandPrix-Simulation',
@@ -328,7 +329,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Computer Architecture · VHDL',
     stack: ['VHDL', 'Digital Logic', 'MIPS Architecture'],
     summary:
-      'Ground-up hardware implementation of a single-cycle 16-bit MIPS processor architecture.',
+      'VHDL implementation of a single-cycle 16-bit MIPS processor architecture.',
     architecture:
       'Modular VHDL design integrating instruction memory, register file, control unit, ALU, and data memory within a single-cycle datapath.',
     highlights: [
@@ -344,7 +345,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Digital System Design · VHDL',
     stack: ['VHDL', 'Finite State Machines', 'Digital Logic'],
     summary:
-      'Fully functional digital pocket calculator designed and verified entirely at the hardware logic level.',
+      'Digital pocket calculator designed in VHDL at the hardware logic level.',
     architecture:
       'Synthesizable VHDL arithmetic unit controlled by a finite-state machine handling operand input, operations, and display output.',
     highlights: [
@@ -354,17 +355,17 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
   },
   {
     id: 'radar-detector',
-    title: 'Embedded Radar Detector',
+    title: 'Radar-Style Object Detector',
     shortTitle: 'Radar Detector',
     category: 'Systems & Graphics',
     context: 'Embedded Systems · C++',
-    stack: ['C++', 'Embedded Hardware', 'Signal Acquisition'],
+    stack: ['C++', 'Arduino', 'Distance Sensing'],
     summary:
-      'Embedded software project interfacing directly with hardware peripherals to capture and detect radar signals.',
+      'Arduino object scanner that sweeps a distance sensor on a servo and draws a radar-style display on an OLED screen.',
     architecture:
-      'Low-level C++ firmware sampling sensor inputs and classifying thresholded signal events in real time.',
+      'Arduino C++ firmware driving the servo, trigger/echo distance sensor, OLED display and buzzer.',
     highlights: [
-      'Direct hardware-software integration for deterministic radar signal detection.',
+      'Displays and signals objects detected within 40 cm.',
     ],
     repoUrl: 'https://github.com/razvicosma/Radar-Detector',
   },
@@ -409,11 +410,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Cross-Platform Mobile',
     stack: ['Dart', 'Flutter'],
     summary:
-      'Cross-platform mobile application helping commuters inspect public transit schedules and plan routes.',
+      'Flutter prototype for managing a public transport card: scan it over NFC, view its profile and load a subscription.',
     architecture:
-      'Reactive Flutter widget hierarchy in Dart providing schedule browsing and route mapping views.',
+      'Flutter screens for NFC scanning, card profile and subscriptions, backed by a mocked API.',
     highlights: [
-      'Single-codebase mobile interface built in Dart and Flutter for schedule lookup and route planning.',
+      'Single-codebase mobile interface built in Dart and Flutter with NFC card scanning.',
     ],
     repoUrl: 'https://github.com/razvicosma/Public-Transit-App',
   },
@@ -439,11 +440,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     shortTitle: 'Order Management System',
     category: 'Backend & Full-Stack',
     context: 'Layered Business Logic · Java',
-    stack: ['Java', 'HTML', 'SQL'],
+    stack: ['Java', 'JavaFX', 'PostgreSQL'],
     summary:
       'Software tool to track, update, and process customer orders, inventory, and billing across their full lifecycle.',
     architecture:
-      'Modular Java business and data-access layers paired with HTML reporting/views for order processing.',
+      'Layered Java application with a JavaFX interface and a reflection-based data-access layer over PostgreSQL.',
     highlights: [
       'Manages client records, inventory stock validation, and end-to-end order lifecycle updates.',
     ],
@@ -467,18 +468,18 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     placementRank: 1,
     stack: ['Python', 'Online State Machine', 'Walk-Forward Backtesting', 'WebSockets'],
     metrics: [
-      { value: '+9.14%', label: 'Ann. Return' },
-      { value: '1.19', label: 'Full Sharpe' },
-      { value: '93.8%', label: 'H2 OOS (170d) Win Rate' },
+      { value: '+9.14%', label: 'Backtest Ann. Return' },
+      { value: '1.19', label: 'Backtest Sharpe' },
+      { value: '82.2%', label: 'Rolling OOS Win Rate' },
     ],
     summary:
-      'Causal online aluminium trading system built on 22 years of hourly data (68,904 hourly bars and 45,937 headlines), combining structural commodity signals with exact live-vs-backtest execution parity.',
+      'Causal online trading system for a synthetic aluminium market, built on 22 years of hourly data (68,904 hourly bars and 45,937 headlines), combining structural commodity signals with a shared live and backtest engine.',
     architecture:
-      'A strictly causal StrategyEngine online state machine processes streaming bars and headlines identically in WebSocket live execution and walk-forward backtesting, verified via bot.py --verify.',
+      'A strictly causal StrategyEngine online state machine processes streaming bars and headlines through the same code in live WebSocket trading and in backtests.',
     highlights: [
-      'Trained and evaluated over 22 years of historical data spanning 68,904 hourly bars and 45,937 news headlines.',
+      'Developed and evaluated on 22 years of synthetic data spanning 68,904 hourly bars and 45,937 news headlines.',
       'Combines dual crash-momentum shorts, Friday production effects, 72-bar macro drift, and physical-demand drought signals inside a strictly causal StrategyEngine.',
-      'Maintains 100% live-vs-backtest bar parity checked directly through bot.py --verify.',
+      'Checks that live and backtest decisions match on the last 3,000 bars (bot.py --verify).',
     ],
     repoUrl: 'https://github.com/OnlyChuds/aluminium-trading-bot',
   },
@@ -504,10 +505,10 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     summary:
       'Quantitative trading strategy for the Hudson River Trading challenge that reverse-engineers the synthetic market simulator and couples Bayesian inference with gradient boosting and numerical optimization.',
     architecture:
-      'Structural simulator recovery feeds a Bayesian EM + HistGradientBoostingRegressor (HGBR) + BFGS ensemble evaluated across 10,000 sessions using strict 5-fold leak-free cross-validation.',
+      'The team first inferred how the simulator generates prices, then combined three models: a parametric model using Bayesian EM, one tuned directly for Sharpe with BFGS, and gradient boosting (HGBR).',
     highlights: [
-      'Reverse-engineered the synthetic market simulator covering 80 companies, 5 sectors of 16, 50 canonical headline templates, 10-bar flat boxcar drift, the Garman–Klass proportional volatility law, and OU mispricing mean-reversion.',
-      'Lifted out-of-fold Sharpe from 0.57 to 3.52 via a Bayesian EM + HGBR + BFGS ensemble.',
+      'Reverse-engineered the synthetic market simulator from its data: 80 companies in 5 sectors, 50 headline templates, a steady price drift for about 10 bars after each headline, and prices that revert toward fair value.',
+      'Most of the gain came from modelling the headlines (Sharpe 0.57 to 3.04). Sector filtering, Bayesian EM and mean reversion added most of the rest.',
       'Validated across 10,000 sessions with 5-fold leak-free cross-validation.',
     ],
     repoUrl: 'https://github.com/OnlyChuds/hrt-algo-arena',
@@ -537,7 +538,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
       'Single-writer deterministic Python orchestrator (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) persisted in SQLite WAL, driving six specialized agents over FastAPI and vLLM with a Next.js live SSE dashboard and Playwright automation.',
     highlights: [
       'Coordinates 6 specialized agents (OSINT, Profile, Identity, Strategy, Messaging, QA Gate) across 22 channels and 10-turn live calls.',
-      'Backed by 131 automated tests verifying the single-writer deterministic orchestrator and state transitions.',
+      'Backed by 131 automated tests, including orchestrator, QA and end-to-end tests.',
       'Streams a live SSE Target Intelligence & Campaign Monitor dashboard featuring a timeline scrubber and suspicion chart.',
     ],
     repoUrl: 'https://github.com/OnlyChuds/agentic-social-honey-pot',
@@ -567,7 +568,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     architecture:
       'FastAPI backend combining Gemini-powered Agentic RAG and an 18-rule deterministic risk detector with multilingual reply parsing, paired with a Next.js operations UI exposing 7 live-editable plant approval policies.',
     highlights: [
-      'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts — catching an 80,000 vs. 8,000 label discrepancy in the Acme pilot.',
+      'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts — catching an 80,000 vs. 8,000 label discrepancy in the fictional Acme pilot.',
       'Evaluates procurement risk through 18 detection rules and supports multilingual reply parsing across en, de, zh, ko, and pl.',
       'Includes 7 live-editable plant approval policies released under the MIT License.',
     ],
@@ -651,7 +652,7 @@ export const AWARDS: AwardEntry[] = [
     organization: 'OnlyChuds',
     projectId: 'onlychuds-aluminium-trading-bot',
     description:
-      'Won 1st Place in the live commodity trading challenge with a strictly causal online aluminium StrategyEngine trained on 22 years of hourly data (+9.14% ann. return, 1.19 full Sharpe, 93.8% H2 OOS (170d) win rate).',
+      'Won 1st place with a causal, rule-based trading bot for a synthetic aluminium market, developed on 22 years of hourly data. A related variant of the strategy backtested at +9.14% a year with a Sharpe ratio of 1.19.',
   },
   {
     title: 'HRT × muniQuant — 2nd Place (Algo Design)',
@@ -660,23 +661,23 @@ export const AWARDS: AwardEntry[] = [
     organization: 'OnlyChuds',
     projectId: 'onlychuds-hrt-algo-arena',
     description:
-      'Earned 2nd Place in algorithmic design by reverse-engineering the synthetic market simulator and building a Bayesian EM + HGBR + BFGS ensemble lifting OOF Sharpe from 0.57 to 3.52 across 10,000 sessions.',
+      'Earned 2nd Place in algorithmic design by reverse-engineering the synthetic market simulator and modelling it, which raised cross-validated Sharpe from 0.57 to 3.52 on 10,000 synthetic sessions.',
   },
   {
     title: 'START Hack Munich 2026 — 3rd Place',
-    period: '2026',
+    period: 'Nov. 2026',
     context: 'revel8 Challenge · OnlyChuds',
     organization: 'OnlyChuds',
     projectId: 'onlychuds-agentic-social-honey-pot',
     description:
-      'Placed 3rd with a deterministic 6-state, 6-agent social honeypot orchestrator, 131 automated tests, and a live SSE Target Intelligence & Campaign Monitor dashboard.',
+      'Placed 3rd in the revel8 challenge with a simulator of social-engineering attacks: six AI agents coordinated by a deterministic state machine, with 131 automated tests and a live dashboard.',
   },
   {
     title: 'TUM.ai EHL Finale',
     period: 'Oct. 2026',
     context: 'BMW Group Challenge · Munich',
     description:
-      'Finalist at the TUM.ai Entrepreneurship Hackathon League for an agentic AI product requirements platform built for the BMW Group challenge.',
+      'Took part in the finale of the European Hackathon League (EHL), founded by TUM.ai, with an agentic AI product requirements platform for the BMW Group challenge.',
   },
   {
     title: 'AI & Cyber @ TU Sofia — Best Project Award',

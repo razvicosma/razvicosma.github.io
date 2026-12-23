@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && rm -rf assets cv && cp -R dist/index.html dist/assets dist/logos dist/cv dist/robots.txt dist/sitemap.xml dist/llms.txt dist/site.webmanifest dist/og-image.png dist/favicon.svg dist/favicon-32x32.png dist/favicon-192x192.png dist/apple-touch-icon.png . && rm -rf dist",
+    "build": "tsc --noEmit && vite build && rm -rf assets cv projects about research onlychuds && cp -R dist/. . && rm -rf dist",
     "preview": "vite preview --outDir .. --port 4173"
   },
   "dependencies": {

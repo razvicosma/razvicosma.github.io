@@ -106,7 +106,7 @@ export const SCENES: TimelineSceneConfig[] = [
       after: ' Dimensions',
     },
     copy: [
-      'ResUNet perceptual reconstruction and fine-tuned DINOv3 Vision Transformer segmentation power longitudinal volumetric drusen evolution tracking.',
+      'ResUNet perceptual reconstruction and fine-tuned DINOv3 Vision Transformer segmentation let clinicians compare drusen across visits in 3D.',
       'Research paper published in IEEE Xplore (IEEE ICASC 2026).',
     ],
   },
@@ -125,7 +125,7 @@ export const SCENES: TimelineSceneConfig[] = [
     },
     copy: [
       'FastAPI, PostgreSQL, RabbitMQ, WebSockets, and local Phi-3 microservices paired with MIMIC-III clinical XGBoost.',
-      'VHDL FPGA MMX SIMD datapaths, Point-Quadtree routing, and C++/OpenGL real-time engines.',
+      'VHDL FPGA MMX SIMD datapaths, a Point Quadtree spatial index, and C++/OpenGL real-time engines.',
     ],
   },
   {
@@ -143,7 +143,7 @@ export const SCENES: TimelineSceneConfig[] = [
     },
     copy: [
       'Independent engineering trio with Sebastian Duica and Cosmin Tianu spanning quant trading, security simulations, and agentic AI.',
-      'Podiums include 1st & 2nd at HRT × muniQuant, 3rd at START Hack Munich, and Takt at CSEE × OpenAI.',
+      '1st & 2nd at HRT × muniQuant and 3rd at START Hack Munich. Takt was built at CSEE × OpenAI.',
     ],
   },
   {
@@ -175,7 +175,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Next',
     },
     copy: [
-      'Podiums at HRT × muniQuant, START Hack Munich, TUM.ai BMW Finale, and TU Sofia, alongside IEEE ICASC 2026 and engineering volunteering.',
+      'Podiums at HRT × muniQuant and START Hack Munich, Best Project at TU Sofia, and the TUM.ai EHL finale, alongside IEEE ICASC 2026 and engineering volunteering.',
     ],
   },
 ];
@@ -190,7 +190,7 @@ export const PILLARS: PillarCallout[] = [
   {
     index: '02',
     title: 'Backend & Cloud',
-    detail: 'FastAPI, Spring Boot, RabbitMQ, AWS, K8s',
+    detail: 'FastAPI, Spring Boot, RabbitMQ, Docker, AWS',
     side: 'right',
   },
   {
@@ -233,7 +233,7 @@ export const TRAJECTORY_MILESTONES: MilestoneCallout[] = [
     period: 'Aug. 2025 – Oct. 2025',
     organization: 'Bosch Romania',
     role: 'Software Developer',
-    detail: '80% faster Python pipelines, Flask/SQL & dashboards',
+    detail: '80% less processing time with Python, Flask/SQL & dashboards',
     side: 'left',
     progressCenter: 0.318,
   },

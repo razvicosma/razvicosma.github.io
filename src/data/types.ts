@@ -23,6 +23,7 @@ export interface ContactInfo {
   linkedinUrl: string;
   scholarUrl?: string;
   researchGateUrl?: string;
+  orcidUrl: string;
 }
 
 export interface TimelineEntry {

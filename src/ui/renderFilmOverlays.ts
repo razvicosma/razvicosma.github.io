@@ -481,7 +481,7 @@ function renderHorizonMotif(): string {
 
 function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: string): string {
   const isHero = scene.role === 'identity';
-  const HeadingTag = isHero ? 'h1' : 'h2';
+  const HeadingTag = 'h2'; // the CV below owns the page's single h1
   const isWide =
     scene.role === 'architecture' ||
     scene.role === 'trajectory' ||
@@ -884,7 +884,7 @@ export function renderFilmOverlays(
   hudRoot.innerHTML = SCENES.map((scene, index) => {
     const isHero = scene.role === 'identity';
     const isWorks = scene.role === 'works';
-    const HeadingTag = isHero ? 'h1' : 'h2';
+    const HeadingTag = 'h2'; // the CV below owns the page's single h1
     const eyebrowText = scene.eyebrow
       ? escapeHtml(scene.eyebrow)
       : `${escapeHtml(scene.chapter)} / ${escapeHtml(scene.label)}`;

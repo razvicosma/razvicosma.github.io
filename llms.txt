@@ -1,49 +1,59 @@
 # Răzvan-Claudiu Cosma
 
-> MSc Informatics student at Technical University of Munich (also searched as Razvan Cosma), focused on Machine Learning, Computer Vision, Distributed Systems, and Quantitative Systems. Based in Munich, Germany / Cluj-Napoca, Romania.
+> Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.
 
-## Canonical Links
+Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: razvicosma@icloud.com
 
-- [Portfolio](https://razvicosma.github.io/): Personal portfolio and interactive 3D CV.
-- [CV (PDF)](https://razvicosma.github.io/cv/Razvan-Claudiu-Cosma-CV.pdf): Printable curriculum vitae.
-- [GitHub](https://github.com/razvicosma): Personal open-source repositories.
-- [LinkedIn](https://linkedin.com/in/razvicosma): Professional profile.
-- [Google Scholar](https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works): Research publications and citations.
-- [ResearchGate](https://www.researchgate.net/profile/Razvan-Claudiu-Cosma): Academic profile and research outputs.
-- [OnlyChuds](https://github.com/OnlyChuds): 3-person engineering and hackathon team building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes.
-- Contact: razvicosma@icloud.com
+## Main pages
 
-## Education
+- [About](https://razvicosma.github.io/about/): biography, questions and answers, education, experience, awards and skills
+- [Projects](https://razvicosma.github.io/projects/): all projects
+- [OnlyChuds](https://razvicosma.github.io/onlychuds/): hackathon team, results and members
+- [CV (PDF)](https://razvicosma.github.io/cv/Razvan-Claudiu-Cosma-CV.pdf): one-page curriculum vitae
 
-- **Technical University of Munich (TUM)** — MSc in Informatics — Machine Learning & Data Analysis (Oct. 2026 – Aug. 2028, Munich, Germany). Graduate studies focused on statistical machine learning, computer vision, and large-scale data analysis.
-- **Technical University of Cluj-Napoca (TUCN)** — BEng in Computer Science & Information Technology (Oct. 2022 – Jul. 2026, Cluj-Napoca, Romania). Undergraduate degree spanning algorithms, computer architecture, operating systems, and applied AI. Bachelor thesis on 3D OCT retinal drusen evolution tracking with ResUNet segmentation and DINOv3 representations.
-- **University of Porto** — Erasmus Mobility — BSc CS / BEng Informatics & Computing Engineering (Feb. 2025 – Jul. 2025, Porto, Portugal). Semester-long Erasmus+ exchange covering computer science, distributed systems, and software engineering.
-- **Technical University of Sofia** — Blended Intensive Program — AI & Cybersecurity (Nov. 2025, Sofia, Bulgaria). Intensive European exchange program; awarded Best Project Award for a multicultural BERT-based spam detection model.
+## Publication
 
-## Experience
+- [Sparse Is All You Need: A Deep Learning Pipeline for 3D OCT Volume Reconstruction and Retinal Layer Segmentation](https://razvicosma.github.io/research/sparse-is-all-you-need/): “Sparse Is All You Need” is an IEEE ICASC 2026 paper presenting a deep learning pipeline that reconstructs dense 3D retinal volumes from fast, sparse OCT scans, then segments the retinal layers so clinicians can inspect disease such as age-related macular degeneration in 3D. Răzvan Claudiu Cosma, Adrian Pop, Ioana Damian, Adrian Groza, Simona Delia Nicoară. 2026 International Conference on Advanced Scientific Computing (ICASC), IEEE, 2026. DOI 10.1109/ICASC71360.2026.11815716
 
-- **NTT DATA Romania** — Software Developer (Dec. 2025 – Jun. 2026, Cluj-Napoca, Romania). Led a team of 4 interns during project delivery (task distribution, Agile execution, code reviews). Built a Spring Boot REST API from scratch documented with Swagger and collaborated via Git. Completed full SDLC training across Frontend, QA, and Mainframe systems.
-- **Bosch Romania** — Software Developer (Aug. 2025 – Oct. 2025, Cluj-Napoca, Romania). Authored Python automation scripts centralizing data from distributed manufacturing stations, reducing processing time by 80%. Built a Python/Flask and SQL application migrating legacy spreadsheet workflows into a relational database, an interactive data visualization dashboard, and automated endpoint operational monitoring.
+## Projects
 
-## Research & Awards
+- [3D OCT Drusen Evolution Tracking](https://razvicosma.github.io/projects/3d-oct-drusen-evolution-tracking/): 3D OCT Drusen Evolution Tracking is a Python application that turns sparse retinal OCT scans into dense 3D volumes, segments the retinal layers and lets a clinician compare visits over time. A ResUNet reconstructs the missing slices and a DINOv3 model does the segmentation.
+- [Aluminium Trading Bot](https://razvicosma.github.io/projects/aluminium-trading-bot/): Aluminium Trading Bot is a Python system that trades a synthetic aluminium market from hourly prices and news headlines. Built by OnlyChuds, it took 1st place in Trading at HRT × muniQuant in December 2026. The live bot’s own return is not published. A related variant, P2, returned 9.14% a year in backtests (Sharpe ratio 1.19), against 2.30% for buy-and-hold.
+- [HRT Algo Arena](https://razvicosma.github.io/projects/hrt-algo-arena/): HRT Algo Arena is the OnlyChuds entry to the Hudson River Trading challenge at HRT × muniQuant 2026, where it took 2nd place in Algo Design. It predicts short-term synthetic stock returns from price bars and headlines, and raised the Sharpe ratio from 0.57 to 3.52 in cross-validation on synthetic data.
+- [Agentic Social Honeypot](https://razvicosma.github.io/projects/agentic-social-honeypot/): Agentic Social Honeypot simulates social-engineering attacks with six cooperating AI agents, so organizations can learn to recognize them. OnlyChuds built it for the revel8 challenge at START Hack Munich 2026, where it placed 3rd. The agents propose content, while a deterministic state machine controls each stage of a run.
+- [Takt](https://razvicosma.github.io/projects/takt-procurement-agent/): Takt is an open-source AI procurement agent for manufacturers. It compares ERP records with delivery slips, shipment updates and supplier contracts to catch discrepancies before they stop production. OnlyChuds built it for the Lio challenge at the CSEE × OpenAI Hackathon 2026.
+- [Energy Management System](https://razvicosma.github.io/projects/energy-management-system/): Energy Management System is a microservices platform that processes simulated smart-meter readings, stores them and alerts users in real time when a device exceeds its limit. It uses FastAPI services, RabbitMQ messaging, PostgreSQL and WebSockets, plus a local Phi-3 assistant.
+- [ICU Length of Stay Predictor](https://razvicosma.github.io/projects/icu-length-of-stay-prediction/): ICU Length of Stay Predictor is a student machine learning project that estimates how many days a tachycardia patient will stay in intensive care. It trains XGBoost on vital signs from the first 24 hours in MIMIC-III, with a mean absolute error of 2.9 days on test data.
+- [Ride Sharing Platform](https://razvicosma.github.io/projects/ride-sharing-platform/): Ride Sharing Platform is a full-stack Java application that matches drivers with passengers. It uses Spring Boot for the services, Vaadin for the web interface and Google Maps for locations. Riders can sort matches by better, cheaper or closer.
+- [Hardware, FPGA MMX SIMD & Embedded Systems](https://razvicosma.github.io/projects/fpga-mmx-simd-unit/): This project implements an MMX-style SIMD execution unit in VHDL for an Artix-7 FPGA. It performs 14 operations on 64-bit operands, including packed add, subtract, compare and multiply. Related work includes a single-cycle 16-bit MIPS processor and two Arduino builds.
+- [Tropical GrandPrix Simulation](https://razvicosma.github.io/projects/tropical-grandprix-opengl/): Tropical GrandPrix is a real-time 3D racing scene written in C++ with OpenGL and GLSL. It renders a Blender-modelled track with shadows, fog, rain, lightning and adjustable day and night lighting, which the viewer explores with a free camera.
 
-- **IEEE Xplore (IEEE ICASC 2026)** — Published research paper based on BEng thesis (*3D OCT Drusen Evolution Tracking* using ResUNet segmentation and DINOv3 representations): [DOI 10.1109/ICASC71360.2026.11815716](https://doi.org/10.1109/ICASC71360.2026.11815716).
-- **HRT × muniQuant — 1st Place (Trading)** (Dec. 2026, Live Commodity Challenge · OnlyChuds): Built *Aluminium Trading Bot*, a strictly causal online StrategyEngine trained on 22 years of hourly data (+9.14% ann. return, 1.19 full Sharpe, 93.8% H2 OOS win rate).
-- **HRT × muniQuant — 2nd Place (Algo Design)** (Dec. 2026, Hudson River Trading Challenge · OnlyChuds): Built *HRT Algo Arena*, reverse-engineering the synthetic market simulator with a Bayesian EM + HGBR + BFGS ensemble lifting OOF Sharpe from 0.57 to 3.52 across 10,000 sessions.
-- **START Hack Munich 2026 — 3rd Place** (revel8 Challenge · OnlyChuds): Built *Agentic Social Honeypot*, a deterministic 6-state, 6-agent orchestrator with 131 automated tests and a live SSE Target Intelligence & Campaign Monitor dashboard.
-- **TUM.ai EHL Finale** (Oct. 2026, BMW Group Challenge · Munich): Finalist for an agentic AI product requirements platform.
-- **AI & Cyber @ TU Sofia — Best Project Award** (Nov. 2025, BIP): BERT-based spam detection model built in a multicultural engineering team.
+## Education and experience
 
-## Selected Open-Source Projects
+- Technical University of Munich, MSc in Informatics — Machine Learning & Data Analysis (Oct. 2026 – Aug. 2028, Munich, Germany): Graduate studies focused on statistical machine learning, computer vision, and large-scale data analysis.
+- NTT DATA Romania, Software Developer (Dec. 2025 – Jun. 2026, Cluj-Napoca, Romania): Backend-focused software engineering across enterprise Spring Boot REST APIs, Agile SDLC delivery, and intern team leadership.
+- Technical University of Sofia, Blended Intensive Program — AI & Cybersecurity (Nov. 2025, Sofia, Bulgaria): Intensive European exchange program focused on applied artificial intelligence and security engineering.
+- Bosch Romania, Software Developer (Aug. 2025 – Oct. 2025, Cluj-Napoca, Romania): Data automation, internal web tooling, and operational reliability for distributed manufacturing stations.
+- University of Porto, Erasmus Mobility — BSc CS / BEng Informatics & Computing Engineering (Feb. 2025 – Jul. 2025, Porto, Portugal): Semester-long Erasmus+ academic exchange in computer science and informatics engineering.
+- Technical University of Cluj-Napoca, BEng in Computer Science & Information Technology (Oct. 2022 – Jul. 2026, Cluj-Napoca, Romania): Undergraduate engineering degree spanning algorithms, computer architecture, operating systems, and applied AI.
 
-- [3D OCT Drusen Evolution Tracking](https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking): Python, PyTorch, ResUNet, DINOv3, and 3D visualization pipeline for longitudinal AMD progression analysis (BEng thesis · published in IEEE Xplore, IEEE ICASC 2026: https://doi.org/10.1109/ICASC71360.2026.11815716).
-- [Aluminium Trading Bot](https://github.com/OnlyChuds/aluminium-trading-bot): Causal online commodity trading system (OnlyChuds · HRT × muniQuant 1st Place).
-- [HRT Algo Arena](https://github.com/OnlyChuds/hrt-algo-arena): Quantitative trading strategy using Bayesian EM, HGBR, and BFGS (OnlyChuds · HRT × muniQuant 2nd Place).
-- [Agentic Social Honeypot](https://github.com/OnlyChuds/agentic-social-honey-pot): Multi-agent platform with a deterministic Python FSM, FastAPI, vLLM, Next.js, and Playwright (OnlyChuds · START Hack Munich 2026 3rd Place).
-- [Takt](https://github.com/OnlyChuds/takt-engine): MIT-licensed AI procurement audit agent suite with Gemini Agentic RAG and 18-rule deterministic risk detection (OnlyChuds · CSEE × OpenAI Hackathon 2026).
-- [Energy Management System](https://github.com/razvicosma/Energy-Management-System): Microservices platform with FastAPI, PostgreSQL, RabbitMQ, WebSockets, Docker, and local Phi-3 assistant.
-- [ICU Length of Stay Predictor](https://github.com/razvicosma/ICU-Length-of-Stay-Prediction): Explainable clinical ML pipeline on MIMIC-III using XGBoost and LIME.
-- [Ride Sharing Platform](https://github.com/razvicosma/Ride-Sharing-App): Full-stack Java, Spring Boot, and Vaadin app with custom Point Quadtree spatial indexing and JUnit tests.
-- [Multimedia Extension Unit](https://github.com/razvicosma/Multimedia-Extension-Unit): VHDL MMX SIMD execution unit mapped to FPGA hardware.
-- [Single-Cycle 16-Bit MIPS Processor](https://github.com/razvicosma/Single-Cycle-16-Bit-MIPS): Ground-up single-cycle 16-bit MIPS processor implemented in VHDL.
-- [Tropical GrandPrix Simulation](https://github.com/razvicosma/Tropical-GrandPrix-Simulation): Real-time 3D racing simulation in C++, OpenGL, GLSL, and Blender.
+## Awards
+
+- HRT × muniQuant — 1st Place (Trading) (Dec. 2026): Won 1st place with a causal, rule-based trading bot for a synthetic aluminium market, developed on 22 years of hourly data. A related variant of the strategy backtested at +9.14% a year with a Sharpe ratio of 1.19.
+- HRT × muniQuant — 2nd Place (Algo Design) (Dec. 2026): Earned 2nd Place in algorithmic design by reverse-engineering the synthetic market simulator and modelling it, which raised cross-validated Sharpe from 0.57 to 3.52 on 10,000 synthetic sessions.
+- START Hack Munich 2026 — 3rd Place (Nov. 2026): Placed 3rd in the revel8 challenge with a simulator of social-engineering attacks: six AI agents coordinated by a deterministic state machine, with 131 automated tests and a live dashboard.
+- TUM.ai EHL Finale (Oct. 2026): Took part in the finale of the European Hackathon League (EHL), founded by TUM.ai, with an agentic AI product requirements platform for the BMW Group challenge.
+- AI & Cyber @ TU Sofia — Best Project Award (Nov. 2025): Awarded Best Project for building a BERT-based spam detection model in a multicultural engineering team.
+- Innovation Labs (Mar. 2024): Qualified for the national start-up accelerator from a nationwide hackathon, leading product mockups and financial analysis.
+- JunctionX Budapest (Nov. 2023): Competed in an international 48-hour engineering hackathon building a rapid software prototype under tight deadlines.
+- Cloudflight Coding Contest (38th & 39th Editions): Competed in the 38th and 39th editions solving timed algorithmic and optimization challenges.
+- First Tech Challenge (2018 & 2019 Seasons): Reached the national stage across two consecutive seasons in high-school competitive robotics.
+
+## Profiles
+
+- [GitHub](https://github.com/razvicosma)
+- [LinkedIn](https://linkedin.com/in/razvicosma)
+- [Google Scholar](https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works)
+- [ResearchGate](https://www.researchgate.net/profile/Razvan-Claudiu-Cosma)
+- [ORCID](https://orcid.org/0009-0001-5220-7404)
+- [OnlyChuds](https://github.com/OnlyChuds): Three-person engineering team building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes for European hackathons and live competitions.

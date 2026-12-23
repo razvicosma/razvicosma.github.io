@@ -35,6 +35,37 @@
   pointer-events: none;
 }
 
+/* Painted from static HTML before any script runs, so the first screen has real content. */
+.loader-identity {
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.loader-name {
+  margin: 0;
+  max-width: 8em;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(3rem, 9vw, 6rem);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.loader-focus {
+  margin: 1rem auto 0;
+  max-width: 34ch;
+  color: var(--silver-bright, #C6C3DB);
+  font-size: 1rem;
+}
+
+.loader-skip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--soft-violet, #C4B5FD);
+  text-underline-offset: 0.2em;
+}
+
 .loader-inner,
 .loader-stage {
   position: relative;
@@ -212,6 +243,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
+  min-width: 213px; /* eight 24px targets plus gaps */
   background: transparent;
   overflow: visible;
   flex-shrink: 0;
@@ -220,7 +252,7 @@
 .chrome-tick {
   position: relative;
   flex: 1 1 0;
-  min-width: 8px;
+  min-width: 24px;
   min-height: 28px;
   display: flex;
   align-items: center;
@@ -715,7 +747,7 @@ html.cv-active #film-hud {
 
 .scroll-cue-label {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--silver-lavender, #9D9AB5);
@@ -1018,7 +1050,7 @@ html.cv-active #film-hud {
   color: var(--silver-bright, #C6C3DB);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-variant-numeric: tabular-nums;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.02em;
   text-decoration: none;
@@ -1058,7 +1090,7 @@ html.cv-active #film-hud {
 .onlychuds-tab-meta {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-variant-numeric: tabular-nums;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.04em;
   color: var(--soft-violet, #C4B5FD);
   white-space: nowrap;
@@ -1124,7 +1156,7 @@ html.cv-active #film-hud {
   color: var(--silver-bright, #C2BFD6);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-variant-numeric: tabular-nums;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1276,7 +1308,7 @@ html.cv-active #film-hud {
   .chrome-readout,
   #chrome-chapter {
     max-width: none;
-    font-size: 0.58rem;
+    font-size: 0.75rem;
     letter-spacing: 0.02em;
     gap: 0.25rem;
   }
@@ -1295,9 +1327,9 @@ html.cv-active #film-hud {
   #skip-to-cv,
   #back-to-film,
   #print-cv-btn {
-    padding: 0 0.56rem;
-    font-size: 0.66rem;
-    min-height: 40px;
+    padding: 0 0.6rem;
+    font-size: 0.75rem;
+    min-height: 44px;
   }
 
   .scene-overlay {
@@ -1396,7 +1428,7 @@ html.cv-active #film-hud {
   }
 
   .scene-eyebrow {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     margin-bottom: 0.5rem;
     color: #C4B5FD;
   }
@@ -1540,7 +1572,7 @@ html.cv-active #film-hud {
     justify-content: center;
     gap: 0.12rem;
     padding: 0.25rem 0.5rem;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     line-height: 1.15;
     white-space: normal;
     text-align: left;
@@ -1560,7 +1592,7 @@ html.cv-active #film-hud {
     min-width: 0;
     width: 100%;
     padding: 0.25rem 0.65rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     justify-content: center;
   }
 
@@ -1596,7 +1628,7 @@ html.cv-active #film-hud {
     width: 100%;
     height: 100%;
     padding: 0.2rem 0.4rem;
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     line-height: 1.15;
     justify-content: flex-start;
     white-space: normal;
@@ -1635,7 +1667,7 @@ html.cv-active #film-hud {
   .recognition-item {
     min-height: 26px;
     padding: 0.2rem 0.5rem;
-    font-size: 0.62rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -2038,6 +2070,32 @@ html.no-webgl #film-fallback {
   .site-chrome,
   #film-stage,
   #film-fallback {
+    display: none;
+  }
+}
+
+/* Very short viewports (e.g. 400% zoom): drop the chapter readout so it cannot cover the hero. */
+@media (max-height: 420px) and (max-width: 767px) {
+  .chrome-chapter-group {
+    display: none;
+  }
+}
+
+/* Short viewports: keep the name and the skip link on screen, drop the progress ring. */
+@media (max-height: 480px) {
+  .loader-ring,
+  .loader-label {
+    display: none;
+  }
+
+  .loader-identity {
+    margin-bottom: 0;
+  }
+}
+
+/* Narrow phones: the longest chapter name only fits without its index. */
+@media (max-width: 479px) {
+  .chapter-index {
     display: none;
   }
 }

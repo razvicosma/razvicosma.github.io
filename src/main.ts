@@ -12,7 +12,8 @@ import { initInteractions } from './ui/interactions';
 import { initProjectModal } from './ui/projectModal';
 import { renderFilmOverlays, updateFilmHUD } from './ui/renderFilmOverlays';
 import { renderRecruiterCV } from './ui/renderRecruiterCV';
-import { FilmEngine } from './webgl/FilmEngine';
+import type { FilmEngine } from './webgl/FilmEngine';
+import { isWebGLAvailable } from './webgl/support';
 import type { PortfolioDebugState } from './webgl/types';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -106,13 +107,19 @@ async function bootstrap(): Promise<void> {
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = reducedMotionQuery.matches;
-  const webglSupported = FilmEngine.isWebGLAvailable();
-  const useInteractiveFilm = !reducedMotion && webglSupported && canvas !== null;
+  const webglSupported = isWebGLAvailable();
+  // At 400% zoom the pinned film cannot fit its text, so show the scrollable static version.
+  const tooSmallForFilm = window.matchMedia('(max-width: 479px) and (max-height: 320px)').matches;
+  const useInteractiveFilm =
+    !reducedMotion && webglSupported && !tooSmallForFilm && canvas !== null;
+  // three.js loads on demand: the CV renders first and static visitors never download it.
+  const engineModule = useInteractiveFilm ? import('./webgl/FilmEngine') : null;
+  engineModule?.catch(() => {}); // handled where it is awaited
 
   if (reducedMotion) {
     rootEl.classList.add('reduced-motion');
   }
-  if (!webglSupported) {
+  if (!webglSupported || tooSmallForFilm) {
     rootEl.classList.add('no-webgl');
   }
 
@@ -172,6 +179,7 @@ async function bootstrap(): Promise<void> {
     const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
     const top = Math.max(0, cvRoot.getBoundingClientRect().top + window.scrollY);
     window.scrollTo({ top, behavior });
+    cvRoot.focus({ preventScroll: true });
   };
 
   const scrollToTop = (): void => {
@@ -235,8 +243,12 @@ async function bootstrap(): Promise<void> {
   setLoaderProgress(12, 'Loading typography…');
   const fontsPromise = document.fonts?.ready ?? Promise.resolve();
 
-  if (useInteractiveFilm && canvas) {
-    engine = new FilmEngine(canvas, {
+  const loadEngine = async (
+    module: NonNullable<typeof engineModule>,
+    stage: HTMLCanvasElement,
+  ): Promise<FilmEngine> => {
+    const { FilmEngine: Engine } = await module;
+    const created = new Engine(stage, {
       onLoadProgress: (pct, label) => {
         setLoaderProgress(Math.max(15, pct), label);
       },
@@ -255,11 +267,19 @@ async function bootstrap(): Promise<void> {
     });
 
     try {
-      await Promise.all([engine.init(), fontsPromise]);
+      await created.init();
+    } catch (error) {
+      created.dispose();
+      throw error;
+    }
+    return created;
+  };
+
+  if (engineModule && canvas) {
+    try {
+      [engine] = await Promise.all([loadEngine(engineModule, canvas), fontsPromise]);
     } catch {
-      // Graceful WebGL fallback if runtime initialization fails
-      engine.dispose();
-      engine = null;
+      // Graceful fallback if the engine fails to download or initialize
       rootEl.classList.add('no-webgl');
     }
   } else {
