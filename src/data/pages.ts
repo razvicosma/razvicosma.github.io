@@ -15,12 +15,16 @@ export interface ProjectPage {
   answer: string;
   details: string[];
   languages: string[];
+  /** One plain sentence saying what it does, at most 90 characters. */
+  tagline: string;
+  /** Short factual caption for the project gallery, at most 28 characters. */
+  result?: string;
   faq: QA[];
 }
 
 export const SITE_CREATED = '2026-07-03T01:46:09+03:00';
 /** Bump by hand when page content really changes: feeds sitemap lastmod and dateModified. */
-export const CONTENT_UPDATED = '2026-12-23T12:00:00+01:00';
+export const CONTENT_UPDATED = '2026-12-24T12:00:00+01:00';
 
 export const BIO =
   'Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.';
@@ -65,7 +69,7 @@ export const PAPER = {
     },
     {
       q: 'Is the code available?',
-      a: 'Yes. The Python code for the related bachelor thesis project, including the desktop viewer, is on GitHub. Model weights and scan data are not included.',
+      a: 'Yes. The Python code for the related bachelor thesis project, including the desktop viewer, is on GitHub. The trained weights of both models are on Hugging Face, with a demo that runs in the browser. The training scans are not published as a dataset.',
     },
   ] satisfies QA[],
 };
@@ -104,7 +108,7 @@ export const ONLYCHUDS_FAQ: QA[] = [
   },
   {
     q: 'Is the OnlyChuds code public?',
-    a: 'All four hackathon repositories are public on GitHub. Takt is released under the MIT License; the other three do not state a license.',
+    a: 'All four hackathon repositories are public on GitHub. Takt has an MIT License; the other three do not state a license.',
   },
 ];
 
@@ -112,15 +116,18 @@ export const ONLYCHUDS_FAQ: QA[] = [
 export const PROJECT_PAGES: ProjectPage[] = [
   {
     projectId: 'oct-3d-drusen',
+    tagline: 'Rebuilds 3D retinal volumes from sparse eye scans and segments the retinal layers.',
+    result: 'Published by IEEE',
     title: '3D OCT Drusen Evolution Tracking with ResUNet and DINOv3',
     description:
-      'Bachelor thesis project: rebuild dense 3D retinal volumes from sparse OCT scans with a ResUNet, segment layers with DINOv3 and compare visits in a 3D viewer.',
+      'Bachelor thesis project: rebuild dense 3D retinal volumes from sparse OCT scans with a ResUNet, segment layers with DINOv3 and step between visits in 3D.',
     answer:
-      '3D OCT Drusen Evolution Tracking is a Python application that turns sparse retinal OCT scans into dense 3D volumes, segments the retinal layers and lets a clinician compare visits over time. A ResUNet reconstructs the missing slices and a DINOv3 model does the segmentation.',
+      '3D OCT Drusen Evolution Tracking is a Python application that turns sparse retinal OCT scans into dense 3D volumes, segments the retinal layers and lets a clinician step between visits in one viewer. A ResUNet reconstructs the missing slices and a DINOv3 model does the segmentation.',
     details: [
-      'Reconstruction: the ResUNet learns to restore image columns that were removed during training, using a combination of L1 and NVIDIA FLIP perceptual loss, and outputs a 512-slice volume.',
+      'Reconstruction: during training, 6 to 20 image columns are hidden between each pair of visible ones, and the ResUNet learns to restore them. The loss is 30% L1 (pixel difference) and 70% NVIDIA FLIP (visible difference). The output is a 512-slice volume.',
       'Segmentation: a DINOv3 ViT-S/16 backbone with a convolutional decoder separates six classes of retinal layers and background.',
       'Viewer: a PySide6 desktop app built on napari stacks dated scans into a 4D volume. It runs on CUDA, Apple MPS or CPU.',
+      'Weights and demo: the PyTorch weights of both models are published on Hugging Face. A demo there runs the reconstruction and segmentation in the browser. It may need a minute to wake up.',
     ],
     languages: ['Python'],
     faq: [
@@ -132,19 +139,27 @@ export const PROJECT_PAGES: ProjectPage[] = [
         q: 'How is this project related to the IEEE paper?',
         a: 'The paper “Sparse Is All You Need” (IEEE ICASC 2026) is based on this bachelor thesis from the Technical University of Cluj-Napoca.',
       },
+      {
+        q: 'Can I try it without installing anything?',
+        a: 'Yes. The OCT-3D demo on Hugging Face runs in the browser and may need a minute to wake up. The weights of both models are also published there. The training scans are not published as a dataset.',
+      },
     ],
   },
   {
     projectId: 'onlychuds-aluminium-trading-bot',
+    tagline: 'Trades a synthetic aluminium market using hourly prices and news headlines.',
+    result: '1st place, HRT × muniQuant',
     title: 'Aluminium Trading Bot: 1st Place, HRT × muniQuant 2026',
     description:
-      'How the OnlyChuds aluminium trading bot won 1st place in Trading at HRT × muniQuant 2026: causal strategy, 22 years of hourly data and backtest results.',
+      'How the OnlyChuds aluminium trading bot won 1st place in Trading at HRT × muniQuant 2026: four trading rules, 22 years of hourly data and backtest results.',
     answer:
       'Aluminium Trading Bot is a Python system that trades a synthetic aluminium market from hourly prices and news headlines. Built by OnlyChuds, it took 1st place in Trading at HRT × muniQuant in December 2026. The live bot’s own return is not published. A related variant, P2, returned 9.14% a year in backtests (Sharpe ratio 1.19), against 2.30% for buy-and-hold.',
     details: [
       'Data: 68,904 hourly bars over 5,742 trading days (29 November 2004 to 1 December 2026) and 45,937 synthetic headlines.',
-      'Signals: shorting crashes, a Friday production effect, a 72-bar macro trend and a short after 48 bars without positive demand news. The live bot uses all four; P2, the source of the figures here, leaves out the last one.',
-      'Maximum drawdown of the P2 variant: 11.9% in the full-period backtest and 12.3% in the out-of-sample half, against 40.8% for buy-and-hold. Each period is a separate run starting from $1 million, so the two figures are not directly comparable.',
+      'Rules: bet on a fall (go short) after sharp price drops, trade Fridays based on production news, bet on a rise (go long) for 72 bars after positive macro news, and go short after 48 bars without positive demand news.',
+      'P2, the source of the figures here, differs from the live bot in two ways. It leaves out the short after missing demand news, and its Friday short uses 70% of capital instead of 100%.',
+      'P2 was also run separately on each half of the data. It returned 12.75% a year in the first half and 12.64% a year in the second, out-of-sample half.',
+      'Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest and 12.3% in the out-of-sample half, against 40.8% for buy-and-hold. Each period is a separate run starting from $1 million, so the two figures are not directly comparable.',
       'Live round: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
     ],
     languages: ['Python'],
@@ -161,6 +176,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'onlychuds-hrt-algo-arena',
+    tagline: 'Predicts short-term returns of synthetic stocks from price bars and headlines.',
+    result: '2nd place, HRT × muniQuant',
     title: 'HRT Algo Arena: 2nd Place, Algo Design, HRT × muniQuant',
     description:
       'OnlyChuds’ 2nd-place Hudson River Trading challenge strategy: reverse-engineering the market simulator raised cross-validated Sharpe from 0.57 to 3.52.',
@@ -181,15 +198,17 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'onlychuds-agentic-social-honey-pot',
+    tagline: 'Simulates social-engineering attacks with six AI agents for awareness training.',
+    result: '3rd place, START Hack Munich',
     title: 'Agentic Social Honeypot: 3rd Place, START Hack Munich',
     description:
-      'Six AI agents and a deterministic state machine simulate social-engineering attacks for awareness training. 3rd place, revel8 challenge, START Hack Munich 2026.',
+      'Six AI agents, controlled by fixed rules, simulate social-engineering attacks for awareness training. 3rd place, revel8 challenge, START Hack Munich 2026.',
     answer:
-      'Agentic Social Honeypot simulates social-engineering attacks with six cooperating AI agents, so organizations can learn to recognize them. OnlyChuds built it for the revel8 challenge at START Hack Munich 2026, where it placed 3rd. The agents propose content, while a deterministic state machine controls each stage of a run.',
+      'Agentic Social Honeypot simulates social-engineering attacks with six cooperating AI agents, so organizations can learn to recognize them. OnlyChuds built it for the revel8 challenge at START Hack Munich 2026, where it placed 3rd. The agents write the content, while fixed rules in ordinary code decide when a run moves to the next stage.',
     details: [
       'Targets were simulated: practice used AI twins of revel8’s founders, who had consented, and scoring used hidden personas.',
-      'The text model ran on vLLM and the image model on ComfyUI, both self-hosted on cloud GPUs.',
-      'State is saved in SQLite, so a run can resume after a crash. A mock API allows offline dry runs.',
+      'The team ran its own text model (with vLLM) and image model (with ComfyUI) on rented cloud GPUs.',
+      'Progress is saved in a SQLite database, so a run can resume after a crash. A mock API makes it possible to test offline.',
     ],
     languages: ['Python', 'TypeScript'],
     faq: [
@@ -198,18 +217,19 @@ export const PROJECT_PAGES: ProjectPage[] = [
         a: 'No. It is a simulation built to a hackathon brief and evaluated only against AI personas.',
       },
       {
-        q: 'Why use a state machine to control the agents?',
-        a: 'It keeps the stages predictable and every decision recorded, so a run can be audited and replayed. The repository has 131 automated tests.',
+        q: 'Why do fixed rules control the agents?',
+        a: 'The rules form a state machine: a fixed list of stages and the allowed steps between them. Each run is predictable, and its decisions are recorded so it can be reviewed and replayed. The repository has 131 automated tests.',
       },
     ],
   },
   {
     projectId: 'onlychuds-takt-engine',
-    title: 'Takt: Open-Source AI Procurement Agent for Manufacturers',
+    tagline: 'Checks ERP records against delivery slips and contracts to find mistakes early.',
+    title: 'Takt: AI Procurement Agent for Manufacturers (Hackathon)',
     description:
-      'Takt is an MIT-licensed AI agent suite that checks ERP records against delivery slips and supplier contracts, using Gemini, FastAPI and 18 fixed risk rules.',
+      'Takt is a hackathon project: AI agents that check ERP records against delivery slips and supplier contracts, using Gemini, FastAPI and 18 fixed risk rules.',
     answer:
-      'Takt is an open-source AI procurement agent for manufacturers. It compares ERP records with delivery slips, shipment updates and supplier contracts to catch discrepancies before they stop production. OnlyChuds built it for the Lio challenge at the CSEE × OpenAI Hackathon 2026.',
+      'Takt is a hackathon project: an AI procurement agent for manufacturers. It compares ERP records with delivery slips, shipment updates and supplier contracts to catch discrepancies before they stop production. OnlyChuds built it for the Lio challenge at the CSEE × OpenAI Hackathon 2026.',
     details: [
       'Gemini reads the documents, while ordinary Python and SQL calculate stock cover, price differences and penalties.',
       'Example from the fictional pilot company: a delivery slip corrected by hand to 8,000 labels had been booked in the ERP as 80,000, leaving 72,000 labels that did not exist.',
@@ -229,6 +249,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'energy-management-system',
+    tagline: 'Processes simulated smart-meter readings and alerts users when a device exceeds its limit.',
     title: 'Energy Management System: FastAPI and RabbitMQ Services',
     description:
       'A microservices energy monitoring platform with FastAPI, RabbitMQ, PostgreSQL, WebSocket alerts, a React frontend and a local Phi-3 assistant.',
@@ -244,15 +265,17 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'icu-los-predictor',
+    tagline: 'Estimates how many days a tachycardia patient will stay in intensive care.',
+    result: 'MAE 2.9 days, exploratory',
     title: 'ICU Length of Stay Prediction with XGBoost and LIME',
     description:
-      'Student project predicting ICU length of stay for tachycardia patients from MIMIC-III vitals with XGBoost and LIME. Test MAE 2.9 days, with stated limits.',
+      'Student project predicting ICU length of stay for tachycardia patients from MIMIC-III vitals with XGBoost and LIME. Test MAE 2.9 days, may be optimistic.',
     answer:
-      'ICU Length of Stay Predictor is a student machine learning project that estimates how many days a tachycardia patient will stay in intensive care. It trains XGBoost on vital signs from the first 24 hours in MIMIC-III, with a mean absolute error of 2.9 days on test data.',
+      'ICU Length of Stay Predictor is a student machine learning project that estimates how many days a tachycardia patient will stay in intensive care. It trains XGBoost on vital signs from the first 24 hours in MIMIC-III. The mean absolute error is 2.9 days on test data, but this may be optimistic because tuning also saw the test split and the cohort is small.',
     details: [
       'Cohort: patients with paroxysmal supraventricular tachycardia and stays of 1 to 30 days.',
       'Features: mean, minimum, maximum, count and slope of each bedside measurement, plus age and sex.',
-      'Test results: MAE 2.90 days, RMSE 3.91 days, R² 0.31.',
+      'Test results: MAE 2.90 days, RMSE 3.91 days, R² 0.31. Treat them as exploratory: tuning saw the test split and the cohort is small.',
     ],
     languages: ['Python'],
     faq: [
@@ -264,17 +287,23 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'ride-sharing-app',
+    tagline: 'Matches drivers with passengers and sorts the results by better, cheaper or closer.',
     title: 'Ride Sharing Platform in Java, Spring Boot and Vaadin',
     description:
-      'A full-stack Java ride-sharing app with Spring Boot, a Vaadin interface, Google Maps, driver-passenger matching and a custom point quadtree implementation.',
+      'A full-stack Java ride-sharing app with Spring Boot, a Vaadin interface, Google Maps, driver-passenger matching and a separate point quadtree module.',
     answer:
       'Ride Sharing Platform is a full-stack Java application that matches drivers with passengers. It uses Spring Boot for the services, Vaadin for the web interface and Google Maps for locations. Riders can sort matches by better, cheaper or closer.',
-    details: ['Built with Java 17, Spring Boot 3.4 and Vaadin 24. Start it with mvn spring-boot:run.'],
+    details: [
+      'Built with Java 17, Spring Boot 3.4 and Vaadin 24. Start it with mvn spring-boot:run.',
+      'The repository also has a custom point quadtree, a structure for finding points near a location. It is a standalone module, and the matcher does not use it.',
+    ],
     languages: ['Java'],
     faq: [],
   },
   {
     projectId: 'fpga-mmx-embedded',
+    tagline: 'Processes several numbers with one instruction, in hardware written in VHDL.',
+    result: '14 operations, 64-bit',
     title: 'MMX SIMD Unit in VHDL on FPGA, with MIPS and Robotics',
     description:
       'A VHDL implementation of an MMX-style SIMD unit for Artix-7 FPGAs: 14 operations on 64-bit operands, plus a 16-bit MIPS processor and robotics.',
@@ -294,6 +323,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'tropical-grandprix',
+    tagline: 'Renders a 3D race track with rain, fog, shadows and a free camera.',
+    result: '20,000 raindrops',
     title: 'Tropical GrandPrix: OpenGL Racing Scene in C++ and GLSL',
     description:
       'A real-time 3D racing scene in C++ and OpenGL with Phong lighting, shadow mapping, 20,000 raindrops, fog, lightning and adjustable day and night lighting.',

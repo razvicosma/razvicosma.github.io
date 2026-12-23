@@ -23,6 +23,7 @@ interface CachedFilmHUD {
   eyebrows: (HTMLElement | null)[];
   headlineSpans: (HTMLElement | null)[];
   copyBlocks: (HTMLElement | null)[];
+  chapterLinks: (HTMLAnchorElement | null)[];
   overlayOpacityStr: string[];
   overlayTransformStr: string[];
   overlayVisible: (boolean | null)[];
@@ -62,13 +63,11 @@ interface CachedFilmHUD {
   tickProgressStr: string[];
   chapterIndex: HTMLElement | null;
   chapterName: HTMLElement | null;
-  chapterFill: HTMLElement | null;
   reducedMotionQuery: MediaQueryList;
   lastProgress: number;
   lastActiveScene: number;
   lastIsWorksActive: boolean | null;
   lastIsOnlyChudsActive: boolean | null;
-  lastChapterFillStr: string;
   lastChapterIndexText: string;
   lastChapterNameText: string;
   lastPillarsActive: boolean | null;
@@ -80,6 +79,15 @@ interface CachedFilmHUD {
 const ONLYCHUDS_ORG = ORGANIZATIONS.find((org) => org.id === 'onlychuds');
 const ONLYCHUDS_ORG_URL = ONLYCHUDS_ORG?.url ?? 'https://github.com/OnlyChuds';
 const ONLYCHUDS_ORG_HANDLE = ONLYCHUDS_ORG?.handle ?? 'github.com/OnlyChuds';
+
+/** One link per chapter to the page that says more. */
+const CHAPTER_LINKS: Readonly<Record<string, { href: string; label: string }>> = {
+  trajectory: { href: '/about/#experience', label: 'Education and experience' },
+  research: { href: '/research/sparse-is-all-you-need/', label: 'Read about the paper' },
+  onlychuds: { href: '/onlychuds/', label: 'Meet the team' },
+  works: { href: '/projects/', label: 'All projects' },
+  horizon: { href: '#cv', label: 'Read the summary' },
+};
 
 const FADE_EDGE = 0.018;
 const FADE_OUT_EDGE = 0.016;
@@ -118,6 +126,13 @@ function renderHeadline(headline: HeadlineParts): string {
   const italic = escapeHtml(headline.italic);
   const after = headline.after ? escapeHtml(headline.after) : '';
   return `<span class="reveal-line"><span>${before}<em>${italic}</em>${after}</span></span>`;
+}
+
+function renderChapterLink(scene: SceneConfig, tabIndex?: number): string {
+  const link = CHAPTER_LINKS[scene.role];
+  if (!link) return '';
+  const tabAttr = tabIndex === undefined ? '' : ` tabindex="${tabIndex}"`;
+  return `<p class="scene-more"><a class="scene-link" href="${link.href}"${tabAttr}>${link.label}</a></p>`;
 }
 
 function renderSceneSpecificOverlay(scene: SceneConfig): string {
@@ -481,7 +496,7 @@ function renderHorizonMotif(): string {
 
 function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: string): string {
   const isHero = scene.role === 'identity';
-  const HeadingTag = 'h2'; // the CV below owns the page's single h1
+  const HeadingTag = 'h2'; // the summary below owns the page's single h1
   const isWide =
     scene.role === 'architecture' ||
     scene.role === 'trajectory' ||
@@ -494,6 +509,7 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
     <${HeadingTag} class="fallback-headline">${renderHeadline(scene.headline)}</${HeadingTag}>
     <div class="fallback-copy">
       ${scene.copy.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+      ${renderChapterLink(scene)}
     </div>
   `;
 
@@ -668,13 +684,6 @@ function hydrateChapterRail(
 
   track.querySelectorAll('.chrome-tick').forEach((el) => el.remove());
 
-  const existingFill =
-    track.querySelector<HTMLElement>('#chapter-fill') ??
-    document.getElementById('chapter-fill');
-  if (existingFill) {
-    existingFill.setAttribute('aria-hidden', 'true');
-  }
-
   return SCENES.map((scene, index) => {
     const span = Math.max(0.01, scene.end - scene.start);
     const btn = document.createElement('button');
@@ -790,6 +799,7 @@ function buildHudCache(
     eyebrows,
     headlineSpans,
     copyBlocks,
+    chapterLinks: overlays.map((overlay) => overlay.querySelector<HTMLAnchorElement>('.scene-link')),
     overlayOpacityStr: new Array<string>(overlays.length).fill(''),
     overlayTransformStr: new Array<string>(overlays.length).fill(''),
     overlayVisible: new Array<boolean | null>(overlays.length).fill(null),
@@ -829,13 +839,11 @@ function buildHudCache(
     tickProgressStr: new Array<string>(ticks.length).fill(''),
     chapterIndex: document.getElementById('chapter-index'),
     chapterName: document.getElementById('chapter-name'),
-    chapterFill: document.getElementById('chapter-fill'),
     reducedMotionQuery: window.matchMedia('(prefers-reduced-motion: reduce)'),
     lastProgress: Number.NaN,
     lastActiveScene: -1,
     lastIsWorksActive: null,
     lastIsOnlyChudsActive: null,
-    lastChapterFillStr: '',
     lastChapterIndexText: '',
     lastChapterNameText: '',
     lastPillarsActive: null,
@@ -884,7 +892,7 @@ export function renderFilmOverlays(
   hudRoot.innerHTML = SCENES.map((scene, index) => {
     const isHero = scene.role === 'identity';
     const isWorks = scene.role === 'works';
-    const HeadingTag = 'h2'; // the CV below owns the page's single h1
+    const HeadingTag = 'h2'; // the summary below owns the page's single h1
     const eyebrowText = scene.eyebrow
       ? escapeHtml(scene.eyebrow)
       : `${escapeHtml(scene.chapter)} / ${escapeHtml(scene.label)}`;
@@ -912,6 +920,7 @@ export function renderFilmOverlays(
           <${HeadingTag} class="scene-headline">${renderHeadline(scene.headline)}</${HeadingTag}>
           <div class="scene-copy">
             ${scene.copy.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+            ${renderChapterLink(scene, -1)}
           </div>
         </div>
         ${renderSceneSpecificOverlay(scene)}
@@ -1152,6 +1161,8 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
         overlay.classList.toggle('is-active', isActive);
         overlay.setAttribute('aria-hidden', isActive ? 'false' : 'true');
         overlay.style.pointerEvents = isActive ? '' : 'none';
+        const chapterLink = cache.chapterLinks[i];
+        if (chapterLink) chapterLink.tabIndex = isActive ? 0 : -1;
         cache.overlayActive[i] = isActive;
       }
     }
@@ -1205,14 +1216,6 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       }
 
       cache.lastActiveScene = activeScene;
-    }
-
-    if (cache.chapterFill) {
-      const fillStr = `scaleX(${p.toFixed(4)})`;
-      if (fillStr !== cache.lastChapterFillStr) {
-        cache.chapterFill.style.transform = fillStr;
-        cache.lastChapterFillStr = fillStr;
-      }
     }
 
     for (let i = 0; i < cache.chapterTicks.length; i += 1) {

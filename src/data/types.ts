@@ -24,6 +24,7 @@ export interface ContactInfo {
   scholarUrl?: string;
   researchGateUrl?: string;
   orcidUrl: string;
+  huggingFaceUrl?: string;
 }
 
 export interface TimelineEntry {

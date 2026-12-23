@@ -1,18 +1,22 @@
 import { defineConfig, type Plugin } from 'vite';
-import { generatedFiles, homeJsonLd } from './src/seo/generate';
+import { generatedFiles, homeJsonLd, homeSummary, siteNav } from './src/seo/generate';
 
-/** Emits the static pages, sitemap.xml and llms.txt, and injects the homepage JSON-LD. */
+/** Emits the static pages, sitemap.xml and llms.txt, and fills the homepage placeholders. */
 function staticPages(): Plugin {
   return {
     name: 'static-pages',
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => {
-        if (!html.includes('<!--JSON-LD-->')) throw new Error('JSON-LD placeholder missing');
-        return html.replace(
-          '<!--JSON-LD-->',
-          () => `<script type="application/ld+json">${homeJsonLd()}</script>`,
-        );
+        const parts: Record<string, string> = {
+          '<!--JSON-LD-->': `<script type="application/ld+json">${homeJsonLd()}</script>`,
+          '<!--NAV-->': siteNav('/'),
+          '<!--SUMMARY-->': homeSummary(),
+        };
+        return Object.entries(parts).reduce((out, [placeholder, content]) => {
+          if (!out.includes(placeholder)) throw new Error(`${placeholder} missing in index.html`);
+          return out.replace(placeholder, () => content);
+        }, html);
       },
     },
     generateBundle() {

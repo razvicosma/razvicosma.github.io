@@ -142,7 +142,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Collective',
     },
     copy: [
-      'Independent engineering trio with Sebastian Duica and Cosmin Tianu spanning quant trading, security simulations, and agentic AI.',
+      'A three-person hackathon team with Sebastian Duica and Cosmin Tianu, building trading bots, security simulations and AI agents.',
       '1st & 2nd at HRT × muniQuant and 3rd at START Hack Munich. Takt was built at CSEE × OpenAI.',
     ],
   },

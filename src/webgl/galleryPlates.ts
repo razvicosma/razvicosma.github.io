@@ -375,10 +375,10 @@ function drawOctDrusenDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('RPE DRUSEN ELEVATION CONTOUR MAP', STAGE.x + 22, mapTop + 24);
+  ctx.fillText('RPE SURFACE', STAGE.x + 22, mapTop + 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('PEAK +142 µM', STAGE.x + STAGE.w - 22, mapTop + 24);
+  ctx.fillText('ILLUSTRATIVE', STAGE.x + STAGE.w - 22, mapTop + 24);
   ctx.textAlign = 'left';
 
   // Topographic contour map canvas
@@ -525,7 +525,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   const services = [
     { title: 'AUTH', sub: 'JWT · RBAC', x: startX, accent: false },
     { title: 'DEVICE', sub: 'FASTAPI · IOT', x: startX + (cardW + gap), accent: false },
-    { title: 'MONITOR', sub: 'WS STREAM', x: startX + (cardW + gap) * 2, accent: false },
+    { title: 'MONITOR', sub: 'ALERTS', x: startX + (cardW + gap) * 2, accent: false },
     { title: 'CHAT', sub: 'PHI-3 LLM', x: startX + (cardW + gap) * 3, accent: true },
   ];
 
@@ -600,7 +600,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 
   // Draw Nodes on top of lines
-  drawNode(traefik.x, traefik.y, traefik.w, traefik.h, 'TRAEFIK', 'REVERSE PROXY · TLS', true);
+  drawNode(traefik.x, traefik.y, traefik.w, traefik.h, 'TRAEFIK', 'REVERSE PROXY · JWT', true);
   drawPort(tCenterX, tBottomY);
 
   for (const svc of services) {
@@ -616,7 +616,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   // Subtle inline protocol annotations
   ctx.font = `500 10px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('HTTP/2 ROUTE', tCenterX + 10, STAGE.y + 132);
+  ctx.fillText('HTTP ROUTE', tCenterX + 10, STAGE.y + 132);
   ctx.fillStyle = PALETTE.silverLavender;
   ctx.fillText('QUEUE', rabbit.x + 12, lowerBusA - 7);
   ctx.fillText('SQL', postgres.x + postgres.w - 40, lowerBusB - 7);
@@ -645,7 +645,7 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillText('CARDIAC TELEMETRY // ECG + SPO2', scopeX, STAGE.y + 28);
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('HR 78 BPM · LOS 4.2D', scopeX + scopeW, STAGE.y + 28);
+  ctx.fillText('ILLUSTRATIVE', scopeX + scopeW, STAGE.y + 28);
   ctx.textAlign = 'left';
 
   ctx.fillStyle = 'rgba(11, 11, 23, 0.72)';
@@ -740,6 +740,10 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
   ctx.fillText('LIME FEATURE ATTRIBUTION // XGBOOST', scopeX, limeTop + 26);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = PALETTE.softVioletGlow;
+  ctx.fillText('ILLUSTRATIVE', scopeX + scopeW, limeTop + 26);
+  ctx.textAlign = 'left';
 
   const axisX = STAGE.x + 336;
   const barScale = 148; // +/- 1.0 weight scale
@@ -761,13 +765,14 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillText('+0.5', axisX + barScale * 0.5, rowsStart + rowStep * 5 + 36);
   ctx.textAlign = 'left';
 
+  // Real model features; the bar lengths are illustrative.
   const features: Array<{ label: string; weight: number }> = [
-    { label: 'SOFA SCORE >= 7', weight: 0.68 },
-    { label: 'LACTATE MAX', weight: 0.49 },
-    { label: 'AGE / ADMIT TYPE', weight: 0.34 },
-    { label: 'CREATININE MEAN', weight: 0.22 },
-    { label: 'GCS SCORE >= 13', weight: -0.36 },
-    { label: 'SPO2 STABILITY', weight: -0.24 },
+    { label: 'MIN O2 SATURATION', weight: 0.68 },
+    { label: 'AGE', weight: 0.34 },
+    { label: 'RESP. RATE SLOPE', weight: 0.35 },
+    { label: 'MAX HEART RATE', weight: -0.48 },
+    { label: 'MEAN TEMPERATURE', weight: -0.4 },
+    { label: 'MEAN SYSTOLIC BP', weight: -0.24 },
   ];
 
   features.forEach((feat, idx) => {
@@ -881,7 +886,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillText('POINT QUADTREE SPATIAL PARTITION', STAGE.x + 24, STAGE.y + 28);
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('MAX DEPTH 5 · K-NEAREST', STAGE.x + STAGE.w - 24, STAGE.y + 28);
+  ctx.fillText('RADIUS SEARCH', STAGE.x + STAGE.w - 24, STAGE.y + 28);
   ctx.textAlign = 'left';
 
   const gridSize = 420;
@@ -1028,7 +1033,7 @@ function drawQuadtreeDiagram(ctx: CanvasRenderingContext2D): void {
   // Footer legend inside stage
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText(`QUERY R = 1.5 KM · MATCHED: ${matchedCount} DRIVERS`, gx, gy + gridSize + 28);
+  ctx.fillText(`POINTS IN RADIUS: ${matchedCount}`, gx, gy + gridSize + 28);
 
   ctx.restore();
 }

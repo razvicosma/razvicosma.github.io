@@ -8,10 +8,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 import { SCENES } from './data/scenes';
 import { initCvModal } from './ui/cvModal';
-import { initInteractions } from './ui/interactions';
 import { initProjectModal } from './ui/projectModal';
 import { renderFilmOverlays, updateFilmHUD } from './ui/renderFilmOverlays';
-import { renderRecruiterCV } from './ui/renderRecruiterCV';
+import { initSiteNav, isPlainClick } from './ui/siteNav';
 import type { FilmEngine } from './webgl/FilmEngine';
 import { isWebGLAvailable } from './webgl/support';
 import type { PortfolioDebugState } from './webgl/types';
@@ -108,11 +107,13 @@ async function bootstrap(): Promise<void> {
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = reducedMotionQuery.matches;
   const webglSupported = isWebGLAvailable();
-  // At 400% zoom the pinned film cannot fit its text, so show the scrollable static version.
-  const tooSmallForFilm = window.matchMedia('(max-width: 479px) and (max-height: 320px)').matches;
+  // On very short screens (e.g. 400% zoom) the pinned film cannot fit its text, so show the scrollable static version.
+  const tooSmallForFilm = window.matchMedia(
+    '(max-height: 300px), (max-width: 479px) and (max-height: 540px)',
+  ).matches;
   const useInteractiveFilm =
     !reducedMotion && webglSupported && !tooSmallForFilm && canvas !== null;
-  // three.js loads on demand: the CV renders first and static visitors never download it.
+  // three.js loads on demand: the summary is in the HTML and static visitors never download it.
   const engineModule = useInteractiveFilm ? import('./webgl/FilmEngine') : null;
   engineModule?.catch(() => {}); // handled where it is awaited
 
@@ -162,65 +163,39 @@ async function bootstrap(): Promise<void> {
     onChapterJump: jumpToChapter,
   });
 
-  renderRecruiterCV(cvRoot);
-  initInteractions(
-    cvRoot,
-    (projectId) => modal.open(projectId),
-    () => cvModal?.open()
-  );
+  initSiteNav(siteChrome, () => cvModal?.open());
 
-  // Chrome and quick navigation
-  const skipToCvBtn = document.getElementById('skip-to-cv');
-  const backToFilmBtn = document.getElementById('back-to-film');
-  const printTopBtn = document.getElementById('print-cv-top');
-  const replayBtn = document.getElementById('replay-film-btn');
-
-  const scrollToCV = (): void => {
-    const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
-    const top = Math.max(0, cvRoot.getBoundingClientRect().top + window.scrollY);
-    window.scrollTo({ top, behavior });
-    cvRoot.focus({ preventScroll: true });
-  };
-
-  const scrollToTop = (): void => {
-    const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
-    window.scrollTo({ top: 0, behavior });
-  };
-
-  const eagerDecodeImages = async (): Promise<void> => {
-    await Promise.all(
-      Array.from(document.images).map((img) => {
-        img.loading = 'eager';
-        if (img.complete) {
-          return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
-        }
-        return new Promise<void>((resolve) => {
-          img.addEventListener(
-            'load',
-            () => {
-              if (typeof img.decode === 'function') {
-                img.decode().catch(() => {}).finally(resolve);
-              } else {
-                resolve();
-              }
-            },
-            { once: true }
-          );
-          img.addEventListener('error', () => resolve(), { once: true });
-        });
-      })
-    );
-  };
-
-  skipToCvBtn?.addEventListener('click', scrollToCV);
-  backToFilmBtn?.addEventListener('click', scrollToTop);
-  replayBtn?.addEventListener('click', scrollToTop);
-  printTopBtn?.addEventListener('click', () => {
-    cvModal?.open();
+  // Links to the summary are plain anchors; they only have to uncover the page while it loads.
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a[href="#cv"]')) dismissLoader();
   });
-  window.addEventListener('beforeprint', () => {
-    void eagerDecodeImages();
+
+  document.getElementById('chrome-brand')?.addEventListener('click', (event) => {
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.scrollTo({ top: 0, behavior: reducedMotionQuery.matches ? 'auto' : 'smooth' });
   });
+
+  // The header turns solid once the summary comes into view, also while the film is still loading.
+  new IntersectionObserver(
+    (entries) => {
+      siteChrome?.classList.toggle('is-cv-mode', entries[entries.length - 1].isIntersecting);
+    },
+    { rootMargin: '0px 0px -1px 0px' },
+  ).observe(cvRoot);
+
+  // The static film changes the page height, which would move a deep link off its target.
+  if (window.location.hash === '#cv') {
+    dismissLoader();
+    if (!useInteractiveFilm) {
+      cvRoot.scrollIntoView();
+      // Late web fonts shift the static film; settle again unless the visitor has moved on.
+      document.fonts?.addEventListener('loadingdone', () => {
+        if (Math.abs(cvRoot.getBoundingClientRect().top) < 200) cvRoot.scrollIntoView();
+      }, { once: true });
+    }
+  }
 
   let printRefreshPending = false;
   let lastPrintRefreshAt = -Infinity;
@@ -431,22 +406,6 @@ async function bootstrap(): Promise<void> {
       ScrollTrigger.refresh();
     }, 150);
   });
-
-  // Toggle chrome CV mode when #cv enters viewport (dirty-checked on #site-chrome only)
-  let lastIsCvMode: boolean | null = null;
-  const cvObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const isCvMode = entry.isIntersecting;
-        if (isCvMode !== lastIsCvMode) {
-          lastIsCvMode = isCvMode;
-          siteChrome?.classList.toggle('is-cv-mode', isCvMode);
-        }
-      }
-    },
-    { rootMargin: '-8% 0px -82% 0px', threshold: 0 }
-  );
-  cvObserver.observe(cvRoot);
 
   // Dismiss Scene 0 loader immediately once real assets are ready
   requestAnimationFrame(() => {
