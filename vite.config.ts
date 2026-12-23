@@ -1,5 +1,13 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { generatedFiles, homeJsonLd, homeSummary, siteNav } from './src/seo/generate';
+
+/** Content hash in the URL, so a browser never pairs new pages with an old cached stylesheet. */
+const versionCss = (html: string): string => {
+  const hash = createHash('sha256').update(readFileSync('static/page.css')).digest('hex').slice(0, 8);
+  return html.replace('href="/page.css"', `href="/page.css?v=${hash}"`);
+};
 
 /** Emits the static pages, sitemap.xml and llms.txt, and fills the homepage placeholders. */
 function staticPages(): Plugin {
@@ -19,9 +27,13 @@ function staticPages(): Plugin {
         }, html);
       },
     },
+    writeBundle() {
+      const home = 'dist/index.html';
+      writeFileSync(home, versionCss(readFileSync(home, 'utf8')).replace('href="./page.css"', () => versionCss('href="/page.css"')));
+    },
     generateBundle() {
       for (const [fileName, source] of Object.entries(generatedFiles())) {
-        this.emitFile({ type: 'asset', fileName, source });
+        this.emitFile({ type: 'asset', fileName, source: versionCss(source) });
       }
     },
   };

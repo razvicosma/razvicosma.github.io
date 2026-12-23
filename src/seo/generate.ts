@@ -16,7 +16,6 @@ import {
 } from '../data/cv';
 import { PROJECT_SLUGS } from '../data/slugs';
 import {
-  ABOUT_FAQ,
   BIO,
   CONTENT_UPDATED,
   ONLYCHUDS_FAQ,
@@ -247,7 +246,7 @@ export function siteNav(path: string): string {
     ['/projects/', 'Projects'],
     [`/${PAPER_PATH}`, 'Research'],
     ['/about/', 'About'],
-    ['/about/#contact', 'Contact'],
+    ['#contact', 'Contact'],
   ]
     .map(
       ([href, label]) =>
@@ -304,7 +303,7 @@ ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : '
 <main id="main">
 ${s.body}
 </main>
-${footer()}
+${contactBlock('footer')}
 </body>
 </html>
 `;
@@ -323,11 +322,12 @@ const profileLinks = (): string =>
     .map(([label, href]) => `<li><a href="${esc(href ?? '')}">${label}</a></li>`)
     .join('');
 
-const footer = (): string => `<footer class="foot">
-<p class="foot-mail"><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></p>
-<ul class="foot-links">${profileLinks()}<li><a href="${CV_PDF}">CV (PDF)</a></li></ul>
-<p>${NAME}, MSc Informatics student at the Technical University of Munich</p>
-</footer>`;
+/** The only contact block on a page: the footer of the static pages, the end of the homepage summary. */
+const contactBlock = (tag: 'footer' | 'section'): string => `<${tag} class="contact" id="contact"><h2>Contact</h2>
+<p class="lead">Open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.</p>
+<p class="mail"><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></p>
+<ul class="foot-links">${profileLinks()}<li><a href="${CV_PDF}" data-cv>CV (PDF)</a></li></ul>
+<p class="meta">Based in ${esc(CONTACT.location.replace(' / ', ' and '))}</p></${tag}>`;
 
 const ul = (items: string[]): string =>
   `<ul>\n${items.map((i) => `<li>${esc(i)}</li>`).join('\n')}\n</ul>`;
@@ -689,10 +689,10 @@ function aboutPage(): string {
   h1: `About <span class="nb">${NAME}</span>`,
   long: true,
   art: PAGE_ART.about,
-  text: `<p class="lead">${esc(BIO)}</p>
+  text: `<p class="lead">${esc(BIO)} The name is also written Razvan Cosma.</p>
 ${actions([`<a class="btn" href="${CV_PDF}">CV (PDF)</a>`, '<a href="#contact">Contact</a>'])}`,
 })}
-<nav class="onpage" aria-label="On this page"><a href="#education">Education</a><a href="#experience">Experience</a><a href="#awards">Awards</a><a href="#volunteering">Volunteering</a><a href="#skills">Skills</a><a href="#questions">Questions</a><a href="#contact">Contact</a></nav>
+<nav class="onpage" aria-label="On this page"><a href="#education">Education</a><a href="#experience">Experience</a><a href="#awards">Awards</a><a href="#volunteering">Volunteering</a><a href="#skills">Skills</a></nav>
 <div class="wrap">
 <section class="split" id="education"><h2>Education</h2>
 ${timeline('education')}</section>
@@ -714,19 +714,10 @@ ${VOLUNTEERING.map((v) => `<li><h3>${esc(v.organization.replace(' — ', ', '))}
 </ul></section>
 <section class="split" id="skills"><h2>Technical skills</h2>
 ${factsHtml(SKILL_GROUPS.map((g) => [g.domain, g.items.join(', ')]))}</section>
-<section class="split" id="questions"><h2>Questions and answers</h2>
-${qaHtml(ABOUT_FAQ)}</section>
-${contactHtml()}
 <p class="meta">Last updated <time datetime="${UPDATED_DAY}">${UPDATED_DAY}</time></p>
 </div>`,
   });
 }
-
-const contactHtml = (): string => `<section class="contact" id="contact"><h2>Contact</h2>
-<p class="lead">Open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.</p>
-<p class="mail"><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></p>
-<p class="meta">Based in ${esc(CONTACT.location.replace(' / ', ' and '))}</p>
-<ul class="foot-links">${profileLinks()}</ul></section>`;
 
 /** Short summary under the film on the homepage. Everything here links to the full page. */
 export function homeSummary(): string {
@@ -742,7 +733,7 @@ export function homeSummary(): string {
   };
   return `<header class="intro"><h1><span class="nb">${NAME}</span></h1>
 <p class="lead">${esc(BIO)}</p>
-${actions(['<a class="btn" href="/about/">About me</a>', `<a href="${CV_PDF}" data-cv>CV (PDF)</a>`, `<a href="mailto:${CONTACT.email}">${CONTACT.email}</a>`])}</header>
+${actions(['<a class="btn" href="/about/">About me</a>', `<a href="${CV_PDF}" data-cv>CV (PDF)</a>`, '<a href="#contact">Contact</a>'])}</header>
 <section class="wrap wide-wrap"><h2>Selected projects</h2><div class="tiles mosaic home-tiles">
 ${['oct-3d-drusen', 'onlychuds-aluminium-trading-bot', 'onlychuds-hrt-algo-arena', 'energy-management-system']
   .map((id, i) => tile(pick(id), i ? '(min-width: 48rem) 33vw, 40vw' : '100vw', 'h3', i ? '' : ' wide'))
@@ -761,8 +752,8 @@ ${ORGANIZATIONS[0].podiums
   )
   .join('\n')}
 </ol><p class="after">With the team <a href="/onlychuds/">OnlyChuds</a>. <a href="/about/#awards">All awards</a></p></div></section>
-${contactHtml()}
-</div>`;
+</div>
+${contactBlock('section')}`;
 }
 
 const notFound = (): string =>
@@ -816,7 +807,7 @@ Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: ${CONTACT.email}
 
 ## Main pages
 
-- [About](${SITE}about/): biography, questions and answers, education, experience, awards and skills
+- [About](${SITE}about/): biography, education, experience, awards, volunteering and skills
 - [Projects](${SITE}projects/): all projects
 - [OnlyChuds](${SITE}onlychuds/): hackathon team, results and members
 - [CV (PDF)](${SITE}cv/Razvan-Claudiu-Cosma-CV.pdf): one-page curriculum vitae

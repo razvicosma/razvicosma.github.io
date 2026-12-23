@@ -74,29 +74,6 @@ export const PAPER = {
   ] satisfies QA[],
 };
 
-export const ABOUT_FAQ: QA[] = [
-  {
-    q: 'Who is Răzvan-Claudiu Cosma?',
-    a: 'Răzvan-Claudiu Cosma, also written Razvan Cosma, is a software and machine learning engineer studying for an MSc in Informatics at the Technical University of Munich. Earlier studies were at the Technical University of Cluj-Napoca, with an Erasmus semester at the University of Porto.',
-  },
-  {
-    q: 'What has Răzvan Cosma published?',
-    a: '“Sparse Is All You Need: A Deep Learning Pipeline for 3D OCT Volume Reconstruction and Retinal Layer Segmentation”, published by IEEE at ICASC 2026 with Adrian Pop, Ioana Damian, Adrian Groza and Simona Delia Nicoară.',
-  },
-  {
-    q: 'Where has Răzvan Cosma worked?',
-    a: 'As a software developer at NTT DATA Romania (December 2025 to June 2026), building Spring Boot REST APIs and leading four interns, and at Bosch Romania (August to October 2025), building Python and Flask data tools.',
-  },
-  {
-    q: 'What competition results does Răzvan Cosma have?',
-    a: 'With the team OnlyChuds: 1st place (Trading) and 2nd place (Algo Design) at HRT × muniQuant in December 2026, and 3rd place in the revel8 challenge at START Hack Munich 2026. An earlier team project also won Best Project at the AI & Cyber program at TU Sofia in 2025.',
-  },
-  {
-    q: 'How can I contact Răzvan Cosma?',
-    a: 'By email at razvicosma@icloud.com or through LinkedIn. Răzvan is open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.',
-  },
-];
-
 export const ONLYCHUDS_FAQ: QA[] = [
   {
     q: 'Who are the members of OnlyChuds?',
