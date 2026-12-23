@@ -11,6 +11,7 @@ import {
   PROJECTS,
   SKILL_GROUPS,
   TIMELINE,
+  VOLUNTEERING,
   getProjectById,
 } from '../data/cv';
 import { PROJECT_SLUGS } from '../data/slugs';
@@ -26,6 +27,7 @@ import {
   type QA,
 } from '../data/pages';
 import type { ProjectEntry } from '../data/types';
+import { ART, PAGE_ART, type Art } from './art';
 
 export const SITE = 'https://razvicosma.github.io/';
 const PERSON_ID = `${SITE}#person`;
@@ -34,7 +36,6 @@ const ORG_ID = `${SITE}#onlychuds`;
 const PAPER_PATH = 'research/sparse-is-all-you-need/';
 const PAPER_ID = `${SITE}${PAPER_PATH}#paper`;
 const UPDATED_DAY = CONTENT_UPDATED.slice(0, 10);
-const OG_IMAGE = `${SITE}og-image.png`;
 const NAME = CONTACT.name;
 
 type Json = Record<string, unknown>;
@@ -106,6 +107,7 @@ function personNode(): Json {
       CONTACT.scholarUrl,
       CONTACT.researchGateUrl,
       CONTACT.orcidUrl,
+      CONTACT.huggingFaceUrl,
       'https://openalex.org/A5165911892',
       'https://www.semanticscholar.org/author/2592578781',
     ].filter(Boolean),
@@ -166,8 +168,9 @@ function projectNode(page: ProjectPage): Json {
     '@type': 'SoftwareSourceCode',
     '@id': `${pageUrl(page)}#code`,
     name: p.title,
-    description: p.summary,
+    description: page.answer,
     url: pageUrl(page),
+    image: `${SITE}img/${ART[page.projectId].file}.webp`,
     codeRepository: p.repoUrl,
     programmingLanguage: page.languages,
     keywords: p.stack.join(', '),
@@ -217,7 +220,6 @@ export function homeJsonLd(): string {
     personNode(),
     orgNode(),
     paperNode(),
-    projectList(),
   ]);
 }
 
@@ -230,25 +232,37 @@ interface Shell {
   ogType?: string;
   graph?: Json[];
   noindex?: boolean;
+  art: Art;
   body: string;
 }
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&amp;family=Plus+Jakarta+Sans:wght@400;600&amp;display=swap';
 
-function shell(s: Shell): string {
-  const url = SITE + s.path;
-  const nav = [
-    ['/', 'Portfolio'],
+const CV_PDF = '/cv/Razvan-Claudiu-Cosma-CV.pdf';
+
+/** Main menu: links on wide screens, a native disclosure on phones. Works without JavaScript. */
+export function siteNav(path: string): string {
+  const links = [
     ['/projects/', 'Projects'],
     [`/${PAPER_PATH}`, 'Research'],
     ['/about/', 'About'],
+    ['/about/#contact', 'Contact'],
   ]
     .map(
       ([href, label]) =>
-        `<a href="${href}"${href === `/${s.path}` ? ' aria-current="page"' : ''}>${label}</a>`,
+        `<a href="${href}"${href === `/${path}` ? ' aria-current="page"' : ''}>${label}</a>`,
     )
+    .concat(`<a href="${CV_PDF}" data-cv>CV</a>`)
     .join('');
+  return `<nav class="nav" aria-label="Main">${links}</nav><details class="nav-menu"><summary>Menu</summary><nav aria-label="Main menu">${links}</nav></details>`;
+}
+
+const picture = (art: Art, sizes: string, eager = false): string =>
+  `<img src="/img/${art.file}.webp" srcset="/img/s/${art.file}.webp 800w, /img/${art.file}.webp 1600w" sizes="${sizes}" width="1600" height="1000" alt="${esc(art.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>`;
+
+function shell(s: Shell): string {
+  const url = SITE + s.path;
   const indexing = s.noindex
     ? '<meta name="robots" content="noindex">'
     : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -259,10 +273,10 @@ function shell(s: Shell): string {
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(s.title)}">
 <meta property="og:description" content="${esc(s.description)}">
-<meta property="og:image" content="${OG_IMAGE}">
+<meta property="og:image" content="${SITE}img/og/${s.art.file}.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${NAME}: machine learning, computer vision and distributed systems">
+<meta property="og:image:alt" content="${esc(s.art.alt)}">
 <meta name="twitter:card" content="summary_large_image">`;
   return `<!DOCTYPE html>
 <html lang="en">
@@ -281,63 +295,99 @@ ${indexing}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/page.css">
 <link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="${FONTS}"></noscript>
 ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : ''}
 </head>
-<body>
+<body class="pg">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><a class="brand" href="/">${NAME}</a><nav aria-label="Main">${nav}</nav></header>
+<header class="top"><a class="brand" href="/">${NAME}</a>${siteNav(s.path)}</header>
 <main id="main">
 ${s.body}
 </main>
-<footer class="foot">
-<p>${NAME} · MSc Informatics student at the Technical University of Munich</p>
-<p><a href="mailto:${CONTACT.email}">${CONTACT.email}</a> · <a href="${CONTACT.githubUrl}">GitHub</a> · <a href="${CONTACT.linkedinUrl}">LinkedIn</a> · <a href="${esc(CONTACT.scholarUrl ?? '')}">Google Scholar</a> · <a href="${CONTACT.orcidUrl}">ORCID</a> · <a href="/cv/Razvan-Claudiu-Cosma-CV.pdf">CV (PDF)</a></p>
-</footer>
+${footer()}
 </body>
 </html>
 `;
 }
 
+const profileLinks = (): string =>
+  [
+    ['GitHub', CONTACT.githubUrl],
+    ['LinkedIn', CONTACT.linkedinUrl],
+    ['Google Scholar', CONTACT.scholarUrl],
+    ['ORCID', CONTACT.orcidUrl],
+    ['ResearchGate', CONTACT.researchGateUrl],
+    ['Hugging Face', CONTACT.huggingFaceUrl],
+  ]
+    .filter(([, href]) => href)
+    .map(([label, href]) => `<li><a href="${esc(href ?? '')}">${label}</a></li>`)
+    .join('');
+
+const footer = (): string => `<footer class="foot">
+<p class="foot-mail"><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></p>
+<ul class="foot-links">${profileLinks()}<li><a href="${CV_PDF}">CV (PDF)</a></li></ul>
+<p>${NAME}, MSc Informatics student at the Technical University of Munich</p>
+</footer>`;
+
 const ul = (items: string[]): string =>
   `<ul>\n${items.map((i) => `<li>${esc(i)}</li>`).join('\n')}\n</ul>`;
 
 const qaHtml = (items: QA[]): string =>
-  items.map((f) => `<h3>${esc(f.q)}</h3>\n<p>${esc(f.a).replace(CONTACT.email, `<a href="mailto:${CONTACT.email}">${CONTACT.email}</a>`)}</p>`).join('\n');
+  `<div class="qa">\n${items.map((f) => `<div><h3>${esc(f.q)}</h3>\n<p>${esc(f.a).replace(CONTACT.email, `<a href="mailto:${CONTACT.email}">${CONTACT.email}</a>`)}</p></div>`).join('\n')}\n</div>`;
 
-const crumbsHtml = (last: string): string =>
-  `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/projects/">Projects</a> / <span aria-current="page">${esc(last)}</span></nav>`;
+const crumbsHtml = (last: string, parent = true): string =>
+  `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li>${parent ? '<li><a href="/projects/">Projects</a></li>' : ''}<li><span aria-current="page">${esc(last)}</span></li></ol></nav>`;
 
-const paperHtml = (): string => `<section class="paper">
+/** Page opening: words on the left, artwork running off the right edge. */
+const hero = (o: { crumbs?: string; h1: string; long?: boolean; text: string; art: Art }): string =>
+  `<header class="hero"><div class="hero-text">${o.crumbs ?? ''}
+<h1${o.long ? ' class="long"' : ''}>${o.h1}</h1>
+${o.text}
+</div><div class="hero-art${o.art.whole ? ' whole' : ''}">${picture(o.art, '(min-width: 60rem) 58vw, 100vw', true)}</div></header>`;
+
+const actions = (links: (string | false | undefined)[]): string => {
+  const items = links.filter(Boolean);
+  return items.length ? `<p class="actions">${items.join(' ')}</p>` : '';
+};
+
+const paperHtml = (): string => `<section class="split" id="publication">
 <h2>Publication</h2>
-<p>${esc(PAPER.authors.join(', '))}. “<a href="/${PAPER_PATH}">${esc(PAPER.title)}</a>.” <cite>${esc(PAPER.proceedings)}</cite>, IEEE, Oct. 2026, pp. ${PAPER.pages}. DOI: <a href="${PAPER.url}">${PAPER.doi}</a></p>
+<div><p class="cite">${esc(PAPER.authors.join(', '))}. “<a href="/${PAPER_PATH}">${esc(PAPER.title)}</a>.” <cite>${esc(PAPER.proceedings)}</cite>, IEEE, Oct. 2026, pp. ${PAPER.pages}. DOI: <a href="${PAPER.url}">${PAPER.doi}</a></p></div>
 </section>`;
+
+const factsHtml = (facts: [string, string][]): string =>
+  `<dl class="facts">\n${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('\n')}\n</dl>`;
+
+/** Project tile: picture, name, one sentence and, where there is one, the result. */
+const tile = (page: ProjectPage, sizes: string, level = 'h2', cls = ''): string =>
+  `<article class="tile${cls}"><a href="/projects/${slugOf(page)}/"><div class="tile-art">${picture(ART[page.projectId], sizes)}</div>
+<${level}>${esc(entry(page).title)}</${level}></a>
+<p>${esc(page.tagline)}${page.result ? ` <span class="result">${esc(page.result)}.</span>` : ''}</p></article>`;
 
 function projectPage(page: ProjectPage): string {
   const p = entry(page);
+  const art = ART[page.projectId];
   const facts: [string, string][] = [
-    ['Type', p.context],
-    ['Built by', p.organization ? `${p.organization} (team of three, including ${NAME})` : NAME],
-    ['Stack', p.stack.join(', ')],
+    ['Type', p.context.split(' · ').join(', ')],
+    ['Built by', p.organization ? `${p.organization}, a team of three including ${NAME}` : NAME],
+    ['Made with', p.stack.join(', ')],
   ];
   if (p.license) facts.push(['License', p.license]);
-  const links = [
-    p.repoUrl && `<a href="${esc(p.repoUrl)}">Source code on GitHub</a>`,
-    p.paperUrl && `<a href="/${PAPER_PATH}">Published paper</a>`,
-    p.organization && `<a href="/onlychuds/">Team: ${esc(p.organization)}</a>`,
-    p.demoUrl && `<a href="${esc(p.demoUrl)}">Demo video</a>`,
-    ...(p.secondaryLinks ?? []).map((l) => `<a href="${esc(l.url)}">${esc(l.label)}</a>`),
-  ].filter(Boolean);
+  const more = (p.secondaryLinks ?? []).map(
+    (l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`,
+  );
   // Same-category projects first, starting after this page and wrapping, so links spread evenly.
   const at = PROJECT_PAGES.indexOf(page);
   const others = [...PROJECT_PAGES.slice(at + 1), ...PROJECT_PAGES.slice(0, at)];
   const same = others.filter((o) => entry(o).category === p.category);
-  const related = [...same, ...others.filter((o) => !same.includes(o))].slice(0, 4);
+  const related = [...same, ...others.filter((o) => !same.includes(o))].slice(0, 3);
 
   return shell({
     path: `projects/${slugOf(page)}/`,
     title: page.title,
     description: page.description,
     ogType: 'article',
+    art,
     graph: [
       {
         '@type': 'WebPage',
@@ -348,6 +398,7 @@ function projectPage(page: ProjectPage): string {
         inLanguage: 'en',
         isPartOf: { '@id': WEBSITE_ID },
         mainEntity: { '@id': `${pageUrl(page)}#code` },
+        primaryImageOfPage: { '@type': 'ImageObject', url: `${SITE}img/${art.file}.webp`, caption: art.caption },
         author: { '@id': PERSON_ID },
         dateModified: CONTENT_UPDATED,
       },
@@ -362,30 +413,37 @@ function projectPage(page: ProjectPage): string {
         [p.shortTitle, pageUrl(page)],
       ]),
     ],
-    body: `${crumbsHtml(p.shortTitle)}
-<article>
-<h1>${esc(p.title)}</h1>
-<p class="lead">${esc(page.answer)}</p>
-${links.length ? `<p class="links">${links.join(' ')}</p>` : ''}
-<dl>
-${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('\n')}
-</dl>
-<h2>How it works</h2>
-<p>${esc(p.architecture)}</p>
-${page.details.length ? ul(page.details) : ''}
-<h2>Key points</h2>
-${ul(p.highlights)}
+    body: `<article>
+${hero({
+  crumbs: crumbsHtml(p.shortTitle),
+  h1: esc(p.title),
+  long: p.title.length > 34,
+  art,
+  text: `<p class="lead">${esc(page.answer)}</p>
+${actions([
+  p.repoUrl && `<a class="btn" href="${esc(p.repoUrl)}">Source code on GitHub</a>`,
+  p.paperUrl && `<a href="/${PAPER_PATH}">Published paper</a>`,
+  p.demoUrl && `<a href="${esc(p.demoUrl)}">Demo video</a>`,
+  p.organization && `<a href="/onlychuds/">Team ${esc(p.organization)}</a>`,
+])}`,
+})}
+<p class="art-note">${esc(art.caption)}</p>
+<div class="wrap">
+${factsHtml(facts)}
+<section class="split"><h2>How it works</h2>
+<div><p class="big">${esc(p.architecture)}</p>
+${page.details.length ? ul(page.details) : ''}</div></section>
+<section class="split"><h2>Key points</h2>
+<div>${ul(p.highlights)}</div></section>
+${more.length ? `<section class="split"><h2>${esc(p.secondaryLinksLabel ?? 'More links')}</h2><div><ul class="link-list">${more.join('')}</ul></div></section>` : ''}
 ${p.paperUrl ? paperHtml() : ''}
-${page.faq.length ? `<h2>Questions and answers</h2>\n${qaHtml(page.faq)}` : ''}
+${page.faq.length ? `<section class="split"><h2>Questions and answers</h2>\n${qaHtml(page.faq)}</section>` : ''}
 <p class="meta">Last updated <time datetime="${UPDATED_DAY}">${UPDATED_DAY}</time></p>
+</div>
 </article>
-${
-  related.length
-    ? `<aside><h2>Related projects</h2><ul>${related
-        .map((o) => `<li><a href="/projects/${slugOf(o)}/">${esc(entry(o).title)}</a></li>`)
-        .join('')}</ul></aside>`
-    : ''
-}`,
+<aside class="wrap related"><h2>More projects</h2><div class="tiles three">
+${related.map((o) => tile(o, '(min-width: 48rem) 30vw, 100vw', 'h3')).join('\n')}
+</div><p class="after"><a href="/projects/">All projects</a></p></aside>`,
   });
 }
 
@@ -408,10 +466,13 @@ const paperBibtex = (): string => `@inproceedings{cosma2026sparse,
 function paperPage(): string {
   const url = SITE + PAPER_PATH;
   const title = 'Sparse Is All You Need: 3D OCT Reconstruction (ICASC 2026)';
+  const art = ART[PROJECT_PAGES[0].projectId];
+  const oct = entry(PROJECT_PAGES[0]);
   return shell({
     path: PAPER_PATH,
     title,
     description: PAPER.description,
+    art,
     ogType: 'article',
     graph: [
       {
@@ -435,29 +496,40 @@ function paperPage(): string {
         [PAPER.shortTitle, url],
       ]),
     ],
-    body: `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span aria-current="page">${PAPER.shortTitle}</span></nav>
-<article>
-<h1 class="long">${esc(PAPER.title)}</h1>
-<p class="meta">${esc(PAPER.authors.join(', '))}</p>
-<p class="lead">${esc(PAPER.summary)}</p>
-<p class="links"><a href="${PAPER.ieeeUrl}">Read on IEEE Xplore</a> <a href="${PAPER.url}">DOI</a> <a href="${esc(entry(PROJECT_PAGES[0]).repoUrl ?? '')}">Code on GitHub</a></p>
-<dl>
-<div><dt>Conference</dt><dd>${esc(PAPER.proceedings)}, Cluj-Napoca, Romania, 21–23 October 2026</dd></div>
-<div><dt>Publisher</dt><dd>IEEE, pages ${PAPER.pages}</dd></div>
-<div><dt>DOI</dt><dd>${PAPER.doi}</dd></div>
-<div><dt>Affiliations</dt><dd>${esc(PAPER.affiliations)}</dd></div>
-</dl>
-<h2>Method</h2>
-<ol>
-${PAPER.method.map((m) => `<li>${esc(m)}</li>`).join('\n')}
-</ol>
-<h2>Questions and answers</h2>
-${qaHtml(PAPER.faq)}
-<h2>Cite this paper</h2>
-<pre tabindex="0" aria-label="BibTeX citation"><code>${esc(paperBibtex())}</code></pre>
-<h2>Related project</h2>
-<p><a href="/projects/${slugOf(PROJECT_PAGES[0])}/">${esc(entry(PROJECT_PAGES[0]).title)}</a>, the bachelor thesis behind this paper.</p>
-</article>`,
+    body: `<article>
+${hero({
+  crumbs: crumbsHtml(PAPER.shortTitle, false),
+  h1: esc(PAPER.title),
+  long: true,
+  art,
+  text: `<p class="authors">${esc(PAPER.authors.join(', '))}</p>
+${actions([
+  `<a class="btn" href="${PAPER.ieeeUrl}">Read on IEEE Xplore</a>`,
+  `<a href="${esc(oct.repoUrl ?? '')}">Code on GitHub</a>`,
+  '<a href="#cite">Cite</a>',
+])}`,
+})}
+<p class="art-note">${esc(art.caption)}</p>
+<div class="wrap">
+<section class="split"><h2>Summary</h2><div><p class="big">${esc(PAPER.summary)}</p></div></section>
+${factsHtml([
+  ['Conference', `${PAPER.proceedings}, Cluj-Napoca, Romania, 21–23 October 2026`],
+  ['Publisher', `IEEE, pages ${PAPER.pages}`],
+  ['DOI', PAPER.doi],
+  ['Affiliations', PAPER.affiliations],
+])}
+<section class="split"><h2>Method</h2>
+<ol class="steps">
+${PAPER.method.map((m) => { const k = m.indexOf(':'); return `<li><h3>${esc(m.slice(0, k))}</h3><p>${esc(m.slice(k + 1).trim().replace(/^./, (c) => c.toUpperCase()))}</p></li>`; }).join('\n')}
+</ol></section>
+<section class="split"><h2>${esc(oct.secondaryLinksLabel ?? '')}</h2><div><ul class="link-list">${(oct.secondaryLinks ?? []).map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`).join('')}</ul></div></section>
+<section class="split"><h2>Questions and answers</h2>
+${qaHtml(PAPER.faq)}</section>
+<section class="split" id="cite"><h2>Cite this paper</h2>
+<div><pre tabindex="0" role="region" aria-label="BibTeX citation"><code>${esc(paperBibtex())}</code></pre></div></section>
+</div>
+</article>
+<aside class="wrap"><section class="split"><h2>The project behind the paper</h2><div><p class="big"><a href="/projects/${slugOf(PROJECT_PAGES[0])}/">${esc(oct.title)}</a> is the bachelor thesis project this paper is based on.</p></div></section></aside>`,
   });
 }
 
@@ -469,6 +541,7 @@ function onlyChudsPage(): string {
     'OnlyChuds is a three-person hackathon team: Sebastian Duica, Răzvan Cosma and Cosmin Tianu. 1st and 2nd at HRT × muniQuant, 3rd at START Hack Munich 2026.';
   return shell({
     path: 'onlychuds/',
+    art: PAGE_ART.team,
     title,
     description,
     graph: [
@@ -491,36 +564,36 @@ function onlyChudsPage(): string {
         ['OnlyChuds', url],
       ]),
     ],
-    body: `<h1>${org.name}</h1>
-<p class="lead">${org.name} is a three-person hackathon team founded in November 2026 by Sebastian Duica, Răzvan Cosma and Cosmin Tianu. It took 1st place (Trading) and 2nd place (Algo Design) at HRT × muniQuant in December 2026, and 3rd place in the revel8 challenge at START Hack Munich in November 2026.</p>
-<p class="links"><a href="${org.url}">OnlyChuds on GitHub</a></p>
-<h2>Results</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="Competition results"><table>
-<thead><tr><th scope="col">Event</th><th scope="col">Challenge</th><th scope="col">Result</th><th scope="col">Project</th></tr></thead>
-<tbody>
+    body: `${hero({
+  crumbs: crumbsHtml(org.name, false),
+  h1: org.name,
+  art: PAGE_ART.team,
+  text: `<p class="lead">${org.name} is a three-person hackathon team founded in November 2026 by Sebastian Duica, Răzvan Cosma and Cosmin Tianu. It took 1st place (Trading) and 2nd place (Algo Design) at HRT × muniQuant in December 2026, and 3rd place in the revel8 challenge at START Hack Munich in November 2026.</p>
+${actions([`<a class="btn" href="${org.url}">OnlyChuds on GitHub</a>`])}`,
+})}
+<div class="wrap">
+<section class="split"><h2>Results</h2>
+<ol class="results">
 ${org.podiums
   .map(
     (p) =>
-      `<tr><td>${esc(p.event)}</td><td>${esc(p.challenge)}</td><td>${esc(p.placement)}</td><td><a href="/projects/${PROJECT_SLUGS[p.projectId]}/">${esc(p.projectTitle)}</a></td></tr>`,
+      `<li><strong>${esc(p.placement)}</strong><div><h3><a href="/projects/${PROJECT_SLUGS[p.projectId]}/">${esc(p.projectTitle)}</a></h3><p>${esc(p.challenge)}, ${esc(p.event.replace(' · ', ', '))}</p></div></li>`,
   )
   .join('\n')}
-</tbody>
-</table></div>
-<h2>Team</h2>
-<ul>
-${org.members.map((m) => `<li><a href="${m.isSelf ? '/about/' : m.githubUrl}">${esc(m.name)}</a> (${esc(m.handle)} on GitHub)</li>`).join('\n')}
-</ul>
-<h2>Projects</h2>
-<div class="cards">
-${PROJECT_PAGES.filter((x) => entry(x).organization === org.name)
-  .map(
-    (x) =>
-      `<article><p class="meta">${esc(entry(x).context)}</p><h3><a href="/projects/${slugOf(x)}/">${esc(entry(x).title)}</a></h3><p>${esc(entry(x).summary)}</p></article>`,
-  )
-  .join('\n')}
+</ol></section>
+<section class="split"><h2>Team</h2>
+<ul class="people">
+${org.members.map((m) => `<li><a href="${m.isSelf ? '/about/' : m.githubUrl}">${esc(m.name)}</a> <span>${esc(m.handle.replace('@', ''))} on GitHub</span></li>`).join('\n')}
+</ul></section>
 </div>
-<h2>Questions and answers</h2>
-${qaHtml(ONLYCHUDS_FAQ)}`,
+<section class="wrap related"><h2>Projects</h2>
+<div class="tiles two">
+${PROJECT_PAGES.filter((x) => entry(x).organization === org.name)
+  .map((x) => tile(x, '(min-width: 48rem) 45vw, 100vw', 'h3'))
+  .join('\n')}
+</div></section>
+<div class="wrap"><section class="split"><h2>Questions and answers</h2>
+${qaHtml(ONLYCHUDS_FAQ)}</section></div>`,
   });
 }
 
@@ -532,6 +605,7 @@ function projectsIndex(): string {
     'Projects by Răzvan-Claudiu Cosma: published 3D OCT research, award-winning trading systems, multi-agent AI, microservices, FPGA hardware and OpenGL graphics.';
   return shell({
     path: 'projects/',
+    art: ART['oct-3d-drusen'],
     title,
     description,
     graph: [
@@ -555,25 +629,20 @@ function projectsIndex(): string {
         ['Projects', `${SITE}projects/`],
       ]),
     ],
-    body: `<h1>Projects by ${NAME}</h1>
-<p class="lead">Research, hackathon and university projects in machine learning, quantitative trading, distributed systems, hardware and graphics.</p>
-<div class="cards">
-${PROJECT_PAGES.map((page) => {
-  const p = entry(page);
-  return `<article><p class="meta">${esc(p.context)}</p><h2><a href="/projects/${slugOf(page)}/">${esc(p.title)}</a></h2><p>${esc(p.summary)}</p></article>`;
-}).join('\n')}
-</div>
-<h2>Smaller projects</h2>
-<ul>
+    body: `<header class="intro"><h1>Projects by <span class="nb">${NAME}</span></h1>
+<p class="lead">Research, hackathon and university projects in machine learning, quantitative trading, distributed systems, hardware and graphics.</p></header>
+<div class="wrap wide-wrap"><div class="tiles mosaic">
+${PROJECT_PAGES.map((page, i) => tile(page, i ? '(min-width: 48rem) 50vw, 100vw' : '100vw', 'h2', i ? '' : ' wide')).join('\n')}
+</div></div>
+<section class="wrap"><h2>Smaller projects</h2>
+<ul class="small-projects">
 ${rest
   .map((p) => {
-    const name = p.repoUrl
-      ? `<a href="${esc(p.repoUrl)}">${esc(p.title)}</a>`
-      : `<strong>${esc(p.title)}</strong>`;
-    return `<li>${name}: ${esc(p.summary)}</li>`;
+    const name = p.repoUrl ? `<a href="${esc(p.repoUrl)}">${esc(p.title)}</a>` : esc(p.title);
+    return `<li><h3>${name}</h3><p>${esc(p.summary)}</p><p class="meta">${esc(p.stack.join(', '))}</p></li>`;
   })
   .join('\n')}
-</ul>`,
+</ul></section>`,
   });
 }
 
@@ -583,14 +652,15 @@ function aboutPage(): string {
     'Who is Răzvan-Claudiu Cosma? TU Munich Informatics student and first author of an IEEE paper: education, experience, awards, skills and contact.';
   const url = `${SITE}about/`;
   const timeline = (kind: 'education' | 'experience'): string =>
-    TIMELINE.filter((t) => t.kind === kind)
+    `<ol class="timeline">\n${TIMELINE.filter((t) => t.kind === kind)
       .map(
         (t) =>
-          `<h3>${esc(t.roleOrDegree)}, ${esc(t.organization)}</h3>\n<p class="meta">${esc(t.period)} · ${esc(t.location)}</p>\n<p>${esc(t.summary)}</p>\n${ul(t.highlights)}`,
+          `<li><span class="logo"><img src="${t.logo.replace('./', '/')}" alt="" width="56" height="56" loading="lazy"></span><div><h3>${esc(t.organization)}</h3>\n<p class="role">${esc(t.roleOrDegree.replace(' — ', ': '))}</p>\n<p class="meta">${esc(t.period)}, ${esc(t.location)}</p>\n<p>${esc(t.summary)}</p>\n${ul(t.highlights)}</div></li>`,
       )
-      .join('\n');
+      .join('\n')}\n</ol>`;
   return shell({
     path: 'about/',
+    art: PAGE_ART.about,
     title,
     description,
     ogType: 'profile',
@@ -615,29 +685,84 @@ function aboutPage(): string {
         ['About', url],
       ]),
     ],
-    body: `<h1>About ${NAME}</h1>
-<p class="lead">${esc(BIO)}</p>
-<h2>Questions and answers</h2>
-${qaHtml(ABOUT_FAQ)}
+    body: `${hero({
+  h1: `About <span class="nb">${NAME}</span>`,
+  long: true,
+  art: PAGE_ART.about,
+  text: `<p class="lead">${esc(BIO)}</p>
+${actions([`<a class="btn" href="${CV_PDF}">CV (PDF)</a>`, '<a href="#contact">Contact</a>'])}`,
+})}
+<nav class="onpage" aria-label="On this page"><a href="#education">Education</a><a href="#experience">Experience</a><a href="#awards">Awards</a><a href="#volunteering">Volunteering</a><a href="#skills">Skills</a><a href="#questions">Questions</a><a href="#contact">Contact</a></nav>
+<div class="wrap">
+<section class="split" id="education"><h2>Education</h2>
+${timeline('education')}</section>
+<section class="split" id="experience"><h2>Experience</h2>
+${timeline('experience')}</section>
 ${paperHtml()}
-<h2>Education</h2>
-${timeline('education')}
-<h2>Experience</h2>
-${timeline('experience')}
-<h2>Awards and competitions</h2>
-<ul>
+<section class="split" id="awards"><h2>Awards and competitions</h2>
+<ul class="awards">
 ${AWARDS.map((a) => {
   const page = PROJECT_PAGES.find((x) => x.projectId === a.projectId);
-  const link = page ? ` <a href="/projects/${slugOf(page)}/">${esc(entry(page).title)}</a>` : '';
-  return `<li><strong>${esc(a.title)}</strong> (${esc(a.period)}). ${esc(a.description)}${link}</li>`;
+  const [event, place] = a.title.split(' — ');
+  const link = page ? ` <a href="/projects/${slugOf(page)}/">About the project</a>` : '';
+  return `<li><h3>${esc(place ? `${place}, ${event}` : event)}</h3><p class="meta">${esc(a.context.split(' · ').join(', '))}, ${esc(a.period)}</p><p>${esc(a.description)}${link}</p></li>`;
 }).join('\n')}
-</ul>
-<h2>Technical skills</h2>
-<dl>
-${SKILL_GROUPS.map((g) => `<div><dt>${esc(g.domain)}</dt><dd>${esc(g.items.join(', '))}</dd></div>`).join('\n')}
-</dl>
-<p class="meta">Last updated <time datetime="${UPDATED_DAY}">${UPDATED_DAY}</time></p>`,
+</ul></section>
+<section class="split" id="volunteering"><h2>Volunteering</h2>
+<ul class="awards">
+${VOLUNTEERING.map((v) => `<li><h3>${esc(v.organization.replace(' — ', ', '))}</h3><p class="meta">${esc(v.role)}, ${esc(v.period)}</p><p>${esc(v.description)}</p></li>`).join('\n')}
+</ul></section>
+<section class="split" id="skills"><h2>Technical skills</h2>
+${factsHtml(SKILL_GROUPS.map((g) => [g.domain, g.items.join(', ')]))}</section>
+<section class="split" id="questions"><h2>Questions and answers</h2>
+${qaHtml(ABOUT_FAQ)}</section>
+${contactHtml()}
+<p class="meta">Last updated <time datetime="${UPDATED_DAY}">${UPDATED_DAY}</time></p>
+</div>`,
   });
+}
+
+const contactHtml = (): string => `<section class="contact" id="contact"><h2>Contact</h2>
+<p class="lead">Open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.</p>
+<p class="mail"><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></p>
+<p class="meta">Based in ${esc(CONTACT.location.replace(' / ', ' and '))}</p>
+<ul class="foot-links">${profileLinks()}</ul></section>`;
+
+/** Short summary under the film on the homepage. Everything here links to the full page. */
+export function homeSummary(): string {
+  const pick = (id: string): ProjectPage => {
+    const page = PROJECT_PAGES.find((x) => x.projectId === id);
+    if (!page) throw new Error(`No page for "${id}"`);
+    return page;
+  };
+  const row = (id: string): string => {
+    const t = TIMELINE.find((x) => x.id === id);
+    if (!t) throw new Error(`No timeline entry "${id}"`);
+    return `<li><span class="logo"><img src="${t.logo.replace('./', '/')}" alt="" width="56" height="56" loading="lazy"></span><div><h3>${esc(t.organization)}</h3><p>${esc(t.roleOrDegree.replace(' — ', ': '))}</p><p class="meta">${esc(t.period)}</p></div></li>`;
+  };
+  return `<header class="intro"><h1><span class="nb">${NAME}</span></h1>
+<p class="lead">${esc(BIO)}</p>
+${actions(['<a class="btn" href="/about/">About me</a>', `<a href="${CV_PDF}" data-cv>CV (PDF)</a>`, `<a href="mailto:${CONTACT.email}">${CONTACT.email}</a>`])}</header>
+<section class="wrap wide-wrap"><h2>Selected projects</h2><div class="tiles mosaic home-tiles">
+${['oct-3d-drusen', 'onlychuds-aluminium-trading-bot', 'onlychuds-hrt-algo-arena', 'energy-management-system']
+  .map((id, i) => tile(pick(id), i ? '(min-width: 48rem) 33vw, 40vw' : '100vw', 'h3', i ? '' : ' wide'))
+  .join('\n')}
+</div><p class="after"><a href="/projects/">All projects</a></p></section>
+<div class="wrap">
+${paperHtml().replace('<h2>Publication</h2>', '<h2>Published paper</h2>')}
+<section class="split"><h2>Studies and work</h2><div><ol class="timeline short">
+${['tum-msc', 'ntt-data', 'bosch-ro', 'tucn-beng'].map(row).join('\n')}
+</ol><p class="after"><a href="/about/#education">Education and experience in full</a></p></div></section>
+<section class="split"><h2>Competition results</h2><div><ol class="results">
+${ORGANIZATIONS[0].podiums
+  .map(
+    (p) =>
+      `<li><strong>${esc(p.placement)}</strong><div><h3><a href="/projects/${PROJECT_SLUGS[p.projectId]}/">${esc(p.projectTitle)}</a></h3><p>${esc(p.event.replace(' · ', ', '))}</p></div></li>`,
+  )
+  .join('\n')}
+</ol><p class="after">With the team <a href="/onlychuds/">OnlyChuds</a>. <a href="/about/#awards">All awards</a></p></div></section>
+${contactHtml()}
+</div>`;
 }
 
 const notFound = (): string =>
@@ -646,9 +771,13 @@ const notFound = (): string =>
     title: `Page not found | ${NAME}`,
     description: 'This page does not exist.',
     noindex: true,
-    body: `<h1>Page not found</h1>
-<p class="lead">There is nothing at this address.</p>
-<p class="links"><a href="/">Portfolio</a> <a href="/projects/">All projects</a> <a href="/about/">About</a></p>`,
+    art: PAGE_ART.lost,
+    body: hero({
+      h1: 'Page not found',
+      art: PAGE_ART.lost,
+      text: `<p class="lead">There is nothing at this address.</p>
+${actions(['<a class="btn" href="/">Homepage</a>', '<a href="/projects/">Projects</a>', '<a href="/about/">About</a>'])}`,
+    }),
   });
 
 /* ------------------------------------------------------ sitemap & llms.txt -- */
@@ -715,6 +844,7 @@ ${AWARDS.map((a) => `- ${a.title} (${a.period}): ${a.description}`).join('\n')}
 - [Google Scholar](${CONTACT.scholarUrl})
 - [ResearchGate](${CONTACT.researchGateUrl})
 - [ORCID](${CONTACT.orcidUrl})
+- [Hugging Face](${CONTACT.huggingFaceUrl}): published model weights and a live demo
 - [${org.name}](${org.url}): ${org.bio}
 `;
 }

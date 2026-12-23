@@ -142,110 +142,127 @@
 
 .site-chrome {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 30;
+  inset: 0 0 auto;
+  z-index: 60; /* above the loader, below the dialogs, so the menu works from the start */
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: clamp(1rem, 2.4vw, 1.75rem) clamp(1.25rem, 4vw, 3rem);
+  gap: 2rem;
+  height: 4.25rem;
+  padding: 0 max(clamp(1.25rem, 5vw, 4.5rem), calc((100vw - 90rem) / 2));
   pointer-events: none;
 }
 
 .site-chrome a,
 .site-chrome button,
-.chrome-actions,
-.chrome-nav,
-.chrome-pill {
+.site-chrome summary {
   pointer-events: auto;
 }
 
-.chrome-left,
-.chrome-identity {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.75rem, 1.6vw, 1.25rem);
-  min-width: 0;
+/* Solid wherever text scrolls beneath the header; transparent over the film. */
+.site-chrome.is-cv-mode,
+html.reduced-motion .site-chrome,
+html.no-webgl .site-chrome {
+  background: #090912;
+  border-bottom: 1px solid var(--hairline);
 }
 
-.chrome-monogram,
-.chrome-brand {
+/* The menu itself is styled in static/page.css, shared with the other pages. */
+.chrome-brand,
+.chrome-skip {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 0.25rem;
-  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
-  font-size: 1.15rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--mist-pearl, #ECEAF4);
+  color: var(--mist-pearl);
   text-decoration: none;
-  border-radius: 6px;
-  transition: color 200ms ease, opacity 200ms ease;
+  white-space: nowrap;
 }
 
-.chrome-monogram:hover,
-.chrome-brand:hover {
-  color: var(--soft-violet, #C4B5FD);
+.chrome-brand {
+  margin-right: auto;
+  font: 500 1.4375rem/1 var(--font-display);
 }
 
-.chrome-monogram:focus-visible,
-.chrome-brand:focus-visible,
-.chrome-tick:focus-visible,
-.chrome-pill:focus-visible,
-.chrome-btn:focus-visible {
+.chrome-skip {
+  color: var(--silver-bright);
+  font: 400 0.9688rem/1 var(--font-sans);
+}
+
+.chrome-brand:hover,
+.chrome-skip:hover {
+  color: var(--soft-violet);
+}
+
+.site-chrome.is-cv-mode .chrome-skip,
+.brand-short {
+  display: none;
+}
+
+.site-chrome .nav a {
+  justify-content: center;
+  min-width: 44px;
+}
+
+.site-chrome .nav-menu nav {
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+}
+
+@media (max-width: 53.99rem) {
+  .site-chrome {
+    gap: 1.25rem;
+  }
+
+  .brand-full {
+    display: none;
+  }
+
+  .brand-short {
+    display: inline;
+  }
+}
+
+.chrome-tick:focus-visible {
   outline: 2px solid var(--electric-iris, #9B87F5);
   outline-offset: 3px;
 }
 
-.chrome-chapter-group,
-.chrome-progress-group {
+.chrome-chapter-group {
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  min-width: 0;
-  opacity: 1;
-  transition: opacity 260ms ease;
 }
 
-.chrome-chapter,
-.chrome-readout,
-#chrome-chapter {
-  margin: 0;
+.site-chrome.is-cv-mode .chrome-chapter-group {
+  display: none;
+}
+
+.chrome-chapter {
   display: flex;
-  align-items: center;
   gap: 0.65rem;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--silver-bright, #C2BFD6);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* The menu has priority: the readout shows only where it fits beside it. */
+@media (max-width: 1199px) and (min-width: 54rem), (max-width: 599px) {
+  .chrome-chapter-group {
+    display: none;
+  }
 }
 
 .chapter-index {
   color: #D2C7FE;
 }
 
-.chrome-progress,
-.chrome-progress-track {
+.chrome-progress {
   position: relative;
-  width: clamp(96px, 12vw, 180px);
-  height: auto;
   display: flex;
   align-items: center;
   gap: 3px;
   min-width: 213px; /* eight 24px targets plus gaps */
-  background: transparent;
-  overflow: visible;
   flex-shrink: 0;
 }
 
@@ -325,121 +342,6 @@
   transform: scaleX(var(--tick-progress, 0)) scaleY(1.5);
 }
 
-.chrome-progress-fill,
-.chrome-progress-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    var(--smoked-amethyst, #6E56CF),
-    var(--electric-iris, #9B87F5)
-  );
-  transform-origin: left center;
-  transform: scaleX(var(--film-progress, 0));
-  opacity: 0;
-  pointer-events: none;
-}
-
-.chrome-right,
-.chrome-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-shrink: 0;
-}
-
-.chrome-pill,
-.chrome-btn,
-#skip-to-cv,
-#back-to-film,
-#print-cv-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 1.15rem;
-  border-radius: 9999px;
-  background-color: rgba(14, 15, 31, 0.90);
-  border: 1px solid rgba(155, 135, 245, 0.22);
-  color: var(--mist-pearl, #ECEAF4);
-  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    background-color 220ms ease,
-    color 220ms ease;
-}
-
-.chrome-pill:hover,
-.chrome-btn:hover,
-#skip-to-cv:hover,
-#back-to-film:hover,
-#print-cv-btn:hover {
-  transform: translateY(-1px);
-  border-color: var(--electric-iris, #9B87F5);
-  background-color: rgba(24, 20, 44, 0.88);
-  color: var(--soft-violet, #C4B5FD);
-}
-
-.chrome-pill:active,
-.chrome-btn:active {
-  transform: translateY(0);
-}
-
-/* CV-mode chrome state */
-.site-chrome.is-cv-mode,
-.site-chrome.in-cv,
-.site-chrome[data-mode="cv"] {
-  z-index: 45;
-  background: rgba(9, 9, 18, 0.96);
-  border-bottom: 1px solid rgba(157, 154, 181, 0.14);
-}
-
-.chrome-cv-actions {
-  display: none;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.site-chrome.is-cv-mode .chrome-chapter-group,
-.site-chrome.is-cv-mode .chrome-progress-group,
-.site-chrome.in-cv .chrome-chapter-group,
-.site-chrome.in-cv .chrome-progress-group,
-.site-chrome[data-mode="cv"] .chrome-chapter-group,
-.site-chrome[data-mode="cv"] .chrome-progress-group {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.site-chrome.is-cv-mode .chrome-film-actions,
-.site-chrome.in-cv .chrome-film-actions,
-.site-chrome[data-mode="cv"] .chrome-film-actions,
-.site-chrome.is-cv-mode #skip-to-cv,
-.site-chrome.in-cv #skip-to-cv,
-.site-chrome[data-mode="cv"] #skip-to-cv {
-  display: none;
-}
-
-.site-chrome.is-cv-mode .chrome-cv-actions,
-.site-chrome.in-cv .chrome-cv-actions,
-.site-chrome[data-mode="cv"] .chrome-cv-actions {
-  display: flex;
-}
-
 /* --------------------------------------------------------------------------
    3. Sticky 3D Film Stage (#film-stage)
    -------------------------------------------------------------------------- */
@@ -495,10 +397,7 @@
   pointer-events: none;
 }
 
-.site-chrome.is-cv-mode ~ #film-stage #film-hud,
-.site-chrome.in-cv ~ #film-stage #film-hud,
-.site-chrome[data-mode="cv"] ~ #film-stage #film-hud,
-html.cv-active #film-hud {
+.site-chrome.is-cv-mode ~ #film-stage #film-hud {
   display: none;
   opacity: 0 !important;
   visibility: hidden !important;
@@ -680,53 +579,25 @@ html.cv-active #film-hud {
   margin-top: 0.65rem;
 }
 
-.scene-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.35rem;
-  pointer-events: none;
-}
-
-.scene-overlay.is-active .scene-actions,
-.scene-overlay[data-active="true"] .scene-actions {
-  pointer-events: auto;
-}
-
-.scene-cta {
+.scene-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-height: 44px;
-  padding: 0 1.25rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(155, 135, 245, 0.22);
-  background-color: rgba(14, 15, 31, 0.90);
-  color: var(--mist-pearl, #ECEAF4);
-  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    background-color 220ms ease,
-    color 220ms ease;
-}
-
-.scene-cta:hover {
-  transform: translateY(-1px);
-  border-color: var(--electric-iris, #9B87F5);
-  background-color: rgba(24, 20, 44, 0.92);
   color: var(--soft-violet, #C4B5FD);
+  text-underline-offset: 0.2em;
 }
 
-.scene-cta:focus-visible {
-  outline: 2px solid var(--electric-iris, #9B87F5);
-  outline-offset: 3px;
+.scene-copy p.scene-more,
+.fallback-copy p.scene-more {
+  margin-top: 0.15rem;
+}
+
+.scene-link:hover {
+  color: var(--mist-pearl, #ECEAF4);
+}
+
+.scene-overlay.is-active .scene-link {
+  pointer-events: auto;
 }
 
 /* Scene 1 bottom-right minimal scroll cue (balances bottom-left hero at every width) */
@@ -1221,6 +1092,13 @@ html.cv-active #film-hud {
   text-shadow: 0 1px 12px rgba(7, 7, 13, 0.85);
 }
 
+/* Tablets: the project buttons wrap to three rows, so the text above needs more room. */
+@media (max-width: 899px) and (min-width: 768px) and (min-height: 501px) {
+  #film-hud .scene-overlay--onlychuds .scene-copy-anchor {
+    bottom: 14rem;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Horizon Recognition Strip (.recognition-strip)
    -------------------------------------------------------------------------- */
@@ -1282,56 +1160,6 @@ html.cv-active #film-hud {
    -------------------------------------------------------------------------- */
 
 @media (max-width: 767px) {
-  .site-chrome {
-    padding: 0.72rem 0.75rem;
-    gap: 0.35rem;
-  }
-
-  .chrome-left,
-  .chrome-identity {
-    gap: 0.3rem;
-  }
-
-  .chrome-monogram,
-  .chrome-brand {
-    min-width: 30px;
-    padding: 0;
-    font-size: 0.94rem;
-  }
-
-  .chrome-progress,
-  .chrome-progress-track {
-    display: none;
-  }
-
-  .chrome-chapter,
-  .chrome-readout,
-  #chrome-chapter {
-    max-width: none;
-    font-size: 0.75rem;
-    letter-spacing: 0.02em;
-    gap: 0.25rem;
-  }
-
-  .chapter-index {
-    color: #D2C7FE;
-  }
-
-  .chrome-right,
-  .chrome-actions {
-    gap: 0.32rem;
-  }
-
-  .chrome-pill,
-  .chrome-btn,
-  #skip-to-cv,
-  #back-to-film,
-  #print-cv-btn {
-    padding: 0 0.6rem;
-    font-size: 0.75rem;
-    min-height: 44px;
-  }
-
   .scene-overlay {
     display: flex;
     flex-direction: column;
@@ -2007,19 +1835,10 @@ html.no-webgl #film-fallback {
   #loader,
   .loader-arc,
   .loader-progress,
-  .chrome-chapter-group,
-  .chrome-progress-group,
-  .chrome-progress-fill,
-  .chrome-progress-bar,
-  .chrome-monogram,
-  .chrome-brand,
-  .chrome-pill,
-  .chrome-btn,
   .chrome-tick,
   .chrome-tick::before,
   .chrome-tick::after,
   .scene-overlay,
-  .scene-cta,
   .milestone-callout,
   .onlychuds-strip button,
   .onlychuds-org-link,
@@ -2061,26 +1880,6 @@ html.no-webgl #film-fallback {
   }
 }
 
-/* --------------------------------------------------------------------------
-   Print Cleanup (Hide WebGL Stage & Floating Chrome)
-   -------------------------------------------------------------------------- */
-
-@media print {
-  #loader,
-  .site-chrome,
-  #film-stage,
-  #film-fallback {
-    display: none;
-  }
-}
-
-/* Very short viewports (e.g. 400% zoom): drop the chapter readout so it cannot cover the hero. */
-@media (max-height: 420px) and (max-width: 767px) {
-  .chrome-chapter-group {
-    display: none;
-  }
-}
-
 /* Short viewports: keep the name and the skip link on screen, drop the progress ring. */
 @media (max-height: 480px) {
   .loader-ring,
@@ -2093,9 +1892,118 @@ html.no-webgl #film-fallback {
   }
 }
 
-/* Narrow phones: the longest chapter name only fits without its index. */
-@media (max-width: 479px) {
-  .chapter-index {
+/* Short landscape phones: text on the left, the chapter's own controls on the right. */
+@media (max-height: 500px) and (min-width: 480px) {
+  .scene-overlay {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: end;
+    align-items: end;
+    gap: 0 1.5rem;
+    padding: 4.5rem clamp(1.25rem, 5vw, 4.5rem) 0.75rem;
+  }
+
+  #film-hud .scene-copy-anchor {
+    position: relative;
+    inset: auto;
+    max-width: 100%;
+    padding: 0;
+    background: none;
+  }
+
+  #film-hud .scene-headline {
+    margin-bottom: 0.4rem;
+    font-size: clamp(1.6rem, 4vw, 2.1rem);
+  }
+
+  #film-hud .scene-copy {
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  #film-hud .scene-copy p + p {
+    margin-top: 0.35rem;
+  }
+
+  #film-hud :is(.onlychuds-strip, .gallery-strip, .recognition-strip, .milestone-callouts, .pillar-callouts, .scroll-cue) {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    transform: none;
+    background: none;
+  }
+
+  #film-hud :is(.onlychuds-strip-list, .gallery-strip-list) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    width: 100%;
+  }
+
+  #film-hud :is(.onlychuds-strip-btn, .gallery-strip-btn, .onlychuds-org-link) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: left;
+  }
+
+  #film-hud .onlychuds-strip-btn {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.1rem;
+  }
+
+  #film-hud .gallery-strip-btn {
+    justify-content: flex-start;
+  }
+
+  #film-hud .onlychuds-org-link {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  #film-hud .recognition-strip {
+    justify-content: flex-start;
+    gap: 0.25rem;
+  }
+
+  #film-hud .recognition-item {
+    min-height: 26px;
+    padding: 0.1rem 0.6rem;
+  }
+
+  #film-hud .pillar-callouts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.9rem;
+  }
+
+  #film-hud .pillar-callout {
+    position: static;
+    max-width: none;
+    text-align: left;
+    align-items: flex-start;
+  }
+
+  #film-hud .milestone-callouts {
+    display: grid;
+  }
+
+  #film-hud .milestone-callout {
+    display: block;
+    position: static;
+    grid-area: 1 / 1;
+    width: 100%;
+    text-align: left;
+  }
+
+  #film-hud :is(.onlychuds-hint, .gallery-hint, .pillar-rule) {
     display: none;
   }
 }

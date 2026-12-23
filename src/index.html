@@ -38,12 +38,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
-  <noscript><style>#loader{display:none!important;}</style></noscript>
+  <link rel="stylesheet" href="/page.css">
+  <noscript><style>
+    #loader, #film-stage, .film-grain, .chrome-chapter-group, .chrome-skip { display: none !important; }
+    .site-chrome { background: #090912; }
+  </style></noscript>
 
   <!--JSON-LD-->
 </head>
 <body>
-  <a class="skip-link" href="#cv">Skip to Recruiter CV</a>
+  <a class="skip-link" href="#cv">Skip to summary</a>
   <div class="film-grain" aria-hidden="true"></div>
 
   <div id="loader" class="loader" role="status" aria-live="polite">
@@ -59,29 +63,23 @@
       <span id="loader-percent" class="loader-percent">000</span>
     </div>
     <p id="loader-label" class="loader-label">Initializing stage…</p>
-    <a class="loader-skip" href="#cv" onclick="document.getElementById('loader').classList.add('is-loaded')">Skip to CV</a>
+    <a class="loader-skip" href="#cv">Skip to summary</a>
   </div>
 
   <header class="site-chrome" id="site-chrome">
-    <div class="chrome-left">
-      <a href="#film-stage" class="chrome-brand" aria-label="Răzvan-Claudiu Cosma — Top">R.C.</a>
-      <div class="chrome-chapter-group">
-        <div class="chrome-chapter" id="chrome-chapter">
-          <span class="chapter-index" id="chapter-index">01 / 08</span>
-          <span class="chapter-name" id="chapter-name">Identity</span>
-        </div>
-        <div class="chrome-progress chapter-track" id="chapter-progress" role="navigation" aria-label="Film chapters">
-          <span class="chrome-progress-fill chapter-fill" id="chapter-fill" aria-hidden="true"></span>
-        </div>
+    <a href="/" class="chrome-brand" id="chrome-brand">
+      <span class="brand-full">Răzvan-Claudiu Cosma</span>
+      <span class="brand-short">R.C.<span class="sr-only"> Răzvan-Claudiu Cosma, home</span></span>
+    </a>
+    <div class="chrome-chapter-group">
+      <div class="chrome-chapter" id="chrome-chapter">
+        <span class="chapter-index" id="chapter-index">01 / 08</span>
+        <span class="chapter-name" id="chapter-name">Identity</span>
       </div>
+      <div class="chrome-progress" id="chapter-progress" role="navigation" aria-label="Film chapters"></div>
     </div>
-    <nav class="chrome-actions" aria-label="Quick navigation">
-      <button type="button" class="chrome-btn" id="skip-to-cv">Skip to CV</button>
-      <div class="chrome-cv-actions">
-        <button type="button" class="chrome-btn" id="back-to-film">Back to Film</button>
-      </div>
-      <button type="button" class="chrome-btn chrome-btn-subtle" id="print-cv-top">View CV</button>
-    </nav>
+    <a class="chrome-skip" href="#cv">Skip film</a>
+    <!--NAV-->
   </header>
 
   <section id="film-stage" aria-label="3D Engineering Portfolio Narrative">
@@ -92,147 +90,8 @@
     <div id="film-fallback" class="film-fallback" aria-label="Editorial Portfolio Narrative"></div>
   </section>
 
-  <main id="cv" tabindex="-1" aria-label="Curriculum Vitae">
-    <header>
-      <h1>Răzvan-Claudiu Cosma</h1>
-      <p>Machine Learning, Computer Vision &amp; Scalable Systems — MSc Informatics at TUM.</p>
-      <p>Munich, Germany / Cluj-Napoca, Romania</p>
-      <p>Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich and first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging. Open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.</p>
-      <nav aria-label="Primary links">
-        <ul>
-          <li><a href="/about/">About</a></li>
-          <li><a href="/projects/">All projects</a></li>
-          <li><a href="/research/sparse-is-all-you-need/">Published paper</a></li>
-          <li><a href="https://github.com/razvicosma">GitHub (razvicosma)</a></li>
-          <li><a href="https://linkedin.com/in/razvicosma">LinkedIn</a></li>
-          <li><a href="https://scholar.google.com/citations?hl=en&amp;user=m2aYPz4AAAAJ&amp;view_op=list_works">Google Scholar</a></li>
-          <li><a href="https://www.researchgate.net/profile/Razvan-Claudiu-Cosma">ResearchGate</a></li>
-          <li><a href="https://orcid.org/0009-0001-5220-7404">ORCID</a></li>
-          <li><a href="https://github.com/OnlyChuds">OnlyChuds Team</a></li>
-          <li><a href="mailto:razvicosma@icloud.com">razvicosma@icloud.com</a></li>
-          <li><a href="./cv/Razvan-Claudiu-Cosma-CV.pdf">Download CV (PDF)</a></li>
-        </ul>
-      </nav>
-    </header>
-
-    <section aria-label="Education">
-      <h2>Education</h2>
-      <article>
-        <h3>Technical University of Munich — MSc in Informatics (Machine Learning &amp; Data Analysis)</h3>
-        <p>Oct. 2026 – Aug. 2028 · Munich, Germany</p>
-        <p>Graduate studies focused on statistical machine learning, computer vision, and large-scale data analysis.</p>
-      </article>
-      <article>
-        <h3>Technical University of Sofia — Blended Intensive Program (AI &amp; Cybersecurity)</h3>
-        <p>Nov. 2025 · Sofia, Bulgaria</p>
-        <p>Intensive European exchange program focused on applied artificial intelligence and security engineering. Earned the Best Project Award for a multicultural BERT-based spam detection model.</p>
-      </article>
-      <article>
-        <h3>University of Porto — Erasmus Mobility (BSc CS / BEng Informatics &amp; Computing Engineering)</h3>
-        <p>Feb. 2025 – Jul. 2025 · Porto, Portugal</p>
-        <p>Semester-long Erasmus+ academic exchange completing upper-division coursework across computer science, distributed systems, and software engineering.</p>
-      </article>
-      <article>
-        <h3>Technical University of Cluj-Napoca — BEng in Computer Science &amp; Information Technology</h3>
-        <p>Oct. 2022 – Jul. 2026 · Cluj-Napoca, Romania</p>
-        <p>Undergraduate engineering degree spanning algorithms, computer architecture, operating systems, and applied AI. Bachelor thesis on 3D OCT retinal drusen evolution tracking with ResUNet reconstruction and DINOv3 segmentation; first author of <a href="/research/sparse-is-all-you-need/">“Sparse Is All You Need: A Deep Learning Pipeline for 3D OCT Volume Reconstruction and Retinal Layer Segmentation”</a> (IEEE ICASC 2026, <a href="https://doi.org/10.1109/ICASC71360.2026.11815716">DOI: 10.1109/ICASC71360.2026.11815716</a>).</p>
-      </article>
-    </section>
-
-    <section aria-label="Experience">
-      <h2>Experience</h2>
-      <article>
-        <h3>NTT DATA Romania — Software Developer</h3>
-        <p>Dec. 2025 – Jun. 2026 · Cluj-Napoca, Romania</p>
-        <ul>
-          <li>Led a team of 4 interns during project delivery, managing task distribution, Agile workflow execution, and code reviews.</li>
-          <li>Built a REST API from scratch using Spring Boot in an Agile team, collaborating via Git and documenting endpoints with Swagger.</li>
-          <li>Completed intensive hands-on training across the full SDLC, covering Frontend development, QA practices, and Mainframe systems.</li>
-        </ul>
-      </article>
-      <article>
-        <h3>Bosch Romania — Software Developer</h3>
-        <p>Aug. 2025 – Oct. 2025 · Cluj-Napoca, Romania</p>
-        <ul>
-          <li>Authored Python automation scripts to gather and centralize data from distributed stations, reducing processing time by 80%.</li>
-          <li>Built a Python/Flask application backed by SQL to migrate legacy spreadsheet workflows into a scalable relational database.</li>
-          <li>Developed an interactive data visualization dashboard and automated endpoint operational monitoring to catch equipment failures before causing downtime.</li>
-        </ul>
-      </article>
-    </section>
-
-    <section aria-label="OnlyChuds Collective and Podiums">
-      <h2>OnlyChuds Hackathon Projects</h2>
-      <p><a href="/onlychuds/">OnlyChuds</a> (founded Nov. 2026) is a three-person engineering team — <a href="https://github.com/pireu2">Sebastian Duica</a>, <a href="https://github.com/razvicosma">Răzvan Cosma</a>, and <a href="https://github.com/cosmintianu">Cosmin Tianu</a> — building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes.</p>
-      <ul>
-        <li><strong>1st Place (Trading)</strong> — HRT × muniQuant · Dec. 2026 (Live Commodity Challenge): <a href="/projects/aluminium-trading-bot/">Aluminium Trading Bot</a> (rule-based bot for a synthetic aluminium market; a related variant backtested at +9.14% a year, Sharpe 1.19, over 68,904 hourly bars).</li>
-        <li><strong>2nd Place (Algo Design)</strong> — HRT × muniQuant · Dec. 2026 (Hudson River Trading Challenge): <a href="/projects/hrt-algo-arena/">HRT Algo Arena</a> (reverse-engineering the market simulator, then modelling it, raised cross-validated Sharpe from 0.57 to 3.52 on 10,000 synthetic sessions).</li>
-        <li><strong>3rd Place</strong> — START Hack Munich 2026 (revel8 Challenge): <a href="/projects/agentic-social-honeypot/">Agentic Social Honeypot</a> (6 specialized agents, deterministic 6-state FSM, SQLite WAL, 131 automated tests, live SSE dashboard; <a href="https://www.youtube.com/watch?v=31mLhBaz1e4">Demo Video</a>).</li>
-        <li><strong>Open Source (MIT)</strong> — CSEE × OpenAI Hackathon 2026 (Lio Challenge): <a href="/projects/takt-procurement-agent/">Takt</a> (Gemini Agentic RAG procurement agent suite with 18 risk-detection rules and multilingual reply parsing).</li>
-      </ul>
-    </section>
-
-    <section aria-label="Selected Projects">
-      <h2>Selected Projects</h2>
-      <article>
-        <h3><a href="/projects/3d-oct-drusen-evolution-tracking/">3D OCT Drusen Evolution Tracking</a></h3>
-        <p>BEng Thesis · Medical Computer Vision · Published in IEEE Xplore (ICASC 2026, <a href="https://doi.org/10.1109/ICASC71360.2026.11815716">DOI: 10.1109/ICASC71360.2026.11815716</a>). Python, PyTorch, ResUNet, DINOv3, 3D Visualization. Deep learning pipeline combining 3D reconstruction and retinal layer segmentation with a multidimensional viewer to compare retinal OCT scans from different visits. <a href="https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking">Source code on GitHub</a>.</p>
-      </article>
-      <article>
-        <h3><a href="/projects/energy-management-system/">Energy Management System</a></h3>
-        <p>Python, FastAPI, PostgreSQL, RabbitMQ, WebSockets, Phi-3, Docker. Microservices smart energy monitoring platform with real-time device telemetry, threshold alerting, and a local Phi-3 assistant. <a href="https://github.com/razvicosma/Energy-Management-System">Source code on GitHub</a>.</p>
-      </article>
-      <article>
-        <h3><a href="/projects/icu-length-of-stay-prediction/">ICU Length of Stay Predictor</a></h3>
-        <p>Python, Jupyter Notebook, XGBoost, LIME, Scikit-learn. Explainable ML pipeline predicting hospital ICU length of stay for tachycardia patients on the MIMIC-III dataset. <a href="https://github.com/razvicosma/ICU-Length-of-Stay-Prediction">Source code on GitHub</a>.</p>
-      </article>
-      <article>
-        <h3><a href="/projects/ride-sharing-platform/">Ride Sharing Platform</a></h3>
-        <p>Java, Spring Boot, Vaadin, Point Quadtree. Full-stack ride-sharing platform with driver-passenger matching and a custom Point Quadtree implementation. <a href="https://github.com/razvicosma/Ride-Sharing-App">Source code on GitHub</a>.</p>
-      </article>
-      <article>
-        <h3><a href="/projects/fpga-mmx-simd-unit/">Hardware, FPGA MMX SIMD &amp; Embedded Systems</a></h3>
-        <p>VHDL, FPGA, SIMD / MMX, C++, Embedded Sensors. Hardware design of an MMX SIMD execution unit mapped to FPGA, alongside <a href="https://github.com/razvicosma/Single-Cycle-16-Bit-MIPS">Single-Cycle 16-Bit MIPS</a>, <a href="https://github.com/razvicosma/Pocket-Calculator">Hardware Pocket Calculator</a>, <a href="https://github.com/razvicosma/Radar-Detector">Radar-Style Object Detector</a>, and <a href="https://github.com/razvicosma/Line-Follower-Robot">Autonomous Line Follower Robot</a>. <a href="https://github.com/razvicosma/Multimedia-Extension-Unit">Source code on GitHub</a>.</p>
-      </article>
-      <article>
-        <h3><a href="/projects/tropical-grandprix-opengl/">Tropical GrandPrix Simulation</a></h3>
-        <p>C++, OpenGL, GLSL, Blender. Interactive 3D racetrack scene with custom shaders, dynamic lighting, rain and fog effects, adjustable day and night lighting, and free camera control. <a href="https://github.com/razvicosma/Tropical-GrandPrix-Simulation">Source code on GitHub</a>.</p>
-      </article>
-      <ul>
-        <li><a href="https://github.com/razvicosma/Apartment-booking-app">Apartment Booking App</a> — Java, JavaFX, PostgreSQL, SQL</li>
-        <li><a href="https://github.com/razvicosma/Polynomial-calculator">Polynomial Calculator</a> — Java, JavaFX, JUnit</li>
-        <li><a href="https://github.com/razvicosma/Public-Transit-App">Public Transit App</a> — Dart, Flutter, NFC transport card prototype</li>
-        <li><a href="https://github.com/razvicosma/Queue-Management-System">Queue Management System</a> — Java, Multithreading, Concurrency</li>
-        <li><a href="https://github.com/razvicosma/Order-Management-System">Order Management System</a> — Java, JavaFX, PostgreSQL</li>
-        <li>Chat Server App with AI Rooms — Client-Server Architecture, Real-Time Messaging, AI Rooms</li>
-      </ul>
-    </section>
-
-    <section aria-label="Awards and Volunteering">
-      <h2>Awards &amp; Volunteering</h2>
-      <ul>
-        <li><strong>HRT × muniQuant — 1st Place (Trading)</strong> (Dec. 2026) · Live Commodity Challenge · OnlyChuds</li>
-        <li><strong>HRT × muniQuant — 2nd Place (Algo Design)</strong> (Dec. 2026) · Hudson River Trading Challenge · OnlyChuds</li>
-        <li><strong>START Hack Munich 2026 — 3rd Place</strong> (Nov. 2026) · revel8 Challenge · OnlyChuds</li>
-        <li><strong>TUM.ai EHL Finale</strong> (Oct. 2026) · BMW Group Challenge · Munich</li>
-        <li><strong>AI &amp; Cyber @ TU Sofia — Best Project Award</strong> (Nov. 2025) · Technical University of Sofia · BIP</li>
-        <li><strong>Innovation Labs</strong> (Mar. 2024) · National Start-Up Accelerator · Romania</li>
-        <li><strong>JunctionX Budapest</strong> (Nov. 2023) · International 48-Hour Hackathon</li>
-        <li><strong>Cloudflight Coding Contest</strong> (38th &amp; 39th Editions) · Algorithmic Programming Competition</li>
-        <li><strong>First Tech Challenge</strong> (2018 &amp; 2019 Seasons) · Competitive Robotics · National Stage</li>
-        <li><strong>Volunteering:</strong> Erasmus Student Network (ESN Cluj-Napoca, Sept. 2025 – Jul. 2026), NASA Space Apps Challenge Cluj-Napoca (Organizer &amp; Volunteer, Oct. 2025), EUT+ Week — TUCN (Event Volunteer, Oct. 2025).</li>
-      </ul>
-    </section>
-
-    <section aria-label="Technical Skills">
-      <h2>Technical Skills</h2>
-      <ul>
-        <li><strong>Languages:</strong> Python, Java, C / C++, SQL, VHDL, Dart, TypeScript / JavaScript, HTML / CSS</li>
-        <li><strong>ML &amp; Data Science:</strong> PyTorch, Transformers (BERT · DINOv3), ResUNet, XGBoost, Scikit-learn, LIME, LLM Integration (Phi-3), 3D Medical Imaging (OCT), Jupyter</li>
-        <li><strong>Backend &amp; Cloud:</strong> Spring Boot, FastAPI, Flask, RabbitMQ, WebSockets, PostgreSQL, REST APIs &amp; Swagger, Vaadin, JavaFX, Flutter, JUnit, Git</li>
-        <li><strong>Tools, Hardware &amp; Graphics:</strong> OpenGL, Blender, FPGA &amp; Digital Logic, Embedded C++, Docker, Linux, Agile / Scrum, QA &amp; Mainframe Workflows</li>
-      </ul>
-    </section>
+  <main id="cv" class="pg home" tabindex="-1" aria-label="Summary">
+    <!--SUMMARY-->
   </main>
 
   <div id="project-modal-root"></div>

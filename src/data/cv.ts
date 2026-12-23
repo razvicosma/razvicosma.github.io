@@ -21,6 +21,7 @@ export const CONTACT: ContactInfo = {
   scholarUrl: 'https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works',
   researchGateUrl: 'https://www.researchgate.net/profile/Razvan-Claudiu-Cosma',
   orcidUrl: 'https://orcid.org/0009-0001-5220-7404',
+  huggingFaceUrl: 'https://huggingface.co/razvi18',
 };
 
 export const TIMELINE: TimelineEntry[] = [
@@ -182,13 +183,19 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     architecture:
       'A ResUNet reconstructs dense volumes from sparse slices and a fine-tuned DINOv3 model segments the retinal layers, feeding an interactive multidimensional OCT inspection view.',
     highlights: [
-      'Stacks dated scans into a 4D volume so visits can be compared side by side.',
+      'Stacks dated scans into a 4D volume, so you can step between visits in one viewer.',
       'Lets a clinician inspect drusen visually, slice by slice or in 3D. It does not measure drusen volume automatically.',
       'First-author paper “Sparse Is All You Need” published in IEEE Xplore (IEEE ICASC 2026, DOI: 10.1109/ICASC71360.2026.11815716).',
     ],
     repoUrl: 'https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking',
     paperUrl: 'https://doi.org/10.1109/ICASC71360.2026.11815716',
     paperLabel: 'IEEE Xplore Paper (DOI)',
+    secondaryLinksLabel: 'Model weights and live demo',
+    secondaryLinks: [
+      { label: 'Try the demo on Hugging Face', url: 'https://huggingface.co/spaces/razvi18/OCT-3D' },
+      { label: 'Reconstruction model weights', url: 'https://huggingface.co/razvi18/OCT-Volume-Reconstruction' },
+      { label: 'Segmentation model weights', url: 'https://huggingface.co/razvi18/OCT-Layer-Segmentation' },
+    ],
     featured: true,
   },
   {
@@ -235,11 +242,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Spatial Indexing & Full-Stack Engineering',
     stack: ['Java', 'Spring Boot', 'Vaadin', 'Point Quadtree'],
     summary:
-      'Full-stack ride-sharing platform with driver-passenger matching and a custom Point Quadtree implementation.',
+      'Full-stack ride-sharing platform with driver-passenger matching. It also includes a custom Point Quadtree, a separate module that the matcher does not use.',
     architecture:
       'Spring Boot domain and matching services paired with a Vaadin web interface, alongside a standalone Point Quadtree spatial index module.',
     highlights: [
-      'Implemented a custom Point Quadtree data structure for spatial lookup.',
+      'Implements a standalone Point Quadtree for spatial lookup. The matching service does not use it.',
       'Matches drivers and passengers, with results sortable by better, cheaper or closer.',
     ],
     repoUrl: 'https://github.com/razvicosma/Ride-Sharing-App',
@@ -312,12 +319,12 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Desktop Full-Stack & Relational Data',
     stack: ['Java', 'JavaFX', 'PostgreSQL', 'SQL'],
     summary:
-      'Desktop property booking platform featuring user accounts, multi-criteria search filters, reservation management, and an administrative dashboard.',
+      'Desktop property booking platform featuring user accounts, multi-criteria search filters, reservation management, and an admin page for users.',
     architecture:
       'Layered JavaFX client connected to a normalized PostgreSQL database schema for listings, bookings, and user roles.',
     highlights: [
       'Supports account authentication, filtered property discovery, and end-to-end reservation workflows.',
-      'Includes an administrative dashboard for managing listings and booking records.',
+      'Includes an admin page for viewing and removing users.',
     ],
     repoUrl: 'https://github.com/razvicosma/Apartment-booking-app',
   },
@@ -398,7 +405,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
       'Object-oriented polynomial model separated from a JavaFX user interface and backed by an automated JUnit test suite.',
     highlights: [
       'Supports addition, subtraction, multiplication, division, derivatives, and indefinite integrals.',
-      'Validated across edge cases with automated JUnit unit tests.',
+      'Each operation has a JUnit test.',
     ],
     repoUrl: 'https://github.com/razvicosma/Polynomial-calculator',
   },
@@ -426,11 +433,12 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Concurrent Systems · Java',
     stack: ['Java', 'Multithreading', 'Concurrency'],
     summary:
-      'Multi-threaded Java simulation built to model, dispatch, and optimize real-time customer service queues.',
+      'Multi-threaded Java simulation of customers waiting in queues at several servers.',
     architecture:
-      'Concurrent thread-pool server workers coordinated by a central scheduler logging waiting times and throughput.',
+      'One thread per server, with a scheduler that assigns each arriving client to a queue.',
     highlights: [
-      'Simulates concurrent client arrivals and multi-server dispatch strategies using Java threads.',
+      'Simulates client arrivals and lets you choose how clients are assigned to servers.',
+      'Logs the queues, the average waiting and service time, and the peak hour.',
     ],
     repoUrl: 'https://github.com/razvicosma/Queue-Management-System',
   },
@@ -473,13 +481,13 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
       { value: '82.2%', label: 'Rolling OOS Win Rate' },
     ],
     summary:
-      'Causal online trading system for a synthetic aluminium market, built on 22 years of hourly data (68,904 hourly bars and 45,937 headlines), combining structural commodity signals with a shared live and backtest engine.',
+      'Rule-based trading bot for a synthetic aluminium market, built on 22 years of hourly data (68,904 hourly bars and 45,937 headlines). It reacts to price falls and news, and uses only information available at the time of each decision.',
     architecture:
-      'A strictly causal StrategyEngine online state machine processes streaming bars and headlines through the same code in live WebSocket trading and in backtests.',
+      'The live StrategyEngine updates its state with each new price bar and headline, received over WebSocket. The backtest is a separate vectorized implementation, used to check the live engine.',
     highlights: [
       'Developed and evaluated on 22 years of synthetic data spanning 68,904 hourly bars and 45,937 news headlines.',
-      'Combines dual crash-momentum shorts, Friday production effects, 72-bar macro drift, and physical-demand drought signals inside a strictly causal StrategyEngine.',
-      'Checks that live and backtest decisions match on the last 3,000 bars (bot.py --verify).',
+      'Uses four rules: go short after sharp price falls, trade Fridays based on production news, go long for 72 bars after positive macro news, and go short after 48 bars without positive demand news.',
+      'Checks the live StrategyEngine against the separate vectorized backtest on the last 3,000 bars (bot.py --verify).',
     ],
     repoUrl: 'https://github.com/OnlyChuds/aluminium-trading-bot',
   },
@@ -561,18 +569,20 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     metrics: [
       { value: '80k vs. 8k', label: 'Acme Pilot Audit' },
       { value: '18 Rules', label: 'Risk Detection' },
-      { value: 'MIT', label: 'Open Source' },
+      { value: '7 Policies', label: 'Editable in the UI' },
     ],
     summary:
-      'Open-source AI procurement agent suite for manufacturers that audits ERP records against signed delivery slips, shipment updates, and supplier contracts to surface discrepancies before they stall production.',
+      'Hackathon project: AI procurement agents for manufacturers that check ERP records against signed delivery slips, shipment updates, and supplier contracts to surface discrepancies before they stall production.',
     architecture:
       'FastAPI backend combining Gemini-powered Agentic RAG and an 18-rule deterministic risk detector with multilingual reply parsing, paired with a Next.js operations UI exposing 7 live-editable plant approval policies.',
     highlights: [
-      'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts — catching an 80,000 vs. 8,000 label discrepancy in the fictional Acme pilot.',
+      'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts. In the fictional Acme pilot, it caught 80,000 labels booked instead of 8,000.',
       'Evaluates procurement risk through 18 detection rules and supports multilingual reply parsing across en, de, zh, ko, and pl.',
-      'Includes 7 live-editable plant approval policies released under the MIT License.',
+      'Includes 7 plant approval policies that can be edited while the app runs.',
     ],
     repoUrl: 'https://github.com/OnlyChuds/takt-engine',
+    demoUrl: 'https://github.com/OnlyChuds/takt-engine#video-demo',
+    demoLabel: 'Watch Demo Video',
   },
 ];
 
@@ -587,7 +597,7 @@ export const ORGANIZATIONS: OrganizationSpotlight[] = [
     url: 'https://github.com/OnlyChuds',
     founded: 'Nov. 2026',
     teamLabel: '3-Person Hackathon Team',
-    bio: 'Three-person engineering team building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes for European hackathons and live competitions.',
+    bio: 'A three-person hackathon team that builds trading bots, multi-agent systems and AI prototypes.',
     scope: 'Quantitative Trading · Multi-Agent Systems · Applied AI Prototypes',
     members: [
       {

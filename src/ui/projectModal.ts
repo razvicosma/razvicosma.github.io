@@ -1,4 +1,5 @@
 import { getProjectById } from '../data/cv';
+import { PROJECT_SLUGS } from '../data/slugs';
 import type { ProjectEntry, SecondaryRepoLink } from '../data/types';
 
 export interface ProjectModalController {
@@ -114,6 +115,11 @@ function renderVerifiedLinks(project: ProjectEntry): string {
 
   const rowLinks: string[] = [];
 
+  const slug = PROJECT_SLUGS[project.id];
+  if (slug) {
+    rowLinks.push(`<a class="project-modal-demo-btn" href="/projects/${slug}/">Open project page</a>`);
+  }
+
   if (safeRepoUrl) {
     rowLinks.push(
       `<a class="project-modal-repo-btn" href="${escapeHtml(safeRepoUrl)}" target="_blank" rel="noopener noreferrer"><span>View Repository on GitHub</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10L10 4M5 4H10V9" /></svg><span class="sr-only"> (opens in new tab)</span></a>`,
@@ -157,7 +163,7 @@ function renderVerifiedLinks(project: ProjectEntry): string {
 
   return `
     <section class="project-modal-section project-modal-links" aria-labelledby="modal-links-title">
-      <h3 id="modal-links-title" class="project-modal-heading">Verified Links</h3>
+      <h3 id="modal-links-title" class="project-modal-heading">Links</h3>
       <div class="project-modal-links-body">
         ${primaryBlockHtml}
         ${statusNoteHtml}

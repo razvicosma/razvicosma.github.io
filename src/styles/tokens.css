@@ -10,7 +10,6 @@
   --void-obsidian: #07070D;
   --midnight-indigo: #0E0F1F;
   --velvet-plum: #18142C;
-  --cv-obsidian: #090912;
   --surface-elevated: #121223;
   --mist-pearl: #ECEAF4;
   --silver-lavender: #9D9AB5;
@@ -26,12 +25,10 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Motion & Spacing */
+  /* Motion */
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 180ms;
-  --dur-reveal: 950ms;
-  --space-container: min(1240px, calc(100vw - clamp(2rem, 6vw, 6rem)));
 }
 
 /* Base Reset */
@@ -134,16 +131,6 @@ select {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.print-only,
-.print-only-inline,
-.print-only-flex {
-  display: none;
-}
-
-.project-repo-link {
-  white-space: nowrap;
 }
 
 /* Subtle Precomputed Film-Grain Overlay (Zero SVG filter cost) */
