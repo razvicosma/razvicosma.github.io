@@ -6,7 +6,7 @@ Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: razvicosma@icloud.com
 
 ## Main pages
 
-- [About](https://razvicosma.github.io/about/): biography, questions and answers, education, experience, awards and skills
+- [About](https://razvicosma.github.io/about/): biography, education, experience, awards, volunteering and skills
 - [Projects](https://razvicosma.github.io/projects/): all projects
 - [OnlyChuds](https://razvicosma.github.io/onlychuds/): hackathon team, results and members
 - [CV (PDF)](https://razvicosma.github.io/cv/Razvan-Claudiu-Cosma-CV.pdf): one-page curriculum vitae
