@@ -39,7 +39,7 @@
   width: var(--space-container);
   max-width: 100%;
   margin: 0 auto;
-  padding: clamp(4rem, 8vw, 7.5rem) 0 clamp(4rem, 7vw, 6rem);
+  padding: clamp(5.5rem, 11vw, 7.5rem) 0 clamp(4rem, 7vw, 6rem);
 }
 
 .tabular-nums {
@@ -100,6 +100,7 @@
 .cv-subtitle {
   grid-column: 1;
   grid-row: 3;
+  align-self: start;
   margin: 0.25rem 0 0;
   font-size: clamp(1.0625rem, 1.35vw, 1.1875rem);
   line-height: 1.65;
@@ -215,7 +216,21 @@
   margin-top: clamp(4rem, 7vw, 6rem);
   contain: layout style;
   content-visibility: auto;
-  contain-intrinsic-size: auto 700px;
+  contain-intrinsic-size: auto 1800px;
+}
+
+#cv-projects {
+  contain-intrinsic-size: auto 4500px;
+}
+
+@media (max-width: 767px) {
+  .cv-section {
+    contain-intrinsic-size: auto 3500px;
+  }
+
+  #cv-projects {
+    contain-intrinsic-size: auto 11000px;
+  }
 }
 
 .cv-section-header {
@@ -1205,6 +1220,7 @@ a.org-podium-item:hover {
 
 .project-spec {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   padding-top: 1rem;
   border-top: 1px solid var(--hairline);
@@ -1298,6 +1314,10 @@ a.org-podium-item:hover {
   font-family: var(--font-mono);
   font-size: 0.875rem;
   color: var(--silver-bright);
+}
+
+.project-page-link::after {
+  content: '→';
 }
 
 .project-repo-link:hover {
@@ -2163,7 +2183,7 @@ body.modal-open {
   }
 
   .project-spec-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }
 
@@ -2428,8 +2448,19 @@ body.modal-open {
   }
 
   .cv-modal-topbar {
+    position: relative;
     padding: 0.75rem 0.9rem;
     gap: 0.6rem;
+  }
+
+  .cv-modal-title-group {
+    padding-right: 3.25rem;
+  }
+
+  .cv-modal-close {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.75rem;
   }
 
   .cv-modal-actions {

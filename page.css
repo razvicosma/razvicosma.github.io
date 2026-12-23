@@ -1,0 +1,92 @@
+/* Styles for the static, JavaScript-free pages (about, projects, 404). */
+:root {
+  color-scheme: dark;
+  --bg: #07070d;
+  --panel: #121223;
+  --text: #eceaf4;
+  --muted: #aeabc4;
+  --accent: #c4b5fd;
+  --line: rgba(157, 154, 181, 0.22);
+}
+*,
+*::before,
+*::after { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto;
+  max-width: 52rem;
+  padding: 0 1.25rem;
+  color: var(--text);
+  font: 400 1.0625rem/1.7 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:hover { color: var(--text); }
+:focus-visible { outline: 2px solid #9b87f5; outline-offset: 3px; border-radius: 3px; }
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; padding: 0.5rem 1rem; background: var(--panel); }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.top a { display: inline-block; padding: 0.5rem 0; text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.top [aria-current] { color: var(--text); text-decoration: underline; }
+.brand { color: var(--text); font-weight: 600; }
+
+main { padding: 2.5rem 0 3rem; }
+h1, h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; line-height: 1.15; text-wrap: balance; }
+h1 { margin: 0 0 1rem; font-size: clamp(2.25rem, 7vw, 3.5rem); }
+h1.long { font-size: clamp(1.875rem, 5vw, 2.625rem); }
+h2 { margin: 2.75rem 0 0.75rem; font-size: 1.875rem; }
+h3 { margin: 1.75rem 0 0.25rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.45; }
+p, ul, ol { margin: 0 0 1rem; }
+p, li, dd { overflow-wrap: anywhere; }
+ul, ol { padding-left: 1.4rem; }
+li { margin-bottom: 0.5rem; }
+.lead { font-size: 1.1875rem; }
+.meta, .crumbs { color: var(--muted); font-size: 0.875rem; }
+.crumbs { margin-bottom: 1.5rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.links a {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.links a:hover { border-color: var(--accent); }
+dl { margin: 1.5rem 0; border-top: 1px solid var(--line); }
+dl div { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.cards article { padding: 1.5rem 0; border-bottom: 1px solid var(--line); }
+.cards h2 { margin: 0.25rem 0 0.5rem; font-size: 1.625rem; }
+.cards p { margin: 0; }
+pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 0.8125rem; line-height: 1.55; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th, td { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.cards h3 { margin: 0.25rem 0 0.5rem; font-size: 1.1875rem; }
+.foot { padding: 1.5rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+.foot p { margin: 0 0 0.375rem; }
+.foot a { display: inline-block; padding: 0.25rem 0; }
+
+@media (max-width: 34rem) {
+  dl div { grid-template-columns: 1fr; gap: 0; }
+  thead { display: none; }
+  tr { display: block; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  td { display: block; padding: 0; border: 0; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+@media print {
+  :root { color-scheme: light; --bg: #fff; --panel: #fff; --text: #111; --muted: #444; --accent: #222; }
+  .top nav, .crumbs, .skip { display: none; }
+}

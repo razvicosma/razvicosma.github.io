@@ -8,6 +8,7 @@ import {
   getIndividualProjects,
   getOrganizationProjects,
 } from '../data/cv';
+import { PROJECT_SLUGS } from '../data/slugs';
 import type {
   AwardEntry,
   OrganizationMember,
@@ -177,9 +178,19 @@ function renderHeader(): string {
         </a>
         ${scholarActionHtml}
         ${researchGateActionHtml}
+        <a
+          class="cv-action-btn no-print"
+          href="${escapeHtml(CONTACT.orcidUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          ORCID<span class="sr-only"> (opens in new tab)</span>
+        </a>
         <button type="button" class="cv-action-btn print-cv-btn no-print">
-          Download CV
+          View CV
         </button>
+        <a class="cv-action-btn no-print" href="/about/">About</a>
+        <a class="cv-action-btn no-print" href="/projects/">All projects</a>
       </div>
 
       <div class="cv-print-meta print-only" aria-label="Direct contact details">
@@ -251,6 +262,7 @@ function renderTimelineEntry(entry: TimelineEntry): string {
           aria-controls="tl-details-${safeId}"
         >
           <span class="timeline-toggle-label">${isExpanded ? 'Hide details' : 'Show details'}</span>
+          <span class="sr-only">: ${escapeHtml(entry.organization)}</span>
         </button>
         <ul
           id="tl-details-${safeId}"
@@ -471,6 +483,11 @@ function renderOrganizationProjectCard(project: ProjectEntry, index: number): st
           >
             Inspect Architecture
           </button>
+          ${
+            PROJECT_SLUGS[project.id]
+              ? `<a class="org-demo-link project-page-link no-print" href="/projects/${PROJECT_SLUGS[project.id]}/">Project page<span class="sr-only">: ${escapeHtml(project.title)}</span></a>`
+              : ''
+          }
           ${repoLinkHtml}
           ${demoLinkHtml}
         </div>
@@ -701,6 +718,11 @@ function renderProjectEntry(project: ProjectEntry): string {
         <div class="project-footer-primary">
           ${primaryRepoHtml}
           ${paperLinkHtml}
+          ${
+            PROJECT_SLUGS[project.id]
+              ? `<a class="project-repo-link project-page-link no-print" href="/projects/${PROJECT_SLUGS[project.id]}/">Project page<span class="sr-only">: ${escapeHtml(project.title)}</span></a>`
+              : ''
+          }
           ${inspectButtonHtml}
         </div>
         ${printRepoUrlHtml}
@@ -929,6 +951,10 @@ function renderFooter(): string {
         </div>
 
         <div class="cv-footer-links">
+          <a class="cv-footer-link no-print" href="/about/">About</a>
+          <a class="cv-footer-link no-print" href="/projects/">All projects</a>
+          <a class="cv-footer-link no-print" href="/research/sparse-is-all-you-need/">IEEE paper</a>
+          <a class="cv-footer-link no-print" href="/onlychuds/">OnlyChuds team</a>
           <a class="cv-footer-link" href="mailto:${safeEmail}">${safeEmail}</a>
           <a
             class="cv-footer-link"

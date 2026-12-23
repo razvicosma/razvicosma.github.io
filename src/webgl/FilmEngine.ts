@@ -307,18 +307,6 @@ export class FilmEngine {
     }
   };
 
-  static isWebGLAvailable(): boolean {
-    try {
-      const scratch = document.createElement('canvas');
-      return Boolean(
-        window.WebGLRenderingContext &&
-          (scratch.getContext('webgl2') || scratch.getContext('webgl'))
-      );
-    } catch {
-      return false;
-    }
-  }
-
   constructor(canvas: HTMLCanvasElement, callbacks: FilmEngineCallbacks = {}) {
     this.canvas = canvas;
     this.callbacks = callbacks;
@@ -369,12 +357,26 @@ export class FilmEngine {
 
     // 85% 3D Assemblies in exact PDF-CV chapter order
     const monolith = createMonolithAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const chronometer = createChronometerRingAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const octVolume = createOctVolumeAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const silicon = createSiliconCircuitAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const onlyChuds = createOnlyChudsCoreAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const gallery = createGalleryColumnAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const horizon = createHorizonAssembly(this.textures);
+    await yieldToPaint();
+    if (this.disposed) return;
     const bridge = createTransitionBridgeAssembly(this.textures);
 
     this.onlyChudsAssembly = onlyChuds;

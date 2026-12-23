@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICU Length of Stay Prediction with XGBoost and LIME</title>
+<meta name="description" content="Student project predicting ICU length of stay for tachycardia patients from MIMIC-III vitals with XGBoost and LIME. Test MAE 2.9 days, with stated limits.">
+<meta name="author" content="Răzvan-Claudiu Cosma">
+<meta name="theme-color" content="#07070D">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://razvicosma.github.io/projects/icu-length-of-stay-prediction/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Răzvan-Claudiu Cosma">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://razvicosma.github.io/projects/icu-length-of-stay-prediction/">
+<meta property="og:title" content="ICU Length of Stay Prediction with XGBoost and LIME">
+<meta property="og:description" content="Student project predicting ICU length of stay for tachycardia patients from MIMIC-III vitals with XGBoost and LIME. Test MAE 2.9 days, with stated limits.">
+<meta property="og:image" content="https://razvicosma.github.io/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Răzvan-Claudiu Cosma: machine learning, computer vision and distributed systems">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/page.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&amp;family=Plus+Jakarta+Sans:wght@400;600&amp;display=swap" media="print" onload="this.media='all'">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/#webpage","url":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/","name":"ICU Length of Stay Prediction with XGBoost and LIME","description":"Student project predicting ICU length of stay for tachycardia patients from MIMIC-III vitals with XGBoost and LIME. Test MAE 2.9 days, with stated limits.","inLanguage":"en","isPartOf":{"@id":"https://razvicosma.github.io/#website"},"mainEntity":{"@id":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/#code"},"author":{"@id":"https://razvicosma.github.io/#person"},"dateModified":"2026-12-23T12:00:00+01:00"},{"@type":"SoftwareSourceCode","@id":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/#code","name":"ICU Length of Stay Predictor","description":"Explainable machine learning pipeline predicting hospital ICU length of stay for tachycardia patients using clinical records from the MIMIC-III dataset.","url":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/","codeRepository":"https://github.com/razvicosma/ICU-Length-of-Stay-Prediction","programmingLanguage":["Python"],"keywords":"Python, Jupyter Notebook, XGBoost, LIME, Scikit-learn","author":{"@id":"https://razvicosma.github.io/#person"}},{"@type":"WebSite","@id":"https://razvicosma.github.io/#website","url":"https://razvicosma.github.io/","name":"Răzvan-Claudiu Cosma","alternateName":["Răzvan Cosma","Razvan Cosma","razvicosma.github.io"],"inLanguage":"en","publisher":{"@id":"https://razvicosma.github.io/#person"}},{"@type":"Person","@id":"https://razvicosma.github.io/#person","name":"Răzvan-Claudiu Cosma","givenName":"Răzvan-Claudiu","familyName":"Cosma","alternateName":["Răzvan Cosma","Razvan Cosma","Răzvan Claudiu Cosma","Razvan Claudiu Cosma","Razvan-Claudiu Cosma","razvicosma"],"url":"https://razvicosma.github.io/","description":"Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.","email":"mailto:razvicosma@icloud.com","jobTitle":"MSc Informatics Student","homeLocation":{"@type":"City","name":"Munich"},"affiliation":{"@type":"CollegeOrUniversity","name":"Technical University of Munich"},"alumniOf":[{"@type":"CollegeOrUniversity","name":"Technical University of Cluj-Napoca"}],"memberOf":{"@id":"https://razvicosma.github.io/#onlychuds"},"knowsAbout":["Machine Learning","Computer Vision","Medical Image Segmentation","Optical Coherence Tomography","Distributed Systems","Quantitative Trading","Multi-Agent Systems","FPGA Design"],"award":["HRT × muniQuant — 1st Place (Trading) (Dec. 2026)","HRT × muniQuant — 2nd Place (Algo Design) (Dec. 2026)","START Hack Munich 2026 — 3rd Place (Nov. 2026)","AI & Cyber @ TU Sofia — Best Project Award (Nov. 2025)"],"sameAs":["https://github.com/razvicosma","https://linkedin.com/in/razvicosma","https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works","https://www.researchgate.net/profile/Razvan-Claudiu-Cosma","https://orcid.org/0009-0001-5220-7404","https://openalex.org/A5165911892","https://www.semanticscholar.org/author/2592578781"]},{"@type":"Organization","@id":"https://razvicosma.github.io/#onlychuds","name":"OnlyChuds","url":"https://razvicosma.github.io/onlychuds/","sameAs":"https://github.com/OnlyChuds","description":"Three-person engineering team building quantitative trading systems, deterministic multi-agent platforms, and applied AI prototypes for European hackathons and live competitions.","foundingDate":"2026-11","member":[{"@type":"Person","name":"Sebastian Duica","url":"https://github.com/pireu2"},{"@id":"https://razvicosma.github.io/#person"},{"@type":"Person","name":"Cosmin Tianu","url":"https://github.com/cosmintianu"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://razvicosma.github.io/"},{"@type":"ListItem","position":2,"name":"Projects","item":"https://razvicosma.github.io/projects/"},{"@type":"ListItem","position":3,"name":"ICU Length of Stay","item":"https://razvicosma.github.io/projects/icu-length-of-stay-prediction/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="/">Răzvan-Claudiu Cosma</a><nav aria-label="Main"><a href="/">Portfolio</a><a href="/projects/">Projects</a><a href="/research/sparse-is-all-you-need/">Research</a><a href="/about/">About</a></nav></header>
+<main id="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/projects/">Projects</a> / <span aria-current="page">ICU Length of Stay</span></nav>
+<article>
+<h1>ICU Length of Stay Predictor</h1>
+<p class="lead">ICU Length of Stay Predictor is a student machine learning project that estimates how many days a tachycardia patient will stay in intensive care. It trains XGBoost on vital signs from the first 24 hours in MIMIC-III, with a mean absolute error of 2.9 days on test data.</p>
+<p class="links"><a href="https://github.com/razvicosma/ICU-Length-of-Stay-Prediction">Source code on GitHub</a></p>
+<dl>
+<div><dt>Type</dt><dd>Clinical Tabular ML &amp; Explainability</dd></div>
+<div><dt>Built by</dt><dd>Răzvan-Claudiu Cosma</dd></div>
+<div><dt>Stack</dt><dd>Python, Jupyter Notebook, XGBoost, LIME, Scikit-learn</dd></div>
+</dl>
+<h2>How it works</h2>
+<p>Data preprocessing and cohort extraction over MIMIC-III feeding gradient-boosted trees (XGBoost) with local surrogate explanations generated via LIME.</p>
+<ul>
+<li>Cohort: patients with paroxysmal supraventricular tachycardia and stays of 1 to 30 days.</li>
+<li>Features: mean, minimum, maximum, count and slope of each bedside measurement, plus age and sex.</li>
+<li>Test results: MAE 2.90 days, RMSE 3.91 days, R² 0.31.</li>
+</ul>
+<h2>Key points</h2>
+<ul>
+<li>Models clinical stay duration on MIMIC-III tachycardia cohorts using XGBoost.</li>
+<li>Shows how LIME explains an individual prediction, using one test patient as the example.</li>
+</ul>
+
+<h2>Questions and answers</h2>
+<h3>How reliable are the results?</h3>
+<p>Treat them as exploratory. The cohort is small, and hyperparameters were tuned on data that included the test split, so the error may be optimistic. It is not a clinical tool.</p>
+<p class="meta">Last updated <time datetime="2026-12-23">2026-12-23</time></p>
+</article>
+<aside><h2>Related projects</h2><ul><li><a href="/projects/3d-oct-drusen-evolution-tracking/">3D OCT Drusen Evolution Tracking</a></li><li><a href="/projects/aluminium-trading-bot/">Aluminium Trading Bot</a></li><li><a href="/projects/hrt-algo-arena/">HRT Algo Arena</a></li><li><a href="/projects/agentic-social-honeypot/">Agentic Social Honeypot</a></li></ul></aside>
+</main>
+<footer class="foot">
+<p>Răzvan-Claudiu Cosma · MSc Informatics student at the Technical University of Munich</p>
+<p><a href="mailto:razvicosma@icloud.com">razvicosma@icloud.com</a> · <a href="https://github.com/razvicosma">GitHub</a> · <a href="https://linkedin.com/in/razvicosma">LinkedIn</a> · <a href="https://scholar.google.com/citations?hl=en&amp;user=m2aYPz4AAAAJ&amp;view_op=list_works">Google Scholar</a> · <a href="https://orcid.org/0009-0001-5220-7404">ORCID</a> · <a href="/cv/Razvan-Claudiu-Cosma-CV.pdf">CV (PDF)</a></p>
+</footer>
+</body>
+</html>
