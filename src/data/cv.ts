@@ -85,7 +85,7 @@ export const TIMELINE: TimelineEntry[] = [
     logoAlt: 'Bosch Romania logo',
     summary: 'Data automation, internal web tooling, and operational reliability for distributed manufacturing stations.',
     highlights: [
-      'Authored Python automation scripts to gather and centralize data from distributed stations, reducing processing time by 80%.',
+      'Authored Python automation scripts to gather and centralize data from distributed stations, reducing processing time by 80% compared with the previous workflow.',
       'Built a Python/Flask application backed by SQL to migrate legacy spreadsheet workflows into a scalable relational database.',
       'Developed an interactive data visualization dashboard providing clear chart views of migrated relational data.',
       'Implemented automated endpoint operational monitoring to track equipment health and catch failures before causing downtime.',
@@ -297,19 +297,84 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
   },
   {
     id: 'chat-server-ai',
-    title: 'Chat Server App with AI Rooms',
+    title: 'Chat Server with AI Rooms',
     shortTitle: 'Chat Server · AI Rooms',
     category: 'Backend & Full-Stack',
-    context: 'Real-Time Messaging & AI Rooms',
-    stack: ['Client-Server Architecture', 'Real-Time Messaging', 'AI Rooms'],
+    context: 'Team Project · Distributed Systems, University of Porto',
+    stack: ['Java', 'TLS Sockets', 'Virtual Threads', 'Ollama', 'Llama 3'],
     summary:
-      'Multi-room chat server application enabling real-time user conversations alongside dedicated AI-assisted rooms.',
+      'Multi-room chat server and terminal client in Java. In AI rooms, a Llama 3 model running locally reads the conversation and replies to everyone.',
     architecture:
-      'Room-oriented server handling concurrent client sessions, channel routing, and automated AI participant responses inside dedicated rooms.',
+      'The server gives each client its own virtual thread and protects shared rooms with explicit locks. Clients connect over TLS.',
     highlights: [
-      'Supports concurrent multi-room messaging with seamless switching between human and AI-assisted rooms.',
-      'Routes room context cleanly to keep conversational state isolated per channel.',
+      'If the connection drops, the client logs back in with a short-lived token and rejoins its room.',
+      'AI replies run in their own thread, so a slow answer does not block the room.',
     ],
+    repoUrl: 'https://github.com/razvicosma/Chat-Server-AI-Rooms',
+  },
+  {
+    id: 'food-ordering-system',
+    title: 'Food Ordering System',
+    shortTitle: 'Food Ordering System',
+    category: 'Backend & Full-Stack',
+    context: 'Team Project · Microservices',
+    stack: ['Java', 'Spring Boot', 'PostgreSQL', 'JWT', 'Docker'],
+    summary:
+      'Food ordering backend in Spring Boot, split into menu, order and user services behind an API gateway that checks logins.',
+    architecture:
+      'Each service has its own PostgreSQL database. The gateway validates JWTs, and the system runs with Docker Compose.',
+    highlights: [
+      'The order service calls the menu and user services over HTTP.',
+    ],
+    repoUrl: 'https://github.com/Stupu-Eduard/Food-Ordering-System',
+  },
+  {
+    id: 'backgammon-prolog',
+    title: 'Backgammon in Prolog',
+    shortTitle: 'Backgammon in Prolog',
+    category: 'ML & AI',
+    context: 'Team Project · Logic Programming',
+    stack: ['Prolog', 'Python', 'Pygame'],
+    summary:
+      'Backgammon against a computer opponent. The rules and the opponent are written in Prolog, and the board is drawn with Pygame.',
+    architecture:
+      'A Python bridge passes each move to SWI-Prolog, which checks it, updates the board and chooses the reply.',
+    highlights: [
+      'The opponent scores every legal move, for example for exposed checkers and progress towards home, and plays the best one.',
+    ],
+    repoUrl: 'https://github.com/Francesinhas/backgammon-in-prolog',
+  },
+  {
+    id: 'ml-models-behaviour',
+    title: 'Machine Learning Models: Behaviour and Analysis',
+    shortTitle: 'ML Models Analysis',
+    category: 'ML & AI',
+    context: 'Two-Person Project · Machine Learning',
+    stack: ['Python', 'Jupyter Notebook', 'Scikit-learn'],
+    summary:
+      'Notebook that builds artificial datasets to show when seven classifiers do well or badly, from logistic regression to decision trees and SVMs.',
+    architecture:
+      'Compares the models with cross-validation, then studies noise, tree pruning, bias and variance, and tree ensembles.',
+    highlights: [
+      'Compares bagging, random forests and boosting on the same data.',
+    ],
+    repoUrl: 'https://github.com/cosmintianu/ml-models-behaviour-analysis',
+  },
+  {
+    id: 'network-design',
+    title: 'Computer Network Design',
+    shortTitle: 'Computer Network Design',
+    category: 'Systems & Graphics',
+    context: 'Team Project · Computer Networks',
+    stack: ['Cisco Packet Tracer', 'VLANs', 'Network Planning'],
+    summary:
+      'Complete network plan for a two-floor office building with 928 workstations: cabling, fibre links, VLANs, addressing and equipment.',
+    architecture:
+      'Departments and traffic types are separated into VLANs, and device management is reachable only from its own VLAN.',
+    highlights: [
+      'Includes floor plans, a Packet Tracer simulation and full written documentation.',
+    ],
+    repoUrl: 'https://github.com/l7aur/Network-Design-Project',
   },
   {
     id: 'apartment-booking-app',

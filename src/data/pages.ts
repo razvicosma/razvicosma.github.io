@@ -53,6 +53,18 @@ export const PAPER = {
   selfAs: 'Răzvan Claudiu Cosma',
   affiliations:
     'Computer Science Department, Technical University of Cluj-Napoca (Cosma, Pop, Groza); Department of Ophthalmology, University of Medicine and Pharmacy, Cluj-Napoca (Damian, Nicoară)',
+  /** Tables I and II of the paper. Better value last. */
+  results: [
+    { metric: 'SSIM, similarity to the real scan (higher is better)', baseline: '0.493', ours: '0.653' },
+    { metric: 'PSNR (higher is better)', baseline: '20.59 dB', ours: '25.86 dB' },
+    { metric: 'FLIP, visible difference (lower is better)', baseline: '0.154', ours: '0.106' },
+    { metric: 'L1, average pixel error (lower is better)', baseline: '0.0509', ours: '0.0312' },
+  ],
+  segmentationResults: [
+    { metric: 'Mean Dice, overlap with expert labels (higher is better)', baseline: '0.935', ours: '0.944' },
+    { metric: 'Mean IoU (higher is better)', baseline: '0.883', ours: '0.898' },
+    { metric: 'Average boundary error (lower is better)', baseline: '6.75 px', ours: '1.27 px' },
+  ],
   method: [
     'Reconstruction: a residual convolutional network fills the gaps between sparse OCT slices. It is trained with a pixel-level loss combined with a perceptual loss, so the output looks right to a human reader as well as matching pixel values.',
     'Segmentation: a fine-tuned Vision Transformer backbone extracts features and a residual convolutional head maps them to retinal regions.',
@@ -65,7 +77,19 @@ export const PAPER = {
     },
     {
       q: 'How does it compare with interpolation?',
-      a: 'The authors report that the learned reconstruction outperforms standard interpolation techniques in their quantitative evaluation. The figures are in the paper on IEEE Xplore.',
+      a: 'On the public DUKE dataset, the reconstruction scores an SSIM of 0.653 against 0.493 for linear interpolation, and a PSNR of 25.86 dB against 20.59 dB. The perceptual error (FLIP) falls by 31% and the average pixel error by 39%.',
+    },
+    {
+      q: 'How accurate is the segmentation?',
+      a: 'On the OCT5k test set, the final model reaches a mean Dice of 0.944 and a mean IoU of 0.898. Layer boundaries are off by 1.27 pixels on average, against 6.75 pixels for a U-Net trained under the same conditions. The thin RPE layer is the hardest, with a Dice of 0.838.',
+    },
+    {
+      q: 'How fast is it?',
+      a: 'One volume takes about 15 seconds on an NVIDIA RTX 5060 (5 for reconstruction, 10 for segmentation) and about 80 seconds on an Apple M4.',
+    },
+    {
+      q: 'What are its limits?',
+      a: 'It was trained on scans with columns hidden on purpose, not on real fast scans. The finest texture is only partly recovered. Changes in drusen can be compared by eye, but their volume is not measured yet.',
     },
     {
       q: 'Is the code available?',
@@ -137,7 +161,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'P2, the source of the figures here, differs from the live bot in three ways. It reacts only to falls over 8 bars, while the live bot also checks 6 bars. It leaves out the short after missing demand news, and its Friday short uses 70% of capital instead of 100%.',
       'P2 was also run separately on each half of the data. It returned 12.75% a year in the first half and 12.64% a year in the second, out-of-sample half. These are higher than the full-period 9.14% because each half restarts at $1 million while positions are capped at 20 lots, so growth slows as capital rises.',
       'Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest and 12.3% in the out-of-sample half, against 40.8% for buy-and-hold. Each period is a separate run starting from $1 million, so the two figures are not directly comparable.',
-      'Qualifier round, which this repository was written for: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
+      'The competition ran for one day, on muniQuant’s qualifier server: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
     ],
     languages: ['Python'],
     faq: [
