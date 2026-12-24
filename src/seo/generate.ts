@@ -525,6 +525,7 @@ ${PAPER.method.map((m) => { const k = m.indexOf(':'); return `<li><h3>${esc(m.sl
 <section class="split"><h2>Results</h2><div>
 ${resultsTable('Reconstruction of hidden scan columns, DUKE dataset', 'Linear interpolation', PAPER.results)}
 ${resultsTable('Layer segmentation, OCT5k test set', 'U-Net', PAPER.segmentationResults)}
+<p class="source">Source: Tables I and II of the paper, <a href="${PAPER.url}">DOI ${PAPER.doi}</a>.</p>
 </div></section>
 <section class="split"><h2>${esc(oct.secondaryLinksLabel ?? '')}</h2><div><ul class="link-list">${(oct.secondaryLinks ?? []).map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`).join('')}</ul></div></section>
 <section class="split"><h2>Questions and answers</h2>
@@ -634,10 +635,6 @@ function projectsIndex(): string {
       websiteNode(),
       personNode(),
       orgNode(),
-      breadcrumb([
-        ['Home', SITE],
-        ['Projects', `${SITE}projects/`],
-      ]),
     ],
     body: `<header class="intro"><h1>Projects by <span class="nb">${NAME}</span></h1>
 <p class="lead">Research, hackathon and university projects in machine learning, quantitative trading, distributed systems, hardware and graphics.</p></header>
@@ -649,7 +646,8 @@ ${PROJECT_PAGES.map((page, i) => tile(page, i ? '(min-width: 48rem) 50vw, 100vw'
 ${rest
   .map((p) => {
     const name = p.repoUrl ? `<a href="${esc(p.repoUrl)}">${esc(p.title)}</a>` : esc(p.title);
-    return `<li><h3>${name}</h3><p>${esc(p.summary)}</p><p class="meta">${esc(p.stack.join(', '))}</p></li>`;
+    const team = /^(Team|Two-Person) Project/.exec(p.context)?.[0];
+    return `<li><h3>${name}</h3><p>${esc(p.summary)}</p><p class="meta">${team ? `${team}. ` : ''}${esc(p.stack.join(', '))}</p></li>`;
   })
   .join('\n')}
 </ul></section>`,
@@ -690,10 +688,6 @@ function aboutPage(): string {
       personNode(),
       orgNode(),
       paperNode(),
-      breadcrumb([
-        ['Home', SITE],
-        ['About', url],
-      ]),
     ],
     body: `${hero({
   h1: `About <span class="nb">${NAME}</span>`,
@@ -825,7 +819,7 @@ Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: ${CONTACT.email}. Ope
 
 ## Publication
 
-- [${PAPER.title}](${SITE}${PAPER_PATH}): ${PAPER.summary} ${PAPER.authors.join(', ')}. ${PAPER.proceedings}, IEEE, ${PAPER.datePublished.slice(0, 4)}. DOI ${PAPER.doi}
+- [${PAPER.title}](${SITE}${PAPER_PATH}): ${PAPER.summary} ${PAPER.authors.join(', ')}. ${PAPER.proceedings}, IEEE, ${PAPER.datePublished.slice(0, 4)}. DOI ${PAPER.doi}. Results: SSIM ${PAPER.results[0].ours} against ${PAPER.results[0].baseline} for linear interpolation (DUKE dataset); mean Dice ${PAPER.segmentationResults[0].ours} against ${PAPER.segmentationResults[0].baseline} for a U-Net (OCT5k test set).
 
 ## Projects
 

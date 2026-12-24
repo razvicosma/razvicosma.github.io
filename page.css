@@ -254,6 +254,7 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .scores td:last-child { font-weight: 600; }
 .pg .scores th:last-child, .pg .scores td:last-child { padding-right: 0; }
 .pg .scores td { white-space: nowrap; }
+.pg .source { margin-top: 1.5rem; color: var(--muted); }
 
 /* 404: the core in the picture starts a game */
 .pg .lost .core { position: absolute; left: 51%; top: 14%; width: clamp(5rem, 13vw, 11rem); height: 66%; transform: translateX(-50%); padding: 0; border: 0; border-radius: 1.5rem; background: radial-gradient(closest-side, rgb(196 181 253 / 0.5), transparent); opacity: 0; cursor: pointer; transition: opacity 0.25s; }
