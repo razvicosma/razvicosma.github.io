@@ -13,7 +13,7 @@ Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: razvicosma@icloud.com
 
 ## Publication
 
-- [Sparse Is All You Need: A Deep Learning Pipeline for 3D OCT Volume Reconstruction and Retinal Layer Segmentation](https://razvicosma.github.io/research/sparse-is-all-you-need/): “Sparse Is All You Need” is an IEEE ICASC 2026 paper presenting a deep learning pipeline that reconstructs dense 3D retinal volumes from fast, sparse OCT scans, then segments the retinal layers so clinicians can inspect disease such as age-related macular degeneration in 3D. Răzvan Claudiu Cosma, Adrian Pop, Ioana Damian, Adrian Groza, Simona Delia Nicoară. 2026 International Conference on Advanced Scientific Computing (ICASC), IEEE, 2026. DOI 10.1109/ICASC71360.2026.11815716
+- [Sparse Is All You Need: A Deep Learning Pipeline for 3D OCT Volume Reconstruction and Retinal Layer Segmentation](https://razvicosma.github.io/research/sparse-is-all-you-need/): “Sparse Is All You Need” is an IEEE ICASC 2026 paper presenting a deep learning pipeline that reconstructs dense 3D retinal volumes from fast, sparse OCT scans, then segments the retinal layers so clinicians can inspect disease such as age-related macular degeneration in 3D. Răzvan Claudiu Cosma, Adrian Pop, Ioana Damian, Adrian Groza, Simona Delia Nicoară. 2026 International Conference on Advanced Scientific Computing (ICASC), IEEE, 2026. DOI 10.1109/ICASC71360.2026.11815716. Results: SSIM 0.653 against 0.493 for linear interpolation (DUKE dataset); mean Dice 0.944 against 0.935 for a U-Net (OCT5k test set).
 
 ## Projects
 

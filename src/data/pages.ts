@@ -24,7 +24,7 @@ export interface ProjectPage {
 
 export const SITE_CREATED = '2026-07-03T01:46:09+03:00';
 /** Bump by hand when page content really changes: feeds sitemap lastmod and dateModified. */
-export const CONTENT_UPDATED = '2026-12-24T03:03:34+02:00';
+export const CONTENT_UPDATED = '2026-12-24T03:20:27+02:00';
 
 export const BIO =
   'Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.';
@@ -52,7 +52,7 @@ export const PAPER = {
   ],
   selfAs: 'Răzvan Claudiu Cosma',
   affiliations:
-    'Computer Science Department, Technical University of Cluj-Napoca (Cosma, Pop, Groza); Department of Ophthalmology, University of Medicine and Pharmacy, Cluj-Napoca (Damian, Nicoară)',
+    'Computer Science Department, Technical University of Cluj-Napoca (Cosma, Pop, Groza); Department of Ophthalmology, “Iuliu Hațieganu” University of Medicine and Pharmacy, Cluj-Napoca (Damian, Nicoară)',
   /** Tables I and II of the paper. Better value last. */
   results: [
     { metric: 'SSIM, similarity to the real scan (higher is better)', baseline: '0.493', ours: '0.653' },
@@ -81,15 +81,15 @@ export const PAPER = {
     },
     {
       q: 'How accurate is the segmentation?',
-      a: 'On the OCT5k test set, the final model reaches a mean Dice of 0.944 and a mean IoU of 0.898. Layer boundaries are off by 1.27 pixels on average, against 6.75 pixels for a U-Net trained under the same conditions. The thin RPE layer is the hardest, with a Dice of 0.838.',
+      a: 'On the OCT5k test set, the segmentation model from “Sparse Is All You Need” reaches a mean Dice of 0.944 and a mean IoU of 0.898. Layer boundaries are off by 1.27 pixels on average, against 6.75 pixels for a U-Net trained under the same conditions. The thin RPE layer is the hardest, with a Dice of 0.838.',
     },
     {
       q: 'How fast is it?',
-      a: 'One volume takes about 15 seconds on an NVIDIA RTX 5060 (5 for reconstruction, 10 for segmentation) and about 80 seconds on an Apple M4.',
+      a: 'The “Sparse Is All You Need” pipeline processes one volume in about 15 seconds on an NVIDIA RTX 5060 (5 for reconstruction, 10 for segmentation) and in about 80 seconds on an Apple M4.',
     },
     {
       q: 'What are its limits?',
-      a: 'It was trained on scans with columns hidden on purpose, not on real fast scans. The finest texture is only partly recovered. Changes in drusen can be compared by eye, but their volume is not measured yet.',
+      a: 'The reconstruction model was trained on scans with columns hidden on purpose, not on real fast scans. The finest texture is only partly recovered. Changes in drusen can be compared by eye, but their volume is not measured yet.',
     },
     {
       q: 'Is the code available?',
@@ -118,7 +118,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
   {
     projectId: 'oct-3d-drusen',
     tagline: 'Rebuilds 3D retinal volumes from sparse eye scans and segments the retinal layers.',
-    result: 'Published by IEEE',
+    result: 'Paper published by IEEE',
     title: '3D OCT Drusen Evolution Tracking with ResUNet and DINOv3',
     description:
       'Bachelor thesis project: rebuild dense 3D retinal volumes from sparse OCT scans with a ResUNet, segment layers with DINOv3 and step between visits in 3D.',

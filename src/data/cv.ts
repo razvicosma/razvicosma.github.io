@@ -303,7 +303,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Team Project · Distributed Systems, University of Porto',
     stack: ['Java', 'TLS Sockets', 'Virtual Threads', 'Ollama', 'Llama 3'],
     summary:
-      'Multi-room chat server and terminal client in Java. In AI rooms, a Llama 3 model running locally reads the conversation and replies to everyone.',
+      'Multi-room chat server and terminal client in Java. In AI rooms, a Llama 3 model running locally reads the users’ messages and replies to everyone.',
     architecture:
       'The server gives each client its own virtual thread and protects shared rooms with explicit locks. Clients connect over TLS.',
     highlights: [
@@ -324,7 +324,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     architecture:
       'Each service has its own PostgreSQL database. The gateway validates JWTs, and the system runs with Docker Compose.',
     highlights: [
-      'The order service calls the menu and user services over HTTP.',
+      'The order service checks restaurants and dishes with the menu service over HTTP.',
     ],
     repoUrl: 'https://github.com/Stupu-Eduard/Food-Ordering-System',
   },
@@ -352,9 +352,9 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Two-Person Project · Machine Learning',
     stack: ['Python', 'Jupyter Notebook', 'Scikit-learn'],
     summary:
-      'Notebook that builds artificial datasets to show when seven classifiers do well or badly, from logistic regression to decision trees and SVMs.',
+      'Notebook that builds an artificial dataset to suit each of seven classifiers, from logistic regression to decision trees and SVMs, and explains why it fits.',
     architecture:
-      'Compares the models with cross-validation, then studies noise, tree pruning, bias and variance, and tree ensembles.',
+      'Tests each classifier with cross-validation on its own dataset, then studies noise, tree pruning, bias and variance, and tree ensembles.',
     highlights: [
       'Compares bagging, random forests and boosting on the same data.',
     ],
