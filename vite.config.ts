@@ -27,8 +27,8 @@ function staticPages(): Plugin {
         }, html);
       },
     },
-    writeBundle() {
-      const home = 'dist/index.html';
+    writeBundle(options) {
+      const home = `${options.dir}/index.html`;
       writeFileSync(home, versionCss(readFileSync(home, 'utf8')).replace('href="./page.css"', () => versionCss('href="/page.css"')));
     },
     generateBundle() {

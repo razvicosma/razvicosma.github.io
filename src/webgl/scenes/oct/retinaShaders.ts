@@ -626,7 +626,7 @@ const SEGMENTED_RPE_FRAGMENT_SHADER = /* glsl */ `
     // Fracture cliff & dual-band stress-crack glow
     if (morphCliffFactor > 0.001 || morphCrackFactor > 0.001) {
       color *= 1.0 - morphCliffFactor * 0.45;
-      color += mix(uMorphEdgeColor, uMorphCoreColor, morphCliffFactor * morphCliffFactor) * (morphCliffFactor * 3.1)
+      color += mix(uMorphEdgeColor, uMorphCoreColor, morphCliffFactor * morphCliffFactor) * (morphCliffFactor * 1.3)
         + uMorphEdgeColor * (morphCrackFactor * 1.15);
     }
 

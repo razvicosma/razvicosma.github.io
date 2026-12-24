@@ -742,7 +742,7 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     mode: ENTRY_BRIDGE.modeB,
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     direction: -1.0,
   });
 

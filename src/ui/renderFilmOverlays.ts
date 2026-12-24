@@ -73,7 +73,6 @@ interface CachedFilmHUD {
   lastPillarsActive: boolean | null;
   lastMilestoneIndex: number;
   lastHoveredIndex: number;
-  lastHudTailOpacity: string;
 }
 
 const ONLYCHUDS_ORG = ORGANIZATIONS.find((org) => org.id === 'onlychuds');
@@ -92,8 +91,6 @@ const CHAPTER_LINKS: Readonly<Record<string, { href: string; label: string }>> =
 const FADE_EDGE = 0.018;
 const FADE_OUT_EDGE = 0.016;
 const BOUNDARY_GAP = 0.004;
-const HUD_TAIL_START = 0.972;
-const HUD_TAIL_DURATION = 0.028;
 
 let hudCache: CachedFilmHUD | null = null;
 
@@ -849,7 +846,6 @@ function buildHudCache(
     lastPillarsActive: null,
     lastMilestoneIndex: -1,
     lastHoveredIndex: -2,
-    lastHudTailOpacity: '',
   };
 }
 
@@ -1381,14 +1377,6 @@ export function updateFilmHUD(progress: number, hoveredPanelIndex = -1): void {
       cache.lastMilestoneIndex = -2;
     }
 
-    const hudTailOpacity =
-      p > HUD_TAIL_START
-        ? (1 - smoothstep01((p - HUD_TAIL_START) / HUD_TAIL_DURATION)).toFixed(3)
-        : '';
-    if (hudTailOpacity !== cache.lastHudTailOpacity) {
-      cache.hudRoot.style.opacity = hudTailOpacity;
-      cache.lastHudTailOpacity = hudTailOpacity;
-    }
   }
 
   if (hoverChanged) {

@@ -732,7 +732,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
 
   const titaniumMat = trackDissolveMat(
     new THREE.MeshStandardMaterial({
-      color: 0x222238,
+      color: 0x47476f,
       metalness: 0.93,
       roughness: 0.28,
       normalMap: textures.brushedNormal,
@@ -1315,7 +1315,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     mode: MORPH_BRIDGES[0].modeB, // 2 = radial inward crystallize
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     peelAmp: 0.11,
     swirlAmp: 0.07,
     peelBand: 0.18,
@@ -1327,7 +1327,7 @@ export function createChronometerRingAssembly(textures: StudioTextures): SceneAs
     mode: MORPH_BRIDGES[0].modeB,
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     peelAmp: 0.06,
     swirlAmp: 0.035,
     peelBand: 0.16,
