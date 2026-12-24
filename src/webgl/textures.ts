@@ -25,7 +25,6 @@ export function warmupStudioTextures(
   renderer.initTexture(textures.brushedNormal);
   renderer.initTexture(textures.brushedRoughness);
   renderer.initTexture(textures.circuitBump);
-  renderer.initTexture(textures.octSlice);
   renderer.initTexture(textures.particle);
 
   for (const texture of Object.values(textures.panelTextures)) {
@@ -57,7 +56,6 @@ export function createStudioTextures(
       pbr.brushedNormal.dispose();
       pbr.brushedRoughness.dispose();
       pbr.circuitBump.dispose();
-      pbr.octSlice.dispose();
       pbr.particle.dispose();
 
       for (const texture of Object.values(panelTextures)) {

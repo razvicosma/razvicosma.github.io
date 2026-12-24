@@ -17,6 +17,7 @@ import { createGalleryColumnAssembly } from './scenes/GalleryColumnAssembly';
 import { createHorizonAssembly } from './scenes/HorizonAssembly';
 import { createMonolithAssembly } from './scenes/MonolithAssembly';
 import { createOctVolumeAssembly } from './scenes/OctVolumeAssembly';
+import { buildRetinaField, noiseVolumeSteps } from './scenes/retinaField';
 import { createOnlyChudsCoreAssembly } from './scenes/OnlyChudsCoreAssembly';
 import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
 import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
@@ -187,6 +188,19 @@ function evalSegmentPose(
       out.lookY = isMobile ? -0.35 : -0.02;
       out.lookZ = 0;
       return;
+    }
+  }
+}
+
+/** Runs a stepped job in short slices so no single one blocks the page. */
+async function runInSlices<T>(steps: Generator<void, T>): Promise<T> {
+  let sliceStart = performance.now();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (performance.now() - sliceStart > 24) {
+      await yieldToPaint();
+      sliceStart = performance.now();
     }
   }
 }
@@ -366,7 +380,12 @@ export class FilmEngine {
     const chronometer = createChronometerRingAssembly(this.textures);
     await yieldToPaint();
     if (this.disposed) return;
-    const octVolume = createOctVolumeAssembly(this.textures);
+    const field = buildRetinaField();
+    await yieldToPaint();
+    const noise = await runInSlices(noiseVolumeSteps());
+    await yieldToPaint();
+    if (this.disposed) return;
+    const octVolume = createOctVolumeAssembly(this.textures, { field, noise });
     await yieldToPaint();
     if (this.disposed) return;
     const silicon = createSiliconCircuitAssembly(this.textures);
@@ -477,7 +496,9 @@ export class FilmEngine {
     if (this.disposed) return;
 
     this.resize();
-    bridge.captureKeyframes(this.sceneAssemblies, this.isMobile);
+    await runInSlices(bridge.captureKeyframeSteps(this.sceneAssemblies, this.isMobile));
+    await yieldToPaint();
+    if (this.disposed) return;
     this.capturedIsMobile = this.isMobile;
     await this.prewarmTexturesAndShaders(renderer);
     if (this.disposed) return;
@@ -744,7 +765,6 @@ export class FilmEngine {
       renderer.initTexture(this.textures.brushedNormal);
       renderer.initTexture(this.textures.brushedRoughness);
       renderer.initTexture(this.textures.circuitBump);
-      renderer.initTexture(this.textures.octSlice);
       renderer.initTexture(this.textures.particle);
 
       const plateTextures = Object.values(this.textures.panelTextures);

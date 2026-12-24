@@ -12,7 +12,6 @@ export interface StudioTextures {
   brushedNormal: THREE.CanvasTexture;
   brushedRoughness: THREE.CanvasTexture;
   circuitBump: THREE.CanvasTexture;
-  octSlice: THREE.CanvasTexture;
   particle: THREE.CanvasTexture;
   panelTextures: Record<string, THREE.CanvasTexture>;
   dispose(): void;
@@ -35,6 +34,8 @@ export interface InteractiveOnlyChudsAssembly extends SceneAssembly {
 
 export interface TransitionBridgeController extends SceneAssembly {
   captureKeyframes(assemblies: readonly SceneAssembly[], isMobile: boolean): void;
+  /** The same work in steps, so the loader can let the browser breathe between them. */
+  captureKeyframeSteps(assemblies: readonly SceneAssembly[], isMobile: boolean): Generator<void, void>;
   setQualityTier(tier: number): void;
 }
 

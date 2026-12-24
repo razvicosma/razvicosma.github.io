@@ -886,10 +886,15 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
     vernierMesh.visible = false;
   }
 
-  function captureKeyframes(
+  function captureKeyframes(assemblies: readonly SceneAssembly[], isMobile: boolean): void {
+    const steps = captureKeyframeSteps(assemblies, isMobile);
+    while (!steps.next().done);
+  }
+
+  function* captureKeyframeSteps(
     assemblies: readonly SceneAssembly[],
     isMobile: boolean
-  ): void {
+  ): Generator<void, void> {
     sceneAssemblies = assemblies;
     if (assemblies.length === 0) return;
 
@@ -923,6 +928,8 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
         0.95,
         true
       );
+
+      yield;
 
       // Pose & sample destination assembly in local space with world-space dissolve fields
       dstAssembly.group.visible = true;
@@ -959,6 +966,7 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
       pair.srcSpan = srcSpan;
       pair.dstSpan = dstSpan;
       pair.captured = true;
+      yield;
     }
 
     for (let i = 0; i < assemblies.length; i++) {
@@ -1104,6 +1112,7 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
   return {
     group,
     captureKeyframes,
+    captureKeyframeSteps,
     update,
     setQualityTier,
     dispose,

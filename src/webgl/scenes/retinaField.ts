@@ -204,6 +204,15 @@ export function buildRetinaField(): RetinaField {
 export const NOISE_SIZE = 64;
 
 export function buildNoiseVolume(): Uint8Array<ArrayBuffer> {
+  const steps = noiseVolumeSteps();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same volume, pausing after every slice. */
+export function* noiseVolumeSteps(): Generator<void, Uint8Array<ArrayBuffer>> {
   const N = NOISE_SIZE;
   const rand = mulberry(77);
   const out = new Uint8Array(N * N * N * 4);
@@ -253,6 +262,7 @@ export function buildNoiseVolume(): Uint8Array<ArrayBuffer> {
   const wrap = (v: number): number => (v + N) % N;
 
   for (let z = 0, k = 0; z < N; z++) {
+    yield;
     const cz = Math.floor(z / cs);
     for (let y = 0; y < N; y++) {
       const cy = Math.floor(y / cs);
