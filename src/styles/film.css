@@ -592,6 +592,23 @@ html.no-webgl .site-chrome {
   margin-top: 0.15rem;
 }
 
+.scene-note {
+  position: absolute;
+  right: clamp(1.25rem, 5vw, 5.5rem);
+  bottom: clamp(1.25rem, 6vh, 4.5rem);
+  font-size: 0.8125rem;
+  color: #9D9AB5;
+}
+
+@media (max-width: 767px) {
+  .scene-note {
+    top: 5.25rem;
+    right: auto;
+    bottom: auto;
+    left: 1.25rem;
+  }
+}
+
 .scene-link:hover {
   color: var(--mist-pearl, #ECEAF4);
 }

@@ -5,6 +5,7 @@ import './styles/print.css';
 
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { filmToScroll, scrollToFilm } from './ui/filmPace';
 
 import { SCENES } from './data/scenes';
 import { initCvModal } from './ui/cvModal';
@@ -135,7 +136,7 @@ async function bootstrap(): Promise<void> {
   const cvModal = cvModalRoot ? initCvModal(cvModalRoot) : null;
 
   const jumpToChapter = (progress: number): void => {
-    const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+    const clamped = filmToScroll(Number.isFinite(progress) ? progress : 0);
     const behavior: ScrollBehavior = reducedMotionQuery.matches ? 'auto' : 'smooth';
     if (filmScrollTrigger) {
       const targetY =
@@ -323,16 +324,16 @@ async function bootstrap(): Promise<void> {
     invalidateOnRefresh: true,
     onUpdate: (self) => {
       if (engine) {
-        engine.setTargetProgress(self.progress);
+        engine.setTargetProgress(scrollToFilm(self.progress));
       } else {
-        currentProgress = self.progress;
+        currentProgress = scrollToFilm(self.progress);
         updateFilmHUD(currentProgress, currentHoveredPanel);
       }
     },
     onRefresh: (self) => {
-      currentProgress = self.progress;
+      currentProgress = scrollToFilm(self.progress);
       if (engine) {
-        engine.setTargetProgress(self.progress, true);
+        engine.setTargetProgress(scrollToFilm(self.progress), true);
       } else {
         updateFilmHUD(currentProgress, currentHoveredPanel);
       }
