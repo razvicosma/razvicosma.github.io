@@ -666,7 +666,7 @@
       best[G.title] = points;
       try { localStorage.setItem(keyOf(G), String(points)); } catch { /* storage blocked */ }
     }
-    status.textContent = `${now.over} ${points} points. ${record ? 'New best.' : `Best ${best[G.title] || 0}.`} Press to try again.`;
+    status.textContent = `${now.over} ${points} ${points === 1 ? 'point' : 'points'}. ${record ? 'New best.' : `Best ${best[G.title] || 0}.`} Press to try again.`;
   }
 
   function draw() {
@@ -689,7 +689,8 @@
     if (state === 'playing' && now.note) {
       ctx.fillStyle = now.noteColour || '#b3afc9';
       ctx.font = size(21);
-      ctx.fillText(now.note, W * 0.17, 96);
+      // On narrow screens the buttons are beside the score, so the note goes below them.
+      ctx.fillText(now.note, W * 0.17, canvas.clientWidth < 600 ? (w / canvas.clientWidth / s) * 82 : 96);
     }
     ctx.textAlign = 'center';
     ctx.font = size(32);
@@ -746,7 +747,7 @@
     core.hidden = true;
     art.classList.add('playing');
     choose(pick);
-    art.scrollIntoView({ block: 'nearest' });
+    art.scrollIntoView({ block: 'start' });
   }
   function shut() {
     cancelAnimationFrame(frame);

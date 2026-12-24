@@ -34,9 +34,7 @@ export const TIMELINE: TimelineEntry[] = [
     logo: './logos/tum.png',
     logoAlt: 'Technical University of Munich logo',
     summary: 'Graduate studies focused on statistical machine learning, computer vision, and large-scale data analysis.',
-    highlights: [
-      'Specializing in Machine Learning and Data Analysis within the Informatics graduate track.',
-    ],
+    highlights: [],
     expandedByDefault: false,
   },
   {
@@ -286,7 +284,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     summary:
       'Interactive 3D racetrack scene built from custom OpenGL shaders and Blender assets, with dynamic lighting, weather effects, and free camera control.',
     architecture:
-      'Real-time C++ rendering loop driving Phong dynamic lighting, adjustable day and night lighting, fog, rain particle passes, and exported Blender meshes.',
+      'The C++ program draws the scene in real time with Phong lighting, a day and night setting, fog and rain. The models were exported from Blender.',
     highlights: [
       'Implements dynamic lighting, rain and fog atmospheric effects, and user-controlled day and night lighting.',
       'Loads a track scene assembled in Blender, with a camera the user controls.',
@@ -514,11 +512,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Layered Business Logic · Java',
     stack: ['Java', 'JavaFX', 'PostgreSQL'],
     summary:
-      'Software tool to track, update, and process customer orders, inventory, and billing across their full lifecycle.',
+      'Desktop tool to create, edit and delete clients, products and orders, with stock checks and bills.',
     architecture:
       'Layered Java application with a JavaFX interface and a reflection-based data-access layer over PostgreSQL.',
     highlights: [
-      'Manages client records, inventory stock validation, and end-to-end order lifecycle updates.',
+      'Rejects orders larger than the stock, and reduces the stock when an order is placed.',
     ],
     repoUrl: 'https://github.com/razvicosma/Order-Management-System',
   },
@@ -638,7 +636,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     summary:
       'Hackathon project: AI procurement agents for manufacturers that check ERP records against signed delivery slips, shipment updates, and supplier contracts to surface discrepancies before they stall production.',
     architecture:
-      'FastAPI backend combining Gemini-powered Agentic RAG and an 18-rule deterministic risk detector with multilingual reply parsing, paired with a Next.js operations UI exposing 7 live-editable plant approval policies.',
+      'Gemini reads the documents and supplier replies. A separate detector with 18 fixed rules flags risks. Buyers review them in a Next.js interface, where 7 approval policies can be edited while the app runs.',
     highlights: [
       'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts. In the fictional Acme pilot, it caught 80,000 labels booked instead of 8,000.',
       'Evaluates procurement risk through 18 detection rules and supports multilingual reply parsing across en, de, zh, ko, and pl.',

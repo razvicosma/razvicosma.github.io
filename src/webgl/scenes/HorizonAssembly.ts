@@ -988,16 +988,19 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       }
       crystalInstanced.instanceMatrix.needsUpdate = true;
 
-      if (isMobile !== labelsPhone) drawLabels(isMobile);
+      // Landscape phones have as little room as portrait ones.
+      const isShort = window.innerHeight <= 500;
+      const few = isMobile || isShort;
+      if (few !== labelsPhone) drawLabels(few);
       const labelOpacity = smootherstep(0.914, 0.934, progress);
       // Constant size on screen.
-      const labelScale = ((isMobile ? 34 : 46) * (isMobile ? 0.89 : 0.768)) / window.innerHeight;
+      const labelScale = ((few ? 34 : 46) * (few ? 0.89 : 0.768)) / window.innerHeight;
       bladeAnchor.updateMatrix();
       for (let i = 0; i < MILESTONE_COUNT; i++) {
         const { sprite } = labels[i];
-        sprite.visible = labelOpacity > 0.01 && (!isMobile || RESULTS[i].height > PHONE_LABEL_MIN_HEIGHT);
+        sprite.visible = labelOpacity > 0.01 && (!few || RESULTS[i].height > PHONE_LABEL_MIN_HEIGHT);
         if (!sprite.visible) continue;
-        sprite.position.set(finWorldX[i], finHeights[i] + 0.27, -0.02).applyMatrix4(bladeAnchor.matrix);
+        sprite.position.set(finWorldX[i], finHeights[i] + (isShort ? 0.16 : 0.27), -0.02).applyMatrix4(bladeAnchor.matrix);
         sprite.scale.set((labelScale * LABEL_W) / LABEL_H, labelScale, 1);
         sprite.material.opacity = labelOpacity;
       }
