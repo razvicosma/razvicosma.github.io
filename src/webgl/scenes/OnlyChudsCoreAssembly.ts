@@ -1103,7 +1103,7 @@ void main() {
 
   // Initial framing defaults (updated every frame by update())
   root.scale.setScalar(0.88);
-  root.position.set(1.02, 0.08, 0);
+  root.position.set(1.62, 0.2, 0);
 
   // ---------------------------------------------------------------------------
   // Helper to sync morph uniforms onto both dissolve uniform blocks
