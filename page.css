@@ -285,9 +285,10 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .lost .game { position: absolute; inset: 0; }
 .pg .lost .game:has(canvas:focus-visible) { outline: 2px solid var(--accent); outline-offset: -4px; }
 .pg .lost .game canvas { display: block; width: 100%; height: 100%; cursor: pointer; -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%); mask-image: linear-gradient(90deg, transparent, #000 16%); touch-action: none; user-select: none; -webkit-user-select: none; }
-.pg .lost .game-status { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1rem; max-width: none; margin: 0; text-align: center; pointer-events: none; }
-.pg .lost .game-close { position: absolute; top: 0.75rem; right: 1.25rem; min-height: 2.75rem; padding: 0 1.125rem; border: 0; border-radius: 1.375rem; background: #1b1930; color: var(--text); font: 600 0.9688rem/1 var(--sans); cursor: pointer; }
-.pg .lost .game-close:hover { background: #2a2749; }
+.pg .lost .game-status { position: absolute; left: 1.25rem; right: 1.25rem; top: 50%; max-width: none; margin: 0; text-align: center; pointer-events: none; }
+.pg .lost .game-bar { position: absolute; top: 0.75rem; right: 1.25rem; display: flex; gap: 0.5rem; }
+.pg .lost .game-bar button { min-height: 2.75rem; padding: 0 1.125rem; border: 0; border-radius: 1.375rem; background: #1b1930; color: var(--text); font: 600 0.9688rem/1 var(--sans); cursor: pointer; }
+.pg .lost .game-bar button:hover { background: #2a2749; }
 @media (max-width: 59.99rem) {
   .pg .lost .hero-art { position: relative; }
   .pg .lost .hero-art.playing { aspect-ratio: auto; height: min(24rem, calc(100svh - 7rem)); min-height: 15rem; }
