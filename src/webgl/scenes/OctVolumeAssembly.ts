@@ -8,7 +8,7 @@ import {
   computeMorphParallaxDamping,
   smoothstep,
 } from '../shaders/morphField';
-import { COUNT, HX, HZ, NOISE_SIZE, NX, NZ, ROW, SCAN_BOTTOM, SCAN_TOP, buildNoiseVolume, buildRetinaField } from './retinaField';
+import { COUNT, HX, HZ, NOISE_SIZE, NX, NZ, ROW, SCAN_BOTTOM, SCAN_TOP, buildNoiseVolume, buildRetinaField, type RetinaField } from './retinaField';
 import { LAYERS, createRetinaMaterial, type RetinaUniforms } from './retinaShaders';
 
 const ENTRY_BRIDGE = MORPH_BRIDGES[1];
@@ -250,6 +250,9 @@ export interface RetinaOptions {
   /** Off in the lab page: the neighbouring chapters are not there to morph from and to. */
   morph?: boolean;
   labels?: boolean;
+  /** Built ahead by the loader, in small steps. */
+  field?: RetinaField;
+  noise?: Uint8Array<ArrayBuffer>;
 }
 
 export interface RetinaAssembly extends SceneAssembly {
@@ -263,11 +266,11 @@ export function createOctVolumeAssembly(_textures?: StudioTextures, options: Ret
   let labelsOn = options.labels !== false;
   const lowPower = window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
 
-  const field = buildRetinaField();
+  const field = options.field ?? buildRetinaField();
   const s = field.surfaces;
   const heightsA = packHeights([s[0], s[1], s[2], s[3]]);
   const heightsB = packHeights([s[4], s[5], s[6], field.drusen]);
-  const noise = new THREE.Data3DTexture(buildNoiseVolume(), NOISE_SIZE, NOISE_SIZE, NOISE_SIZE);
+  const noise = new THREE.Data3DTexture(options.noise ?? buildNoiseVolume(), NOISE_SIZE, NOISE_SIZE, NOISE_SIZE);
   noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping;
   noise.minFilter = THREE.LinearMipmapLinearFilter;
   noise.magFilter = THREE.LinearFilter;
