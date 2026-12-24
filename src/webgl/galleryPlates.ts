@@ -471,7 +471,7 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('SERVICE MESH TOPOLOGY // AMQP + REST', STAGE.x + 22, STAGE.y + 28);
+  ctx.fillText('SERVICE OVERVIEW // AMQP + REST', STAGE.x + 22, STAGE.y + 28);
 
   const drawNode = (
     x: number,
@@ -559,16 +559,16 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   const lowerBusA = STAGE.y + 314; // Event bus for RabbitMQ
   const lowerBusB = STAGE.y + 340; // DB bus for Postgres
 
-  // Event bus lines (Device, Monitor, Chat -> RabbitMQ)
+  // Event bus lines (all four services -> RabbitMQ)
   ctx.strokeStyle = 'rgba(155, 135, 245, 0.74)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  for (const idx of [1, 2, 3]) {
+  for (const idx of [0, 1, 2, 3]) {
     const sx = services[idx].x + cardW / 2 - 12;
     ctx.moveTo(sx, tier2Y + cardH);
     ctx.lineTo(sx, lowerBusA);
   }
-  ctx.moveTo(rabbit.x + rabbit.w * 0.45, lowerBusA);
+  ctx.moveTo(services[0].x + cardW / 2 - 12, lowerBusA);
   ctx.lineTo(services[3].x + cardW / 2 - 12, lowerBusA);
   ctx.moveTo(rabbit.x + rabbit.w * 0.45, lowerBusA);
   ctx.lineTo(rabbit.x + rabbit.w * 0.45, rabbit.y);
@@ -591,14 +591,6 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Sync link RabbitMQ <-> Postgres
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.52)';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(rabbit.x + rabbit.w, rabbit.y + rabbit.h / 2);
-  ctx.lineTo(postgres.x, postgres.y + postgres.h / 2);
-  ctx.stroke();
-
   // Draw Nodes on top of lines
   drawNode(traefik.x, traefik.y, traefik.w, traefik.h, 'TRAEFIK', 'REVERSE PROXY · JWT', true);
   drawPort(tCenterX, tBottomY);
@@ -618,8 +610,8 @@ function drawEnergyTopologyDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = PALETTE.softVioletGlow;
   ctx.fillText('HTTP ROUTE', tCenterX + 10, STAGE.y + 132);
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('QUEUE', rabbit.x + 12, lowerBusA - 7);
-  ctx.fillText('SQL', postgres.x + postgres.w - 40, lowerBusB - 7);
+  ctx.fillText('QUEUE', services[3].x + cardW / 2 - 2, lowerBusA - 7);
+  ctx.fillText('SQL', postgres.x + postgres.w * 0.55 + 10, lowerBusB + 14);
 
   ctx.restore();
 }
@@ -742,11 +734,11 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillText('LIME FEATURE ATTRIBUTION // XGBOOST', scopeX, limeTop + 26);
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('ILLUSTRATIVE', scopeX + scopeW, limeTop + 26);
+  ctx.fillText('ONE TEST CASE', scopeX + scopeW, limeTop + 26);
   ctx.textAlign = 'left';
 
   const axisX = STAGE.x + 336;
-  const barScale = 148; // +/- 1.0 weight scale
+  const barScale = 760; // pixels per 1.0 of LIME weight
   const rowsStart = limeTop + 56;
   const rowStep = 34;
 
@@ -761,18 +753,18 @@ function drawIcuPredictorDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = 'rgba(157, 154, 181, 0.82)';
   ctx.textAlign = 'center';
   ctx.fillText('0.00', axisX, rowsStart + rowStep * 5 + 36);
-  ctx.fillText('-0.5', axisX - barScale * 0.5, rowsStart + rowStep * 5 + 36);
-  ctx.fillText('+0.5', axisX + barScale * 0.5, rowsStart + rowStep * 5 + 36);
+  ctx.fillText('-0.1', axisX - barScale * 0.1, rowsStart + rowStep * 5 + 36);
+  ctx.fillText('+0.1', axisX + barScale * 0.1, rowsStart + rowStep * 5 + 36);
   ctx.textAlign = 'left';
 
-  // Real model features; the bar lengths are illustrative.
+  // The six largest LIME weights saved in the project notebook, for one test prediction.
   const features: Array<{ label: string; weight: number }> = [
-    { label: 'MIN O2 SATURATION', weight: 0.68 },
-    { label: 'AGE', weight: 0.34 },
-    { label: 'RESP. RATE SLOPE', weight: 0.35 },
-    { label: 'MAX HEART RATE', weight: -0.48 },
-    { label: 'MEAN TEMPERATURE', weight: -0.4 },
-    { label: 'MEAN SYSTOLIC BP', weight: -0.24 },
+    { label: 'MIN O2 SATURATION', weight: 0.124 },
+    { label: 'MAX HEART RATE', weight: -0.088 },
+    { label: 'MEAN TEMPERATURE', weight: -0.073 },
+    { label: 'MEAN HEART RATE', weight: -0.0546 },
+    { label: 'MAX DIASTOLIC BP', weight: 0.05 },
+    { label: 'MIN TEMPERATURE', weight: -0.043 },
   ];
 
   features.forEach((feat, idx) => {
@@ -1156,7 +1148,7 @@ function drawSiliconMmxDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('SYNCHRONOUS TIMING TRACE // 100 MHZ', STAGE.x + 22, waveTop + 24);
+  ctx.fillText('TIMING AT 100 MHZ // ILLUSTRATIVE', STAGE.x + 22, waveTop + 24);
 
   const labelX = STAGE.x + 22;
   const traceX = STAGE.x + 114;
@@ -1271,7 +1263,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('PERSPECTIVE TRACK SPLINE // OPENGL 3D', STAGE.x + 22, STAGE.y + 28);
+  ctx.fillText('RACE TRACK // ILLUSTRATIVE', STAGE.x + 22, STAGE.y + 28);
 
   // Perspective ground grid in upper half
   const horizonY = STAGE.y + 56;
@@ -1378,7 +1370,6 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
   ctx.fill();
   ctx.font = `500 10px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.softVioletGlow;
-  ctx.fillText('T1 APEX', apex[0] + 8, apex[1] - 6);
 
   // Lower Aerodynamic Silhouette Projection Grid
   const aeroTop = STAGE.y + 306;
@@ -1391,7 +1382,7 @@ function drawGrandPrixDiagram(ctx: CanvasRenderingContext2D): void {
 
   ctx.font = `500 11px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.silverLavender;
-  ctx.fillText('AERODYNAMIC SILHOUETTE PROJECTION GRID', STAGE.x + 22, aeroTop + 24);
+  ctx.fillText('CAR // ILLUSTRATIVE', STAGE.x + 22, aeroTop + 24);
 
   const gridX = STAGE.x + 30;
   const gridY = aeroTop + 38;
