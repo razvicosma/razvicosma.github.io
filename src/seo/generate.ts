@@ -522,6 +522,10 @@ ${factsHtml([
 <ol class="steps">
 ${PAPER.method.map((m) => { const k = m.indexOf(':'); return `<li><h3>${esc(m.slice(0, k))}</h3><p>${esc(m.slice(k + 1).trim().replace(/^./, (c) => c.toUpperCase()))}</p></li>`; }).join('\n')}
 </ol></section>
+<section class="split"><h2>Results</h2><div>
+${resultsTable('Reconstruction of hidden scan columns, DUKE dataset', 'Linear interpolation', PAPER.results)}
+${resultsTable('Layer segmentation, OCT5k test set', 'U-Net', PAPER.segmentationResults)}
+</div></section>
 <section class="split"><h2>${esc(oct.secondaryLinksLabel ?? '')}</h2><div><ul class="link-list">${(oct.secondaryLinks ?? []).map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a></li>`).join('')}</ul></div></section>
 <section class="split"><h2>Questions and answers</h2>
 ${qaHtml(PAPER.faq)}</section>
@@ -531,6 +535,12 @@ ${qaHtml(PAPER.faq)}</section>
 </article>
 <aside class="wrap"><section class="split"><h2>The project behind the paper</h2><div><p class="big"><a href="/projects/${slugOf(PROJECT_PAGES[0])}/">${esc(oct.title)}</a> is the bachelor thesis project this paper is based on.</p></div></section></aside>`,
   });
+}
+
+function resultsTable(caption: string, baseline: string, rows: readonly { metric: string; baseline: string; ours: string }[]): string {
+  return `<table class="scores"><caption>${esc(caption)}</caption>
+<thead><tr><th scope="col">Measure</th><th scope="col">${esc(baseline)}</th><th scope="col">This paper</th></tr></thead>
+<tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.metric)}</th><td>${esc(r.baseline)}</td><td>${esc(r.ours)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function onlyChudsPage(): string {
@@ -763,12 +773,13 @@ const notFound = (): string =>
     description: 'This page does not exist.',
     noindex: true,
     art: PAGE_ART.lost,
-    body: hero({
+    body: `<div class="lost">${hero({
       h1: 'Page not found',
       art: PAGE_ART.lost,
-      text: `<p class="lead">There is nothing at this address.</p>
+      text: `<p class="lead">There is nothing at this address, but the machine still has power. Try its core.</p>
 ${actions(['<a class="btn" href="/">Homepage</a>', '<a href="/projects/">Projects</a>', '<a href="/about/">About</a>'])}`,
-    }),
+    })}</div>
+<script src="/404-game.js" defer></script>`,
   });
 
 /* ------------------------------------------------------ sitemap & llms.txt -- */

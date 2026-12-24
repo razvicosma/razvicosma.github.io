@@ -351,12 +351,13 @@ export function createOctVolumeAssembly(_textures?: StudioTextures, options: Ret
   const slices = addMesh('oct_sparse_slices', sliceCore.build(), sliceCoreMaterial, 11, 3);
   const slicesHaze = addMesh('oct_sparse_haze', sliceHaze.build(), sliceHazeMaterial, 12, 0);
 
-  const labels = LAYERS.map((layer) => createLabel(layer.name, layer.color));
-  for (const label of labels) group.add(label.sprite);
+  // Only the RPE is named: the other colours group several anatomical layers.
+  const label = createLabel(LAYERS[RPE].name, LAYERS[RPE].color);
+  group.add(label.sprite);
   let disposed = false;
   if (document.fonts) {
     void document.fonts.load("500 30px 'JetBrains Mono'").then(() => {
-      if (!disposed) for (const label of labels) label.draw();
+      if (!disposed) label.draw();
     });
   }
 
@@ -421,9 +422,10 @@ export function createOctVolumeAssembly(_textures?: StudioTextures, options: Ret
       material.depthWrite = off === 0;
       material.uniforms.uFade.value = 1 - smoothstep(0, 1, off);
 
+      if (i !== RPE) continue;
       const named = labelsOn && alive && segmented;
-      const alpha = named ? smoothstep(0.45, 0.49, t) * (i === RPE ? 1 - smoothstep(0.84, 0.88, t) : 1 - smoothstep(0, 0.5, off)) : 0;
-      const { sprite } = labels[i];
+      const alpha = named ? smoothstep(0.45, 0.49, t) * (1 - smoothstep(0.84, 0.88, t)) : 0;
+      const { sprite } = label;
       sprite.visible = alpha > 0.01;
       if (sprite.visible) {
         const corner = COUNT - 1;
@@ -456,7 +458,7 @@ export function createOctVolumeAssembly(_textures?: StudioTextures, options: Ret
       disposed = true;
       for (const g of geometries) g.dispose();
       for (const m of new Set(materials)) m.dispose();
-      for (const label of labels) label.dispose();
+      label.dispose();
       heightsA.dispose();
       heightsB.dispose();
       noise.dispose();
