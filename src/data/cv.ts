@@ -254,7 +254,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
   },
   {
     id: 'fpga-mmx-embedded',
-    title: 'Hardware, FPGA MMX SIMD & Embedded Systems',
+    title: 'MMX SIMD Unit in VHDL (FPGA)',
     shortTitle: 'FPGA MMX & Embedded',
     category: 'Systems & Graphics',
     context: 'Digital Hardware & Embedded Control',
@@ -262,7 +262,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     summary:
       'Hardware design of an MMX SIMD execution unit mapped to an FPGA for parallel multimedia instructions, alongside processor design and autonomous embedded robotics.',
     architecture:
-      'Synthesizable VHDL datapath and SIMD ALU for FPGA targets, complemented by Arduino C++ firmware for sensor acquisition and closed-loop actuation.',
+      'The SIMD unit is written in VHDL for an FPGA. Separate Arduino projects in C++ read sensors and drive motors.',
     highlights: [
       'Designed and mapped a Multimedia Extension (MMX) SIMD instruction unit onto FPGA hardware in VHDL.',
       'Spans low-level digital logic (16-bit MIPS, hardware calculator) through embedded C++ sensing and robotics.',
@@ -290,7 +290,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
       'Real-time C++ rendering loop driving Phong dynamic lighting, adjustable day and night lighting, fog, rain particle passes, and exported Blender meshes.',
     highlights: [
       'Implements dynamic lighting, rain and fog atmospheric effects, and user-controlled day and night lighting.',
-      'Includes custom Blender 3D track/vehicle modeling and interactive user-controlled camera navigation.',
+      'Loads a track scene assembled in Blender, with a camera the user controls.',
     ],
     repoUrl: 'https://github.com/razvicosma/Tropical-GrandPrix-Simulation',
     featured: true,
@@ -352,11 +352,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Digital System Design · VHDL',
     stack: ['VHDL', 'Finite State Machines', 'Digital Logic'],
     summary:
-      'Digital pocket calculator designed in VHDL at the hardware logic level.',
+      'Digital pocket calculator for an FPGA, built in Logisim-evolution and exported to VHDL.',
     architecture:
       'Synthesizable VHDL arithmetic unit controlled by a finite-state machine handling operand input, operations, and display output.',
     highlights: [
-      'Built purely at the register-transfer and combinational logic level without software emulation.',
+      'The control unit, ALU, multiplier and divider are separate hardware blocks.',
     ],
     repoUrl: 'https://github.com/razvicosma/Pocket-Calculator',
   },
@@ -543,7 +543,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     summary:
       'Multi-agent social honeypot platform coordinated by a deterministic Python state machine, paired with a real-time Target Intelligence and Campaign Monitor dashboard for live decision replay.',
     architecture:
-      'Single-writer deterministic Python orchestrator (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) persisted in SQLite WAL, driving six specialized agents over FastAPI and vLLM with a Next.js live SSE dashboard and Playwright automation.',
+      'One Python controller moves each run through fixed stages (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) and saves every step in SQLite. Six agents propose content through FastAPI and vLLM, and a Next.js dashboard shows each decision live.',
     highlights: [
       'Coordinates 6 specialized agents (OSINT, Profile, Identity, Strategy, Messaging, QA Gate) across 22 channels and 10-turn live calls.',
       'Backed by 131 automated tests, including orchestrator, QA and end-to-end tests.',
@@ -794,6 +794,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'FPGA & Digital Logic',
       'Embedded C++',
       'Docker',
+      'AWS (ECR, EC2)',
       'Linux',
       'Agile / Scrum',
       'QA & Mainframe Workflows',

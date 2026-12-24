@@ -64,7 +64,7 @@ export const ART: Record<string, Art> = {
   'tropical-grandprix': {
     file: 'grandprix',
     alt: 'Formula 1 car on a raised track between palm islands at night',
-    caption: 'The project’s own track, islands and car models, rendered again for this page with new lighting.',
+    caption: 'The project’s track, islands and cars, rendered again for this page with new lighting.',
   },
 };
 
