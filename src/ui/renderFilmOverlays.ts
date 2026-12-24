@@ -6,6 +6,7 @@ import {
   SCENES,
   TRAJECTORY_MILESTONES,
 } from '../data/scenes';
+import { filmToScroll } from './filmPace';
 import type { HeadlineParts, SceneConfig } from '../data/types';
 
 export interface FilmOverlayOptions {
@@ -253,6 +254,8 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
       `;
 
     case 'research':
+      return '<p class="scene-note">Illustration, not patient data</p>';
+
     case 'systems':
       return '';
   }
@@ -659,7 +662,7 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
 function scrollFilmStageToProgress(progress: number): void {
   const filmStage = document.getElementById('film-stage');
   if (!filmStage) return;
-  const clamped = clamp01(progress);
+  const clamped = filmToScroll(progress);
   const stageTop = filmStage.getBoundingClientRect().top + window.scrollY;
   const maxScroll = Math.max(0, filmStage.offsetHeight - window.innerHeight);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,670 +1,465 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PointerState, SceneAssembly, StudioTextures } from '../types';
-import { SIMPLEX_3D_GLSL, CURL_NOISE_GLSL } from '../shaders/noise';
-import { createMorphDissolveUniforms, applyMorphDissolve } from '../shaders/morphDissolve';
+import { createMorphDissolveUniforms } from '../shaders/morphDissolve';
 import {
   MORPH_BRIDGES,
   clamp01,
-  smoothstep,
   computeDissolveAmounts,
   computeMorphParallaxDamping,
+  smoothstep,
 } from '../shaders/morphField';
-import {
-  RETINA_DIMS,
-  DRUSEN_CLUSTERS,
-  evaluateRetinalStrataInto,
-  type RetinalStrata,
-} from './oct/retinaMath';
-import {
-  createRetinaTopSurfaceGeometry,
-  createRetinaCutawayWallsGeometry,
-} from './oct/retinaShellGeometry';
-import {
-  createSegmentedRpeTopGeometry,
-  createSegmentedRpeSkirtGeometry,
-} from './oct/rpeSegmentedMesh';
-import {
-  createRetinaTopMaterial,
-  createRetinaWallMaterial,
-  createSegmentedRpeMaterial,
-  createSegmentedRpeLipMaterial,
-  createCoordGridMaterial,
-} from './oct/retinaShaders';
-import { createInternalRetinaSlices } from './oct/internalSlices';
+import { COUNT, HX, HZ, NOISE_SIZE, NX, NZ, ROW, SCAN_BOTTOM, SCAN_TOP, buildNoiseVolume, buildRetinaField } from './retinaField';
+import { LAYERS, createRetinaMaterial, type RetinaUniforms } from './retinaShaders';
 
-const ENTRY_BRIDGE = MORPH_BRIDGES[1]; // 0.345 -> 0.400 (modeB = 2 radial in)
-const EXIT_BRIDGE = MORPH_BRIDGES[2];  // 0.470 -> 0.525 (modeA = 1 radial out)
+const ENTRY_BRIDGE = MORPH_BRIDGES[1];
+const EXIT_BRIDGE = MORPH_BRIDGES[2];
+const VISIBLE_MIN_P = 0.34;
+const VISIBLE_MAX_P = 0.53;
 
-const VISIBLE_MIN_P = 0.340;
-const VISIBLE_MAX_P = 0.530;
+/** The story runs over this part of the film; everything below is a function of t alone. */
+export const STORY_START_P = 0.392;
+export const STORY_END_P = 0.478;
 
-const RECONSTRUCT_START_P = 0.372;
-const RECONSTRUCT_END_P = 0.412;
-const SHELL_OPACITY_START_P = 0.370;
-const SHELL_OPACITY_END_P = 0.406;
-const RPE_REVEAL_START_P = 0.395;
-const RPE_REVEAL_END_P = 0.435;
+/** Input slices per scan, as in the project (NUM_SLICES = 25). */
+const SPARSE = 25;
+const RPE = 4;
+/** Height of each segmented layer in the exploded view, relative to the RPE. */
+const LIFT = [0, 1.05, 0.69, 0.36, 0, 0];
+/** Story beats in t. The rebuild is about one flick of the wheel. */
+const SCAN = [0.08, 0.24] as const;
+const WASH = [0.26, 0.35] as const;
+const SPLIT_AT = [0, 0.35, 0.365, 0.38, 0, 0];
+/** Each layer lifts off and fades in a short beat. The RPE stays. */
+const OFF_AT = [WASH[1], 0.58, 0.65, 0.72, 9, WASH[1]];
+const OFF_LENGTH = 0.06;
+const OFF_LIFT = 0.22;
 
-const SCAN_SPEED = 0.52;
-const SCAN_Z_AMPLITUDE = 1.24; // Strictly inside [-HALF_DEPTH + 0.13, +HALF_DEPTH - 0.13]
-
-const RIG_HALF_X = RETINA_DIMS.HALF_WIDTH + 0.10;
-const RIG_HALF_Z = RETINA_DIMS.HALF_DEPTH + 0.10;
-const RIG_Y_MIN = -0.78;
-const RIG_Y_MAX = 1.12;
-const AXIS_BASE_OPACITY = 0.48;
-const APEX_STEM_COUNT = 8;
-
-const MOTE_COUNT = 160;
-
-function deterministicRand(seed: number): number {
-  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-  return s - Math.floor(s);
+interface Frame {
+  t: number;
+  yaw: number;
+  pitch: number;
+  scale: number;
+  x: number;
+  y: number;
 }
 
-/**
- * Machined corner L-bracket for the 3D clinical coordinate frame (8 instanced corners).
- */
-function createCornerBracketGeometry(): THREE.ExtrudeGeometry {
-  const arm = 0.22;
-  const thick = 0.016;
-  const chamfer = 0.018;
+/** Staging keys. The film camera is not touched, so the module moves the object instead. */
+const DESKTOP: readonly Frame[] = [
+  { t: 0, yaw: 0.84, pitch: 0.18, scale: 0.84, x: 0.92, y: 0.4 },
+  { t: 0.16, yaw: 0.72, pitch: 0.24, scale: 0.84, x: 0.92, y: 0.4 },
+  { t: 0.26, yaw: 0.55, pitch: 0.31, scale: 0.84, x: 0.92, y: 0.42 },
+  { t: 0.36, yaw: 0.5, pitch: 0.32, scale: 0.82, x: 0.86, y: 0.34 },
+  { t: 0.48, yaw: 0.48, pitch: 0.31, scale: 0.82, x: 0.74, y: 0.06 },
+  { t: 0.6, yaw: 0.48, pitch: 0.32, scale: 0.82, x: 0.72, y: 0.08 },
+  { t: 0.74, yaw: 0.48, pitch: 0.35, scale: 0.88, x: 0.66, y: 0.36 },
+  { t: 0.88, yaw: 0.5, pitch: 0.36, scale: 1.0, x: 0.6, y: 0.56 },
+  { t: 1, yaw: 0.52, pitch: 0.36, scale: 1.06, x: 0.62, y: 0.64 },
+];
+const MOBILE: readonly Frame[] = [
+  { t: 0, yaw: 0.84, pitch: 0.18, scale: 0.5, x: 0, y: 0.76 },
+  { t: 0.16, yaw: 0.72, pitch: 0.24, scale: 0.5, x: 0, y: 0.76 },
+  { t: 0.26, yaw: 0.55, pitch: 0.31, scale: 0.5, x: 0, y: 0.8 },
+  { t: 0.36, yaw: 0.5, pitch: 0.33, scale: 0.47, x: -0.08, y: 0.76 },
+  { t: 0.48, yaw: 0.48, pitch: 0.33, scale: 0.4, x: -0.35, y: 0.52 },
+  { t: 0.6, yaw: 0.48, pitch: 0.35, scale: 0.4, x: -0.35, y: 0.54 },
+  { t: 0.74, yaw: 0.48, pitch: 0.38, scale: 0.45, x: -0.32, y: 0.7 },
+  { t: 0.88, yaw: 0.5, pitch: 0.4, scale: 0.53, x: 0, y: 0.78 },
+  { t: 1, yaw: 0.52, pitch: 0.4, scale: 0.55, x: 0, y: 0.8 },
+];
 
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(arm, 0);
-  shape.lineTo(arm, -thick);
-  shape.lineTo(thick, -thick);
-  shape.lineTo(thick, -arm);
-  shape.lineTo(0, -arm);
-  shape.lineTo(0, -chamfer);
-  shape.closePath();
+const FRAME_KEYS = ['yaw', 'pitch', 'scale', 'x', 'y'] as const;
 
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.016,
-    bevelEnabled: true,
-    bevelThickness: 0.0025,
-    bevelSize: 0.0025,
-    bevelSegments: 2,
-  });
-  geometry.translate(0, 0, -0.008);
-  return geometry;
+/** Catmull-Rom through the keys: no stop at every key, exact at each one. */
+function sampleFrames(frames: readonly Frame[], t: number, out: Frame): void {
+  let i = 0;
+  while (i < frames.length - 2 && t > frames[i + 1].t) i++;
+  const a = frames[i];
+  const b = frames[i + 1];
+  const before = frames[Math.max(0, i - 1)];
+  const after = frames[Math.min(frames.length - 1, i + 2)];
+  const span = b.t - a.t;
+  const u = clamp01((t - a.t) / span);
+  const u2 = u * u;
+  const u3 = u2 * u;
+  for (const key of FRAME_KEYS) {
+    const ma = before === a ? 0 : ((b[key] - before[key]) / (b.t - before.t)) * span;
+    const mb = after === b ? 0 : ((after[key] - a[key]) / (after.t - a.t)) * span;
+    out[key] = a[key] * (2 * u3 - 3 * u2 + 1) + ma * (u3 - 2 * u2 + u) + b[key] * (3 * u2 - 2 * u3) + mb * (u3 - u2);
+  }
 }
 
-/**
- * Full graduated 3D XYZ coordinate axes & caliper ticks framing the curved OCT retina.
- */
-function createCoordinateAxesGeometry(): THREE.BufferGeometry {
-  const hx = RIG_HALF_X;
-  const hz = RIG_HALF_Z;
-  const y0 = RIG_Y_MIN;
-  const y1 = RIG_Y_MAX;
-  const tick = 0.065;
-  const cornerArm = 0.22;
-  const p: number[] = [];
+type Edge = (k: number, x: number, z: number) => number;
 
-  // Bottom rectangle perimeter (X front/back + Z left/right)
-  p.push(-hx, y0, hz, hx, y0, hz);
-  p.push(-hx, y0, -hz, hx, y0, -hz);
-  p.push(-hx, y0, -hz, -hx, y0, hz);
-  p.push(hx, y0, -hz, hx, y0, hz);
+/** Vertical wall strip along grid points, between two height functions. */
+class StripBuilder {
+  readonly position: number[] = [];
+  readonly normal: number[] = [];
+  readonly index: number[] = [];
 
-  // Y elevation axis verticals at back-left (-X,-Z) & front-right (+X,+Z)
-  p.push(-hx, y0, -hz, -hx, y1, -hz);
-  p.push(hx, y0, hz, hx, y1, hz);
-
-  // Graduated X-axis micron ticks every 0.4 units along front (+Z) and back (-Z)
-  for (let x = -2.0; x <= 2.001; x += 0.4) {
-    const t = Math.abs(x) < 0.01 || Math.abs(Math.abs(x) - 2.0) < 0.01 ? tick * 1.45 : tick;
-    p.push(x, y0, hz, x, y0 + t, hz);
-    p.push(x, y0, hz, x, y0, hz + t * 0.65);
-    p.push(x, y0, -hz, x, y0 + t * 0.8, -hz);
-  }
-
-  // Graduated Z-axis depth ticks along left (-X) and right (+X)
-  for (let z = -1.2; z <= 1.201; z += 0.4) {
-    const t = Math.abs(z) < 0.01 ? tick * 1.4 : tick;
-    p.push(-hx, y0, z, -hx, y0 + t, z);
-    p.push(-hx, y0, z, -hx - t * 0.65, y0, z);
-    p.push(hx, y0, z, hx, y0 + t, z);
-  }
-
-  // Graduated Y-axis elevation ticks on both vertical axes
-  for (let y = y0 + 0.3; y <= y1 + 0.001; y += 0.3) {
-    p.push(-hx, y, -hz, -hx + tick, y, -hz);
-    p.push(-hx, y, -hz, -hx, y, -hz + tick);
-    p.push(hx, y, hz, hx - tick, y, hz);
-    p.push(hx, y, hz, hx, y, hz - tick);
-  }
-
-  // Subtle 8-corner caliper wireframes
-  const signs = [-1, 1];
-  for (const sx of signs) {
-    for (const sz of signs) {
-      const cx = sx * hx;
-      const cz = sz * hz;
-      p.push(cx, y1, cz, cx - sx * cornerArm, y1, cz);
-      p.push(cx, y1, cz, cx, y1, cz - sz * cornerArm);
-      p.push(cx, y1, cz, cx, y1 - cornerArm * 0.85, cz);
+  add(axis: 'x' | 'z', fixed: number, sign: number, step: number, low: Edge, high: Edge): void {
+    const n = axis === 'x' ? NX : NZ;
+    let prev = -1;
+    for (let s = 0; s <= n; s += step) {
+      const i = axis === 'x' ? s : fixed;
+      const j = axis === 'x' ? fixed : s;
+      const k = j * ROW + i;
+      const x = (i / NX) * 2 * HX - HX;
+      const z = (j / NZ) * 2 * HZ - HZ;
+      const at = this.position.length / 3;
+      const y0 = low(k, x, z);
+      this.position.push(x, y0, z, x, Math.max(y0, high(k, x, z)), z);
+      for (let q = 0; q < 2; q++) this.normal.push(axis === 'x' ? 0 : sign, 0, axis === 'x' ? sign : 0);
+      if (prev >= 0) {
+        const flip = axis === 'x' ? sign > 0 : sign < 0;
+        if (flip) this.index.push(prev, at, prev + 1, prev + 1, at, at + 1);
+        else this.index.push(prev, prev + 1, at, at, prev + 1, at + 1);
+      }
+      prev = at;
     }
   }
 
+  build(): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3));
+    geometry.setIndex(this.index);
+    return geometry;
+  }
+}
+
+function buildSlab(top: Float32Array, bottom: Float32Array, occlusion: Float32Array, step: number): THREE.BufferGeometry {
+  const cols = NX / step + 1;
+  const rows = NZ / step + 1;
+  const walls = new StripBuilder();
+  const low: Edge = (k) => bottom[k];
+  const high: Edge = (k) => top[k];
+  walls.add('x', NZ, 1, step, low, high);
+  walls.add('x', 0, -1, step, low, high);
+  walls.add('z', 0, -1, step, low, high);
+  walls.add('z', NX, 1, step, low, high);
+
+  const wallCount = walls.position.length / 3;
+  const total = cols * rows + wallCount;
+  const position = new Float32Array(total * 3);
+  const normal = new Float32Array(total * 3);
+  const bake = new Float32Array(total * 3);
+  const index = new Uint32Array((cols - 1) * (rows - 1) * 6 + walls.index.length);
+  const ex = (2 * HX) / NX;
+  const ez = (2 * HZ) / NZ;
+
+  let v = 0;
+  for (let j = 0; j <= NZ; j += step) {
+    for (let i = 0; i <= NX; i += step, v++) {
+      const k = j * ROW + i;
+      const il = Math.max(0, i - step);
+      const ir = Math.min(NX, i + step);
+      const jl = Math.max(0, j - step);
+      const jr = Math.min(NZ, j + step);
+      const gx = (top[j * ROW + ir] - top[j * ROW + il]) / ((ir - il) * ex);
+      const gz = (top[jr * ROW + i] - top[jl * ROW + i]) / ((jr - jl) * ez);
+      const inv = 1 / Math.hypot(gx, 1, gz);
+      position[v * 3] = i * ex - HX;
+      position[v * 3 + 1] = top[k];
+      position[v * 3 + 2] = j * ez - HZ;
+      normal[v * 3] = -gx * inv;
+      normal[v * 3 + 1] = inv;
+      normal[v * 3 + 2] = -gz * inv;
+      bake[v * 3] = occlusion[k];
+      bake[v * 3 + 1] = 1;
+      bake[v * 3 + 2] = 1;
+    }
+  }
+  position.set(walls.position, v * 3);
+  normal.set(walls.normal, v * 3);
+
+  let n = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      index[n++] = a;
+      index[n++] = a + cols;
+      index[n++] = a + 1;
+      index[n++] = a + 1;
+      index[n++] = a + cols;
+      index[n++] = a + cols + 1;
+    }
+  }
+  for (const w of walls.index) index[n++] = w + v;
+
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('aBake', new THREE.BufferAttribute(bake, 3));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
   return geometry;
 }
 
-/**
- * Merged plumb hairline (y in [0,1]) + tiny octagonal target ring at y = 1
- * for the 8 tallest drusen biomarker apex markers.
- */
-function createApexStemMergedGeometry(): THREE.BufferGeometry {
-  const stemRaw = new THREE.CylinderGeometry(0.0055, 0.0055, 1.0, 6, 1);
-  stemRaw.translate(0, 0.5, 0);
-  const stemGeo = stemRaw.index ? stemRaw.toNonIndexed() : stemRaw.clone();
-  stemRaw.dispose();
-
-  const ringRaw = new THREE.TorusGeometry(0.042, 0.0085, 4, 8);
-  ringRaw.rotateX(-Math.PI / 2);
-  ringRaw.translate(0, 1.0, 0);
-  const ringGeo = ringRaw.index ? ringRaw.toNonIndexed() : ringRaw.clone();
-  ringRaw.dispose();
-
-  const merged = mergeGeometries([stemGeo, ringGeo], false);
-  stemGeo.dispose();
-  ringGeo.dispose();
-  if (!merged) {
-    throw new Error('OctVolumeAssembly: failed to merge apex stem geometry');
+function packHeights(maps: readonly Float32Array[]): THREE.DataTexture {
+  const data = new Uint16Array(COUNT * 4);
+  for (let c = 0; c < 4; c++) {
+    const map = maps[c];
+    for (let k = 0; k < COUNT; k++) data[k * 4 + c] = THREE.DataUtils.toHalfFloat(map[k]);
   }
-  return merged;
+  const texture = new THREE.DataTexture(data, NX + 1, NZ + 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
-const MOTE_VERTEX_SHADER = /* glsl */ `
-  ${SIMPLEX_3D_GLSL}
-  ${CURL_NOISE_GLSL}
-  attribute float aSeed;
-  attribute float aScale;
-  attribute float aColorMix;
-
-  uniform float uTime;
-  uniform float uDisperse;
-  uniform float uExitSpread;
-
-  varying float vColorMix;
-  varying float vAlpha;
-
-  void main() {
-    vColorMix = aColorMix;
-
-    vec3 pos = position;
-    float phase = aSeed * 6.2831853;
-    pos.x += sin(uTime * 0.30 + phase) * 0.07;
-    pos.y += cos(uTime * 0.25 + phase * 1.37) * 0.045;
-    pos.z += sin(uTime * 0.22 + phase * 0.81) * 0.07;
-
-    // Gentle radial coalescence on Bridge 1 entry
-    vec3 cloudOffset = vec3(
-      sin(phase * 3.1) * 1.4,
-      cos(phase * 2.3) * 0.95,
-      sin(phase * 4.7) * 1.2
-    );
-    pos += cloudOffset * uDisperse;
-
-    // Subtle outward curl drift on Bridge 2 exit
-    vec3 exitDrift = curlNoise(pos * 0.58 + vec3(uTime * 0.20)) * (0.45 + aSeed * 0.35);
-    float rLen = length(pos);
-    vec3 radialDir = rLen > 0.0001 ? pos / rLen : vec3(0.0, 1.0, 0.0);
-    pos += (radialDir * 0.8 + exitDrift) * uExitSpread;
-
-    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-
-    gl_PointSize = clamp(aScale * (26.0 / max(-mvPosition.z, 1.0)), 1.0, 3.8);
-    vAlpha = 0.62 + 0.38 * sin(uTime * 1.35 + phase * 2.1);
-  }
-`;
-
-const MOTE_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uParticleMap;
-  uniform float uOpacity;
-
-  varying float vColorMix;
-  varying float vAlpha;
-
-  void main() {
-    vec4 tex = texture2D(uParticleMap, gl_PointCoord);
-    float alpha = tex.a * vAlpha * uOpacity * 0.14;
-
-    vec3 iris = vec3(0.60784, 0.52941, 0.96078);       // #9B87F5
-    vec3 violetGlow = vec3(0.76863, 0.70980, 0.99216); // #C4B5FD
-    vec3 pearl = vec3(0.92549, 0.91765, 0.95686);      // #ECEAF4
-
-    vec3 color = mix(iris, violetGlow, smoothstep(0.0, 0.55, vColorMix));
-    color = mix(color, pearl, smoothstep(0.55, 1.0, vColorMix));
-
-    gl_FragColor = vec4(color * tex.rgb, alpha);
-  }
-`;
-
-function createVitreousMotesGeometry(): THREE.BufferGeometry {
-  const positions = new Float32Array(MOTE_COUNT * 3);
-  const seeds = new Float32Array(MOTE_COUNT);
-  const scales = new Float32Array(MOTE_COUNT);
-  const colorMix = new Float32Array(MOTE_COUNT);
-
-  const strata: RetinalStrata = {
-    bottomY: 0,
-    bruchY: 0,
-    rpeY: 0,
-    ezY: 0,
-    onlY: 0,
-    topY: 0,
-    drusenAmp: 0,
+/** Name label: canvas text on a sprite of constant screen size. */
+function createLabel(text: string, color: string): { sprite: THREE.Sprite; draw(): void; dispose(): void } {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 64;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, opacity: 0, fog: false, sizeAttenuation: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.center.set(0, 0.5);
+  sprite.renderOrder = 20;
+  sprite.userData.skipMorphSample = true;
+  const draw = (): void => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 512, 64);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(4, 32);
+    ctx.lineTo(56, 32);
+    ctx.stroke();
+    ctx.font = "500 30px 'JetBrains Mono', ui-monospace, Menlo, monospace";
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#D9D5EC';
+    ctx.fillText(text, 74, 34);
+    texture.needsUpdate = true;
   };
-
-  const clusterCount = DRUSEN_CLUSTERS.length;
-
-  for (let i = 0; i < MOTE_COUNT; i++) {
-    const r0 = deterministicRand(i * 4.13 + 1.7);
-    const r1 = deterministicRand(i * 7.31 + 2.9);
-    const r2 = deterministicRand(i * 11.47 + 5.3);
-    const r3 = deterministicRand(i * 13.89 + 8.1);
-
-    let x: number;
-    let z: number;
-
-    // Gently bias half the ambient vitreous motes above real drusen clusters
-    if (i < MOTE_COUNT * 0.5 && clusterCount > 0) {
-      const cluster = DRUSEN_CLUSTERS[i % clusterCount];
-      x = cluster.x + (r0 - 0.5) * 0.95;
-      z = cluster.z + (r1 - 0.5) * 0.78;
-    } else {
-      x = (r0 - 0.5) * (RETINA_DIMS.WIDTH * 1.12);
-      z = (r1 - 0.5) * (RETINA_DIMS.DEPTH * 1.18);
-    }
-
-    evaluateRetinalStrataInto(x, z, strata);
-    const y = strata.topY + 0.14 + r2 * 1.05;
-
-    const p3 = i * 3;
-    positions[p3] = x;
-    positions[p3 + 1] = y;
-    positions[p3 + 2] = z;
-
-    seeds[i] = r0 * 0.63 + r2 * 0.37;
-    scales[i] = 0.75 + r3 * 1.35;
-    colorMix[i] = r1 * 0.55 + r3 * 0.45;
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
-  geometry.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
-  geometry.setAttribute('aColorMix', new THREE.BufferAttribute(colorMix, 1));
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
+  draw();
+  return {
+    sprite,
+    draw,
+    dispose: () => {
+      texture.dispose();
+      material.dispose();
+    },
+  };
 }
 
-export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly {
+export interface RetinaOptions {
+  /** Off in the lab page: the neighbouring chapters are not there to morph from and to. */
+  morph?: boolean;
+  labels?: boolean;
+}
+
+export interface RetinaAssembly extends SceneAssembly {
+  setLabelsVisible(visible: boolean): void;
+  readonly buildMs: number;
+}
+
+export function createOctVolumeAssembly(_textures?: StudioTextures, options: RetinaOptions = {}): RetinaAssembly {
+  const started = performance.now();
+  const useMorph = options.morph !== false;
+  let labelsOn = options.labels !== false;
+  const lowPower = window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
+
+  const field = buildRetinaField();
+  const s = field.surfaces;
+  const heightsA = packHeights([s[0], s[1], s[2], s[3]]);
+  const heightsB = packHeights([s[4], s[5], s[6], field.drusen]);
+  const noise = new THREE.Data3DTexture(buildNoiseVolume(), NOISE_SIZE, NOISE_SIZE, NOISE_SIZE);
+  noise.wrapS = noise.wrapT = noise.wrapR = THREE.RepeatWrapping;
+  noise.minFilter = THREE.LinearMipmapLinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.generateMipmaps = true;
+  noise.needsUpdate = true;
+
   const group = new THREE.Group();
   group.name = 'OctVolumeAssembly';
-  // Kept visible initially so startup renderer.compile() pre-warms every shader program
-  group.visible = true;
+  const root = new THREE.Group();
+  root.name = 'OctVolumeRoot';
+  group.add(root);
 
-  const volumeRoot = new THREE.Group();
-  volumeRoot.name = 'OctVolumeRoot';
-  group.add(volumeRoot);
-
-  // Shared world-space morph dissolve uniforms locked to TransitionBridgeAssembly
-  const dissolveUniforms = createMorphDissolveUniforms({
-    mode: ENTRY_BRIDGE.modeB, // 2 radial in
-    span: 2.65,
-    noiseScale: 0.95,
-    edgeWidth: 0.04,
-    direction: -1.0,
-  });
-
-  // 1. Opaque segmented RPE hero surface (renderOrder = 1)
-  const rpeTopGeo = createSegmentedRpeTopGeometry(128, 88);
-  const rpeTopMat = createSegmentedRpeMaterial(dissolveUniforms);
-  const rpeTopMesh = new THREE.Mesh(rpeTopGeo, rpeTopMat);
-  rpeTopMesh.name = 'oct_rpe_top_surface';
-  rpeTopMesh.renderOrder = 1;
-  rpeTopMesh.userData.morphSampleWeight = 3.8;
-  volumeRoot.add(rpeTopMesh);
-
-  // 2. Opaque signature bright-purple front & side cross-section thickness lip (renderOrder = 1)
-  const rpeSkirtGeo = createSegmentedRpeSkirtGeometry(128, 88);
-  const rpeLipMat = createSegmentedRpeLipMaterial(dissolveUniforms);
-  const rpeSkirtMesh = new THREE.Mesh(rpeSkirtGeo, rpeLipMat);
-  rpeSkirtMesh.name = 'oct_rpe_thickness_skirt';
-  rpeSkirtMesh.renderOrder = 1;
-  rpeSkirtMesh.userData.morphSampleWeight = 2.4;
-  volumeRoot.add(rpeSkirtMesh);
-
-  // 3. Contoured ResUNet B-scan slices (renderOrder = 2) + curved laser sheet (renderOrder = 5)
-  const internalSlices = createInternalRetinaSlices(textures.octSlice, dissolveUniforms);
-  volumeRoot.add(internalSlices.group);
-
-  // 4. Translucent histological B-scan cutaway walls (renderOrder = 3)
-  const retinaWallsGeo = createRetinaCutawayWallsGeometry(112, 72, 28);
-  const retinaWallMat = createRetinaWallMaterial(dissolveUniforms);
-  const retinaWallsMesh = new THREE.Mesh(retinaWallsGeo, retinaWallMat);
-  retinaWallsMesh.name = 'oct_retina_cutaway_walls';
-  retinaWallsMesh.renderOrder = 3;
-  retinaWallsMesh.userData.morphSampleWeight = 1.8;
-  volumeRoot.add(retinaWallsMesh);
-
-  // 5. Translucent curved concave ILM top surface (renderOrder = 4)
-  const retinaTopGeo = createRetinaTopSurfaceGeometry(112, 72);
-  const retinaTopMat = createRetinaTopMaterial(dissolveUniforms);
-  const retinaTopMesh = new THREE.Mesh(retinaTopGeo, retinaTopMat);
-  retinaTopMesh.name = 'oct_retina_top_ilm';
-  retinaTopMesh.renderOrder = 4;
-  retinaTopMesh.userData.morphSampleWeight = 2.0;
-  volumeRoot.add(retinaTopMesh);
-
-  // 6a. Recessed Coordinate Reference Grid Plane (y = RIG_Y_MIN) with live uScanZ sweep
-  const coordGridGeo = new THREE.PlaneGeometry(RETINA_DIMS.WIDTH + 0.36, RETINA_DIMS.DEPTH + 0.36, 1, 1);
-  const coordGridMat = createCoordGridMaterial(dissolveUniforms);
-  const coordGridMesh = new THREE.Mesh(coordGridGeo, coordGridMat);
-  coordGridMesh.name = 'oct_coordinate_floor_grid';
-  coordGridMesh.rotation.x = -Math.PI / 2;
-  coordGridMesh.position.y = RIG_Y_MIN;
-  coordGridMesh.renderOrder = 0;
-  coordGridMesh.userData.skipMorphSample = true;
-  coordGridMesh.userData.skipSurfaceSample = true;
-  volumeRoot.add(coordGridMesh);
-
-  // 6b. 8 Machined Corner L-Brackets framing the 3D coordinate rig
-  const bracketGeo = createCornerBracketGeometry();
-  const bracketMat = new THREE.MeshStandardMaterial({
-    color: 0x2e2a48,
-    metalness: 0.90,
-    roughness: 0.28,
-    envMapIntensity: 1.5,
-  });
-  applyMorphDissolve(bracketMat, dissolveUniforms);
-  const bracketMesh = new THREE.InstancedMesh(bracketGeo, bracketMat, 8);
-  bracketMesh.name = 'oct_coord_corner_brackets';
-  bracketMesh.renderOrder = 1;
-  bracketMesh.userData.morphSampleWeight = 1.6;
-  {
-    const dummy = new THREE.Object3D();
-    const signs = [-1, 1];
-    let idx = 0;
-    for (const sx of signs) {
-      for (const sy of signs) {
-        for (const sz of signs) {
-          dummy.position.set(sx * RIG_HALF_X, sy < 0 ? RIG_Y_MIN : RIG_Y_MAX, sz * RIG_HALF_Z);
-          dummy.scale.set(-sx, -sy, 1);
-          dummy.rotation.set(0, sz > 0 ? 0 : Math.PI, 0);
-          dummy.updateMatrix();
-          bracketMesh.setMatrixAt(idx++, dummy.matrix);
-        }
-      }
-    }
-    bracketMesh.instanceMatrix.needsUpdate = true;
-  }
-  volumeRoot.add(bracketMesh);
-
-  // 6c. Graduated 3D XYZ Coordinate Axes & Caliper Ticks
-  const axesGeo = createCoordinateAxesGeometry();
-  const axesMat = new THREE.LineBasicMaterial({
-    color: 0x8672eb,
-    opacity: AXIS_BASE_OPACITY,
-    transparent: true,
-    depthWrite: false,
-  });
-  const axesLines = new THREE.LineSegments(axesGeo, axesMat);
-  axesLines.name = 'oct_coordinate_axes';
-  axesLines.renderOrder = 2;
-  axesLines.userData.skipMorphSample = true;
-  axesLines.userData.skipSurfaceSample = true;
-  volumeRoot.add(axesLines);
-
-  // 6d. 8 Prominent Drusen Biomarker Apex Stems (top 8 DRUSEN_CLUSTERS pulsing as uScanZ passes)
-  const apexClusters = [...DRUSEN_CLUSTERS]
-    .sort((a, b) => b.amp - a.amp)
-    .slice(0, APEX_STEM_COUNT);
-  const apexGeo = createApexStemMergedGeometry();
-  const apexMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-  });
-  const apexMesh = new THREE.InstancedMesh(apexGeo, apexMat, apexClusters.length);
-  apexMesh.name = 'oct_drusen_apex_stems';
-  apexMesh.renderOrder = 2;
-  apexMesh.userData.skipMorphSample = true;
-  apexMesh.userData.skipSurfaceSample = true;
-  const apexColorBase = new THREE.Color('#7447DA');
-  const apexColorPulse = new THREE.Color('#ECEAF4');
-  const apexColorScratch = new THREE.Color();
-  const apexStrataScratch: RetinalStrata = {
-    bottomY: 0,
-    bruchY: 0,
-    rpeY: 0,
-    ezY: 0,
-    onlY: 0,
-    topY: 0,
-    drusenAmp: 0,
+  const morph = createMorphDissolveUniforms({ mode: ENTRY_BRIDGE.modeB, span: 2.65, noiseScale: 0.95, edgeWidth: 0.04, direction: -1 });
+  const shared: RetinaUniforms = {
+    uH0: { value: heightsA },
+    uH1: { value: heightsB },
+    uNoise: { value: noise },
+    uLabel: { value: LAYERS.map((l) => new THREE.Color(l.color)) },
+    uScan: { value: HZ },
+    uWash: { value: 0 },
+    uHaze: { value: 1 },
+    uBeam: { value: 1 },
   };
-  {
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < apexClusters.length; i++) {
-      const c = apexClusters[i];
-      evaluateRetinalStrataInto(c.x, c.z, apexStrataScratch);
-      const h = Math.max(0.08, apexStrataScratch.rpeY + 0.09 - apexStrataScratch.bruchY);
-      dummy.position.set(c.x, apexStrataScratch.bruchY, c.z);
-      dummy.scale.set(1, h, 1);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      apexMesh.setMatrixAt(i, dummy.matrix);
-      apexMesh.setColorAt(i, apexColorBase);
-    }
-    apexMesh.instanceMatrix.needsUpdate = true;
-    if (apexMesh.instanceColor) apexMesh.instanceColor.needsUpdate = true;
-  }
-  volumeRoot.add(apexMesh);
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const addMesh = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, order: number, weight: number): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.renderOrder = order;
+    mesh.frustumCulled = false;
+    if (weight > 0) mesh.userData.morphSampleWeight = weight;
+    else mesh.userData.skipMorphSample = true;
+    geometries.push(geometry);
+    materials.push(material);
+    root.add(mesh);
+    return mesh;
+  };
 
-  // 7. Subtle ambient vitreous motes floating above the concave ILM surface
-  const moteGeo = createVitreousMotesGeometry();
-  const moteMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uParticleMap: { value: textures.particle },
-      uTime: { value: 0 },
-      uOpacity: { value: 0 },
-      uDisperse: { value: 0 },
-      uExitSpread: { value: 0 },
-    },
-    vertexShader: MOTE_VERTEX_SHADER,
-    fragmentShader: MOTE_FRAGMENT_SHADER,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+  // Six solid slabs make the grey volume. The outer two are not segmented: they clear away as the colours arrive.
+  const slabs = LAYERS.map((layer, i) => {
+    const step = i === RPE ? (lowPower ? 2 : 1) : lowPower ? 3 : 2;
+    const geometry = buildSlab(s[i], s[i + 1], field.occlusion[i], step);
+    const material = createRetinaMaterial('SLAB', shared, morph, { uIndex: { value: i } });
+    return addMesh(`oct_layer_${layer.name}`, geometry, material, 2 + i, i === RPE ? 3 : 1);
   });
-  const motePoints = new THREE.Points(moteGeo, moteMat);
-  motePoints.name = 'oct_vitreous_motes';
-  motePoints.renderOrder = 6;
-  motePoints.userData.skipMorphSample = true;
-  motePoints.userData.skipSurfaceSample = true;
-  volumeRoot.add(motePoints);
 
-  // Pre-allocated scratch vector for zero-GC world-center morph sync
-  const centerScratch = new THREE.Vector3();
+  // Vitreous and fading signal on the outer faces of the volume.
+  const vitreous = new StripBuilder();
+  const tail = new StripBuilder();
+  const ceiling: Edge = () => SCAN_TOP;
+  const floor: Edge = () => SCAN_BOTTOM;
+  const ilm: Edge = (k) => s[0][k];
+  const base: Edge = (k) => s[6][k];
+  vitreous.add('x', 0, -1, 6, ilm, ceiling);
+  vitreous.add('z', 0, -1, 6, ilm, ceiling);
+  vitreous.add('z', NX, 1, 6, ilm, ceiling);
+  tail.add('z', 0, -1, 6, floor, base);
+  tail.add('z', NX, 1, 6, floor, base);
+  const wallMaterial = createRetinaMaterial('WALL', shared, morph);
+  const hazeBack = addMesh('oct_vitreous', vitreous.build(), wallMaterial, 1, 0);
+  const hazeSide = addMesh('oct_signal_tail', tail.build(), wallMaterial, 9, 0);
 
-  const entrySpan = Math.max(ENTRY_BRIDGE.pEnd - ENTRY_BRIDGE.pStart, 1e-6);
-  const exitSpan = Math.max(EXIT_BRIDGE.pEnd - EXIT_BRIDGE.pStart, 1e-6);
+  // The moving scan plane is itself a live B-scan and closes the volume behind it.
+  const scanGeometry = new THREE.PlaneGeometry(2 * HX, SCAN_TOP - SCAN_BOTTOM);
+  scanGeometry.translate(0, (SCAN_TOP + SCAN_BOTTOM) / 2, 0);
+  const scanMaterial = createRetinaMaterial('SECTION', shared, morph);
+  const scanPlane = addMesh('oct_scan_plane', scanGeometry, scanMaterial, 10, 0);
 
-  function update(progress: number, time: number, pointer: PointerState, isMobile: boolean): void {
-    const isVisible = progress >= VISIBLE_MIN_P && progress <= VISIBLE_MAX_P;
-    group.visible = isVisible;
-    if (!isVisible) {
-      return;
-    }
+  // The sparse input: 25 B-scans standing in space.
+  const sliceCore = new StripBuilder();
+  const sliceHaze = new StripBuilder();
+  for (let n = 0; n < SPARSE; n++) {
+    const j = Math.round((n / (SPARSE - 1)) * NZ);
+    sliceHaze.add('x', j, 1, 4, ilm, ceiling);
+    sliceHaze.add('x', j, 1, 4, floor, base);
+    sliceCore.add('x', j, 1, 4, base, ilm);
+  }
+  const sliceCoreMaterial = createRetinaMaterial('SLICE', shared, morph);
+  sliceCoreMaterial.depthWrite = true;
+  const sliceHazeMaterial = createRetinaMaterial('SLICE', shared, morph);
+  const slices = addMesh('oct_sparse_slices', sliceCore.build(), sliceCoreMaterial, 11, 3);
+  const slicesHaze = addMesh('oct_sparse_haze', sliceHaze.build(), sliceHazeMaterial, 12, 0);
 
-    // Bridge 1 entry (0.345 -> 0.400) & Bridge 2 exit (0.470 -> 0.525) morph choreography
-    const entryMorphT = clamp01((progress - ENTRY_BRIDGE.pStart) / entrySpan);
-    const exitMorphT = clamp01((progress - EXIT_BRIDGE.pStart) / exitSpan);
-
-    let morphAmount: number;
-    if (progress < EXIT_BRIDGE.pStart) {
-      morphAmount = 1.0 - computeDissolveAmounts(entryMorphT).assembleB;
-      dissolveUniforms.uMorphMode.value = ENTRY_BRIDGE.modeB;
-      dissolveUniforms.uMorphDirection.value = -1.0;
-    } else {
-      morphAmount = computeDissolveAmounts(exitMorphT).dissolveA;
-      dissolveUniforms.uMorphMode.value = EXIT_BRIDGE.modeA;
-      dissolveUniforms.uMorphDirection.value = 1.0;
-    }
-    dissolveUniforms.uMorphAmount.value = morphAmount;
-
-    const solidAlive = morphAmount < 0.999;
-
-    // Framing: gentle 3/4 editorial showcase clearing bottom-left copy on desktop & fitting margins on mobile
-    if (isMobile) {
-      group.scale.setScalar(0.48);
-      group.position.set(0, 0.34, 0);
-    } else {
-      group.scale.setScalar(0.84);
-      group.position.set(0.42, 0.24, 0);
-    }
-
-    const tourT = smoothstep(ENTRY_BRIDGE.pEnd - 0.01, EXIT_BRIDGE.pStart + 0.01, progress);
-    const parallaxDamp = computeMorphParallaxDamping(progress);
-    const baseRotX = isMobile ? 0.22 : 0.12;
-    const baseRotY = isMobile
-      ? THREE.MathUtils.lerp(-0.18, 0.18, tourT)
-      : THREE.MathUtils.lerp(-0.22, 0.24, tourT);
-
-    volumeRoot.rotation.set(
-      baseRotX - pointer.smoothY * 0.10 * parallaxDamp,
-      baseRotY + pointer.smoothX * 0.16 * parallaxDamp,
-      0,
-    );
-
-    // Sync world-space morph center to actual world transform during active morphs
-    if (morphAmount > 0.0005 && morphAmount < 0.9995) {
-      group.updateWorldMatrix(true, false);
-      group.getWorldPosition(centerScratch);
-      dissolveUniforms.uMorphCenter.value.copy(centerScratch);
-    } else {
-      dissolveUniforms.uMorphCenter.value.copy(group.position);
-    }
-
-    // Reconstruct (0.378 -> 0.418) & X-Ray Macula Reveal (0.416 -> 0.452)
-    const reconstructT = smoothstep(RECONSTRUCT_START_P, RECONSTRUCT_END_P, progress);
-    const shellOpacity = smoothstep(SHELL_OPACITY_START_P, SHELL_OPACITY_END_P, progress);
-    const rpeReveal = smoothstep(RPE_REVEAL_START_P, RPE_REVEAL_END_P, progress);
-    const highlightBoost = 0.85 + 0.45 * rpeReveal;
-
-    // Live B-scan sweeping laser Z coordinate
-    const scanZ = Math.sin(time * SCAN_SPEED) * SCAN_Z_AMPLITUDE;
-
-    // CPU visibility gating (fracture cliff handles entry/exit dissolve cleanly)
-    rpeTopMesh.visible = solidAlive;
-    rpeSkirtMesh.visible = solidAlive;
-    internalSlices.group.visible = solidAlive;
-    const shellVisible = solidAlive && shellOpacity > 0.002;
-    retinaWallsMesh.visible = shellVisible;
-    retinaTopMesh.visible = shellVisible;
-    coordGridMesh.visible = solidAlive;
-    bracketMesh.visible = solidAlive;
-    axesLines.visible = solidAlive;
-    apexMesh.visible = solidAlive;
-
-    // Update shader uniforms across all four retinal surfaces
-    rpeTopMat.uniforms.uTime.value = time;
-    rpeTopMat.uniforms.uScanZ.value = scanZ;
-    rpeTopMat.uniforms.uHighlightBoost.value = highlightBoost;
-
-    rpeLipMat.uniforms.uTime.value = time;
-    rpeLipMat.uniforms.uScanZ.value = scanZ;
-    rpeLipMat.uniforms.uHighlightBoost.value = highlightBoost;
-
-    retinaWallMat.uniforms.uTime.value = time;
-    retinaWallMat.uniforms.uScanZ.value = scanZ;
-    retinaWallMat.uniforms.uRpeReveal.value = rpeReveal;
-    retinaWallMat.uniforms.uOpacity.value = shellOpacity;
-
-    retinaTopMat.uniforms.uTime.value = time;
-    retinaTopMat.uniforms.uScanZ.value = scanZ;
-    retinaTopMat.uniforms.uRpeReveal.value = rpeReveal;
-    retinaTopMat.uniforms.uOpacity.value = shellOpacity;
-
-    // Update contoured internal ResUNet B-scan slices + curved sweeping laser sheet + moving cursors
-    internalSlices.update(reconstructT, rpeReveal, scanZ, time, isMobile);
-
-    if (coordGridMesh.visible) {
-      coordGridMat.uniforms.uTime.value = time;
-      coordGridMat.uniforms.uScanZ.value = scanZ;
-      coordGridMat.uniforms.uOpacity.value = (1.0 - morphAmount * 0.85) * 0.92;
-    }
-
-    if (axesLines.visible) {
-      axesMat.opacity = (1.0 - morphAmount) * AXIS_BASE_OPACITY;
-    }
-
-    if (apexMesh.visible) {
-      apexMat.opacity = (1.0 - morphAmount) * (0.45 + 0.40 * rpeReveal);
-      for (let i = 0; i < apexClusters.length; i++) {
-        const dz = Math.abs(apexClusters[i].z - scanZ);
-        const pulse = Math.max(0, 1.0 - dz / 0.28);
-        apexColorScratch.copy(apexColorBase).lerp(apexColorPulse, pulse * pulse);
-        apexMesh.setColorAt(i, apexColorScratch);
-      }
-      if (apexMesh.instanceColor) apexMesh.instanceColor.needsUpdate = true;
-    }
-
-    // Whisper-soft vitreous motes tracking visibility & bridge windows
-    const moteOpacity =
-      (1.0 - morphAmount * 0.85) *
-      smoothstep(VISIBLE_MIN_P, ENTRY_BRIDGE.pStart + 0.03, progress) *
-      (1.0 - smoothstep(EXIT_BRIDGE.pEnd - 0.025, VISIBLE_MAX_P, progress));
-    motePoints.visible = moteOpacity > 0.003;
-    if (motePoints.visible) {
-      moteMat.uniforms.uTime.value = time;
-      moteMat.uniforms.uOpacity.value = moteOpacity;
-      moteMat.uniforms.uDisperse.value = 1.0 - entryMorphT;
-      moteMat.uniforms.uExitSpread.value = exitMorphT;
-    }
+  const labels = LAYERS.map((layer) => createLabel(layer.name, layer.color));
+  for (const label of labels) group.add(label.sprite);
+  let disposed = false;
+  if (document.fonts) {
+    void document.fonts.load("500 30px 'JetBrains Mono'").then(() => {
+      if (!disposed) for (const label of labels) label.draw();
+    });
   }
 
-  function dispose(): void {
-    internalSlices.dispose();
+  const pose: Frame = { t: 0, yaw: 0, pitch: 0, scale: 1, x: 0, y: 0 };
+  const anchor = new THREE.Vector3();
+  const buildMs = performance.now() - started;
 
-    rpeTopGeo.dispose();
-    rpeTopMat.dispose();
-    rpeSkirtGeo.dispose();
-    rpeLipMat.dispose();
+  function update(progress: number, _time: number, pointer: PointerState, isMobile: boolean): void {
+    group.visible = progress >= VISIBLE_MIN_P && progress <= VISIBLE_MAX_P;
+    if (!group.visible) return;
 
-    retinaWallsGeo.dispose();
-    retinaWallMat.dispose();
-    retinaTopGeo.dispose();
-    retinaTopMat.dispose();
+    let dissolve = 0;
+    if (useMorph) {
+      if (progress < EXIT_BRIDGE.pStart) {
+        const e = clamp01((progress - ENTRY_BRIDGE.pStart) / (ENTRY_BRIDGE.pEnd - ENTRY_BRIDGE.pStart));
+        dissolve = 1 - computeDissolveAmounts(e).assembleB;
+        morph.uMorphMode.value = ENTRY_BRIDGE.modeB;
+      } else {
+        const e = clamp01((progress - EXIT_BRIDGE.pStart) / (EXIT_BRIDGE.pEnd - EXIT_BRIDGE.pStart));
+        dissolve = computeDissolveAmounts(e).dissolveA;
+        morph.uMorphMode.value = EXIT_BRIDGE.modeA;
+      }
+    }
+    morph.uMorphAmount.value = dissolve;
+    const alive = dissolve < 0.999;
 
-    coordGridGeo.dispose();
-    coordGridMat.dispose();
-    bracketGeo.dispose();
-    bracketMat.dispose();
-    axesGeo.dispose();
-    axesMat.dispose();
-    apexGeo.dispose();
-    apexMat.dispose();
+    const t = clamp01((progress - STORY_START_P) / (STORY_END_P - STORY_START_P));
+    const scanLinear = clamp01((t - SCAN[0]) / (SCAN[1] - SCAN[0]));
+    const scanT = smoothstep(0, 1, scanLinear) * 0.4 + scanLinear * 0.6;
+    const scanning = scanT > 0;
+    const complete = scanT >= 1;
+    const scan = -HZ + 2 * HZ * scanT;
+    shared.uScan.value = complete ? HZ + 0.0008 : scan;
+    shared.uBeam.value = smoothstep(SCAN[0] - 0.03, SCAN[0], t) * (1 - smoothstep(SCAN[1] - 0.005, SCAN[1] + 0.02, t));
+    const washT = clamp01((t - WASH[0]) / (WASH[1] - WASH[0]));
+    shared.uWash.value = smoothstep(0, 1, washT) * 0.75 + washT * 0.25;
+    shared.uHaze.value = 1 - smoothstep(WASH[0] + 0.01, WASH[1], t);
 
-    moteGeo.dispose();
-    moteMat.dispose();
+    sampleFrames(isMobile ? MOBILE : DESKTOP, t, pose);
+    if (!isMobile) {
+      // Room for the labels on squarer windows.
+      const narrow = clamp01((1.6 - window.innerWidth / window.innerHeight) / 0.27);
+      pose.scale *= 1 - 0.24 * narrow;
+      pose.x -= 0.16 * narrow;
+      pose.y += 0.16 * narrow;
+    }
+    const damp = computeMorphParallaxDamping(progress);
+    group.scale.setScalar(pose.scale);
+    group.position.set(pose.x, pose.y, 0);
+    root.rotation.set(pose.pitch - pointer.smoothY * 0.07 * damp, pose.yaw + pointer.smoothX * 0.12 * damp, 0);
+    morph.uMorphCenter.value.copy(group.position);
+
+    for (let i = 0; i < slabs.length; i++) {
+      const segmented = i >= 1 && i <= RPE;
+      const split = i === RPE || !segmented ? 0 : smoothstep(SPLIT_AT[i], SPLIT_AT[i] + 0.12, t);
+      const off = segmented ? clamp01((t - OFF_AT[i]) / OFF_LENGTH) : 0;
+      const material = slabs[i].material as THREE.ShaderMaterial;
+      slabs[i].visible = alive && scanning && (segmented ? off < 1 : t < OFF_AT[i]);
+      slabs[i].position.y = LIFT[i] * split + OFF_LIFT * off * off;
+      // A fading layer is drawn last, over the layers it uncovers.
+      slabs[i].renderOrder = off > 0 ? 15 : 2 + i;
+      material.depthWrite = off === 0;
+      material.uniforms.uFade.value = 1 - smoothstep(0, 1, off);
+
+      const named = labelsOn && alive && segmented;
+      const alpha = named ? smoothstep(0.45, 0.49, t) * (i === RPE ? 1 - smoothstep(0.84, 0.88, t) : 1 - smoothstep(0, 0.5, off)) : 0;
+      const { sprite } = labels[i];
+      sprite.visible = alpha > 0.01;
+      if (sprite.visible) {
+        const corner = COUNT - 1;
+        anchor.set(HX, (s[i][corner] + s[i + 1][corner]) * 0.5 + slabs[i].position.y, HZ);
+        anchor.applyEuler(root.rotation);
+        sprite.position.copy(anchor);
+        sprite.material.opacity = alpha * 0.9;
+        const width = isMobile ? 0.19 : 0.2;
+        sprite.scale.set(width / pose.scale, width / 8 / pose.scale, 1);
+      }
+    }
+
+    const haze = alive && shared.uHaze.value > 0.005;
+    hazeBack.visible = haze && scanning;
+    hazeSide.visible = haze && scanning;
+    scanPlane.visible = haze && scanning;
+    scanMaterial.uniforms.uCore.value = t < WASH[0] ? 1 : 0; // the slab fronts behind it are identical by then
+    slices.visible = alive && !complete;
+    slicesHaze.visible = alive && !complete;
   }
 
   return {
     group,
     update,
-    dispose,
+    buildMs,
+    setLabelsVisible(visible) {
+      labelsOn = visible;
+    },
+    dispose() {
+      disposed = true;
+      for (const g of geometries) g.dispose();
+      for (const m of new Set(materials)) m.dispose();
+      for (const label of labels) label.dispose();
+      heightsA.dispose();
+      heightsB.dispose();
+      noise.dispose();
+    },
   };
 }
