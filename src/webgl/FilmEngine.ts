@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -34,7 +35,8 @@ import type {
 } from './types';
 
 const QUALITY_WINDOW_FRAMES = 45;
-const QUALITY_THRESHOLD_MS = 30;
+/** Above a steady 33 ms, so a 30 fps cap (low-power mode) never counts as a slow device. */
+const QUALITY_THRESHOLD_MS = 38;
 const BLEND_HALF_WINDOW = 0.032;
 const SPRING_OMEGA = 22.0;
 
@@ -331,6 +333,8 @@ export class FilmEngine {
       powerPreference: 'high-performance',
       alpha: false,
     });
+    // Error checks force each shader to finish compiling on the main thread.
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -421,7 +425,7 @@ export class FilmEngine {
       const rtType = hasFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType;
       const rtSamples =
         renderer.capabilities.isWebGL2 && !this.isMobile && hasFloatRT
-          ? Math.min(4, maxSamples)
+          ? Math.min(initialPixelRatio >= 1.5 ? 2 : 4, maxSamples)
           : 0;
       const renderTarget = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
         type: rtType,
@@ -475,7 +479,8 @@ export class FilmEngine {
     this.resize();
     bridge.captureKeyframes(this.sceneAssemblies, this.isMobile);
     this.capturedIsMobile = this.isMobile;
-    this.prewarmTexturesAndShaders(renderer);
+    await this.prewarmTexturesAndShaders(renderer);
+    if (this.disposed) return;
 
     this.updateCamera(this.progress, this.isMobile);
     this.studioRig.updateAtmosphere(this.scene, this.progress, this.elapsedTime);
@@ -723,7 +728,7 @@ export class FilmEngine {
   }
 
   private computeTargetDpr(): number {
-    if (this.qualityTier >= 2) {
+    if (this.qualityTier >= 1) {
       return 1;
     }
     const coarse =
@@ -734,7 +739,7 @@ export class FilmEngine {
     return Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2);
   }
 
-  private prewarmTexturesAndShaders(renderer: THREE.WebGLRenderer): void {
+  private async prewarmTexturesAndShaders(renderer: THREE.WebGLRenderer): Promise<void> {
     if (this.textures) {
       renderer.initTexture(this.textures.brushedNormal);
       renderer.initTexture(this.textures.brushedRoughness);
@@ -754,18 +759,38 @@ export class FilmEngine {
       node.visible = true;
     });
 
-    if (this.transitionPostPass) {
-      this.transitionPostPass.enabled = true;
-    }
-
     try {
       this.updateCamera(this.progress, this.isMobile);
       this.studioRig?.updateAtmosphere(this.scene, this.progress, 0);
-      renderer.compile(this.scene, this.camera);
-      if (this.composer) {
-        this.composer.render();
-      } else {
-        renderer.render(this.scene, this.camera);
+      for (const { group } of this.assemblies) group.visible = false;
+
+      // One object per step: compile off the main thread for the target it is really drawn into,
+      // then draw it once so its buffers are uploaded before the visitor scrolls to it.
+      for (let i = 0; i < this.assemblies.length; i++) {
+        const { group } = this.assemblies[i];
+        group.visible = true;
+        renderer.setRenderTarget(this.composer?.readBuffer ?? null);
+        const ready = renderer.compileAsync(group, this.camera, this.scene);
+        renderer.setRenderTarget(null);
+        await ready;
+        await yieldToPaint();
+        if (this.disposed) return;
+
+        if (this.transitionPostPass) {
+          this.transitionPostPass.enabled = i === this.assemblies.length - 1;
+        }
+        if (this.composer) {
+          this.composer.render();
+        } else {
+          renderer.render(this.scene, this.camera);
+        }
+        group.visible = false;
+        this.callbacks.onLoadProgress?.(
+          85 + Math.round((14 * (i + 1)) / this.assemblies.length),
+          'Preparing scenes',
+        );
+        await yieldToPaint();
+        if (this.disposed) return;
       }
     } finally {
       if (this.transitionPostPass) {
@@ -774,8 +799,10 @@ export class FilmEngine {
       for (let i = 0; i < savedVisibility.length; i++) {
         savedVisibility[i].node.visible = savedVisibility[i].visible;
       }
-      for (let i = 0; i < this.assemblies.length; i++) {
-        this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
+      if (!this.disposed) {
+        for (let i = 0; i < this.assemblies.length; i++) {
+          this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
+        }
       }
     }
   }
@@ -836,20 +863,8 @@ export class FilmEngine {
 
     if (this.frameRingCount >= QUALITY_WINDOW_FRAMES && avgMs > QUALITY_THRESHOLD_MS) {
       if (this.qualityTier === 0) {
-        // Tier 1: disable UnrealBloomPass & TransitionPostPass before touching DPR
+        // Tier 1: fewer pixels. The picture gets softer but keeps its colours.
         this.qualityTier = 1;
-        this.bloomEnabled = false;
-        if (this.bloomPass) {
-          this.bloomPass.enabled = false;
-        }
-        if (this.transitionPostPass) {
-          this.transitionPostPass.enabled = false;
-        }
-        this.bridgeAssembly?.setQualityTier(this.qualityTier);
-        this.resetQualityWindow();
-      } else if (this.qualityTier === 1) {
-        // Tier 2: drop DPR to 1 and resize both renderer and composer
-        this.qualityTier = 2;
         this.currentDpr = 1;
         const w =
           this.viewportWidth || Math.max(1, this.canvas.clientWidth || window.innerWidth);
@@ -862,6 +877,17 @@ export class FilmEngine {
         if (this.composer) {
           this.composer.setPixelRatio(1);
           this.composer.setSize(w, h);
+        }
+        this.resetQualityWindow();
+      } else if (this.qualityTier === 1) {
+        // Tier 2: no bloom or transition blur, fewer fragments
+        this.qualityTier = 2;
+        this.bloomEnabled = false;
+        if (this.bloomPass) {
+          this.bloomPass.enabled = false;
+        }
+        if (this.transitionPostPass) {
+          this.transitionPostPass.enabled = false;
         }
         this.bridgeAssembly?.setQualityTier(this.qualityTier);
         this.resetQualityWindow();
@@ -918,7 +944,7 @@ export class FilmEngine {
     }
 
     if (this.transitionPostPass) {
-      const postActive = energy > 0.002 && !this.paused && this.qualityTier === 0;
+      const postActive = energy > 0.002 && !this.paused && this.bloomEnabled;
       this.transitionPostPass.enabled = postActive;
       if (postActive) {
         this.transitionPostPass.uniforms.uEnergy.value = energy;
@@ -951,7 +977,8 @@ export class FilmEngine {
       return;
     }
 
-    if (this.bloomEnabled && this.composer) {
+    // Always through the composer: drawing straight to the screen would shift the colours.
+    if (this.composer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);

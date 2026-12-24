@@ -234,7 +234,7 @@ function buildPodClaspGeometry(): THREE.BufferGeometry {
  * Build the recessed optical prism lens sitting inside the pod's inward concave cradle (-Z).
  */
 function buildPodCoreGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.OctahedronGeometry(0.135, 0).toNonIndexed();
+  const geo = new THREE.OctahedronGeometry(0.135, 0);
   geo.scale(0.88, 1.48, 0.72);
   geo.translate(0, 0, -0.095);
   geo.computeVertexNormals();
@@ -629,7 +629,7 @@ export function createOnlyChudsCoreAssembly(
   // ---------------------------------------------------------------------------
   // 1. Faceted Crystal Consensus Octahedron (Draw Call 1)
   // ---------------------------------------------------------------------------
-  const crystalGeo = trackGeo(new THREE.OctahedronGeometry(0.70, 0).toNonIndexed());
+  const crystalGeo = trackGeo(new THREE.OctahedronGeometry(0.70, 0));
   crystalGeo.computeVertexNormals();
 
   const crystalMat = trackMat(
@@ -682,7 +682,7 @@ export function createOnlyChudsCoreAssembly(
   // ---------------------------------------------------------------------------
   // 3. Inner Luminous Decision Seed (Draw Call 3)
   // ---------------------------------------------------------------------------
-  const seedGeo = trackGeo(new THREE.IcosahedronGeometry(0.24, 0).toNonIndexed());
+  const seedGeo = trackGeo(new THREE.IcosahedronGeometry(0.24, 0));
   seedGeo.computeVertexNormals();
   const seedMat = trackMat(
     applyMorphDissolve(
@@ -944,7 +944,7 @@ void main() {
   // ---------------------------------------------------------------------------
   // 10. 18x Micro-Prism Agent Satellites (Draw Call 10)
   // ---------------------------------------------------------------------------
-  const satGeo = trackGeo(new THREE.OctahedronGeometry(0.055, 0).toNonIndexed());
+  const satGeo = trackGeo(new THREE.OctahedronGeometry(0.055, 0));
   satGeo.scale(0.65, 1.85, 0.65);
   // Rotate so elongated axis leads forward along local +Z velocity direction
   satGeo.rotateX(Math.PI * 0.5);
@@ -1103,7 +1103,7 @@ void main() {
 
   // Initial framing defaults (updated every frame by update())
   root.scale.setScalar(0.88);
-  root.position.set(0.75, 0.08, 0);
+  root.position.set(1.02, 0.08, 0);
 
   // ---------------------------------------------------------------------------
   // Helper to sync morph uniforms onto both dissolve uniform blocks

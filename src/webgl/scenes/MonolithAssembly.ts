@@ -415,8 +415,7 @@ function createShellGeometry(side: 1 | -1): {
     }
   }
 
-  let sculpted: THREE.BufferGeometry = extruded.toNonIndexed();
-  extruded.dispose();
+  let sculpted: THREE.BufferGeometry = extruded;
 
   // Slice straight architectural seams for the vertical dihedral ridge and 3 kerf channels
   sculpted = sliceNonIndexedByPlane(sculpted, 0, side * RIDGE_X);
@@ -531,8 +530,7 @@ function createHexCoreGeometry(): THREE.BufferGeometry {
   rawHex.rotateX(Math.PI / 2);
 
   // Non-indexed flat facet normals so every crystal plane flashes crisp softbox reflections
-  const flatHex = rawHex.toNonIndexed();
-  rawHex.dispose();
+  const flatHex = rawHex;
   flatHex.computeVertexNormals();
   flatHex.computeBoundingSphere();
   return flatHex;
