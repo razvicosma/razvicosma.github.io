@@ -2034,3 +2034,23 @@ html.no-webgl #film-fallback {
     display: none;
   }
 }
+
+/* Squarer windows: keep the text off the monolith and the obelisk bases. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .pillar-callout {
+    max-width: 17vw;
+  }
+
+  .pillar-callout .pillar-title {
+    font-size: 1.125rem;
+  }
+
+  .pillar-callout--left ~ .pillar-callout--left,
+  .pillar-callout--right ~ .pillar-callout--right {
+    top: 15.5rem;
+  }
+
+  .scene-overlay--horizon .scene-eyebrow {
+    display: none;
+  }
+}

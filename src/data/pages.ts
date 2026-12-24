@@ -24,7 +24,7 @@ export interface ProjectPage {
 
 export const SITE_CREATED = '2026-07-03T01:46:09+03:00';
 /** Bump by hand when page content really changes: feeds sitemap lastmod and dateModified. */
-export const CONTENT_UPDATED = '2026-12-24T12:00:00+01:00';
+export const CONTENT_UPDATED = '2026-12-24T03:03:34+02:00';
 
 export const BIO =
   'Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.';
@@ -69,7 +69,7 @@ export const PAPER = {
     },
     {
       q: 'Is the code available?',
-      a: 'Yes. The Python code for the related bachelor thesis project, including the desktop viewer, is on GitHub. The trained weights of both models are on Hugging Face, with a demo that runs in the browser. The training scans are not published as a dataset.',
+      a: 'Yes. The Python code for the related bachelor thesis project, including the desktop viewer, is on GitHub. The trained weights of both models are on Hugging Face, with a demo that opens in the browser and runs on Hugging Face’s servers. The training scans are not published as a dataset.',
     },
   ] satisfies QA[],
 };
@@ -104,7 +104,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'Reconstruction: during training, 6 to 20 image columns are hidden between each pair of visible ones, and the ResUNet learns to restore them. The loss is 30% L1 (pixel difference) and 70% NVIDIA FLIP (visible difference). The output is a 512-slice volume.',
       'Segmentation: a DINOv3 ViT-S/16 backbone with a convolutional decoder separates six classes of retinal layers and background.',
       'Viewer: a PySide6 desktop app built on napari stacks dated scans into a 4D volume. It runs on CUDA, Apple MPS or CPU.',
-      'Weights and demo: the PyTorch weights of both models are published on Hugging Face. A demo there runs the reconstruction and segmentation in the browser. It may need a minute to wake up.',
+      'Weights and demo: the PyTorch weights of both models are published on Hugging Face. A demo there runs the reconstruction and segmentation on Hugging Face’s servers, and you use it from the browser. It may need a minute to wake up.',
     ],
     languages: ['Python'],
     faq: [
@@ -118,7 +118,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       },
       {
         q: 'Can I try it without installing anything?',
-        a: 'Yes. The OCT-3D demo on Hugging Face runs in the browser and may need a minute to wake up. The weights of both models are also published there. The training scans are not published as a dataset.',
+        a: 'Yes. The OCT-3D demo opens in the browser, runs on Hugging Face’s servers and may need a minute to wake up. The weights of both models are also published there. The training scans are not published as a dataset.',
       },
     ],
   },
@@ -133,11 +133,11 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'Aluminium Trading Bot is a Python system that trades a synthetic aluminium market from hourly prices and news headlines. Built by OnlyChuds, it took 1st place in Trading at HRT × muniQuant in December 2026. The live bot’s own return is not published. A related variant, P2, returned 9.14% a year in backtests (Sharpe ratio 1.19), against 2.30% for buy-and-hold.',
     details: [
       'Data: 68,904 hourly bars over 5,742 trading days (29 November 2004 to 1 December 2026) and 45,937 synthetic headlines.',
-      'Rules: bet on a fall (go short) after sharp price drops, trade Fridays based on production news, bet on a rise (go long) for 72 bars after positive macro news, and go short after 48 bars without positive demand news.',
-      'P2, the source of the figures here, differs from the live bot in two ways. It leaves out the short after missing demand news, and its Friday short uses 70% of capital instead of 100%.',
-      'P2 was also run separately on each half of the data. It returned 12.75% a year in the first half and 12.64% a year in the second, out-of-sample half.',
+      'Rules: bet on a fall (go short) after sharp price drops, trade Fridays based on production news, bet on a rise (go long) for 72 bars after positive macro news, and go short at half size after 48 bars without positive demand news.',
+      'P2, the source of the figures here, differs from the live bot in three ways. It reacts only to falls over 8 bars, while the live bot also checks 6 bars. It leaves out the short after missing demand news, and its Friday short uses 70% of capital instead of 100%.',
+      'P2 was also run separately on each half of the data. It returned 12.75% a year in the first half and 12.64% a year in the second, out-of-sample half. These are higher than the full-period 9.14% because each half restarts at $1 million while positions are capped at 20 lots, so growth slows as capital rises.',
       'Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest and 12.3% in the out-of-sample half, against 40.8% for buy-and-hold. Each period is a separate run starting from $1 million, so the two figures are not directly comparable.',
-      'Live round: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
+      'Qualifier round, which this repository was written for: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
     ],
     languages: ['Python'],
     faq: [
@@ -236,6 +236,9 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'A Traefik gateway routes requests and checks JWTs for the user and device services. The frontend is written in React.',
       'A load balancer hashes device IDs to spread readings across three monitoring instances.',
       'Phi-3 runs locally through Ollama. The services run with Docker Compose.',
+      'Login, users, devices and monitoring each have their own PostgreSQL database. User changes reach the device service through RabbitMQ.',
+      'Three simulators generate the energy readings. No physical meters are involved.',
+      'A GitLab pipeline builds the Docker images, stores them in AWS ECR and deploys them to an EC2 server over SSH.',
     ],
     languages: ['Python', 'JavaScript'],
     faq: [],
@@ -273,6 +276,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
     details: [
       'Built with Java 17, Spring Boot 3.4 and Vaadin 24. Start it with mvn spring-boot:run.',
       'The repository also has a custom point quadtree, a structure for finding points near a location. It is a standalone module, and the matcher does not use it.',
+      'There are three screens: login, profile and a map for choosing where a ride starts and ends.',
+      'Accounts are saved to a file on the server with Java serialization, so the app needs no database. The map needs your own Google Maps API key.',
     ],
     languages: ['Java'],
     faq: [],
@@ -306,11 +311,13 @@ export const PROJECT_PAGES: ProjectPage[] = [
     description:
       'A real-time 3D racing scene in C++ and OpenGL with Phong lighting, shadow mapping, 20,000 raindrops, fog, lightning and adjustable day and night lighting.',
     answer:
-      'Tropical GrandPrix is a real-time 3D racing scene written in C++ with OpenGL and GLSL. It renders a Blender-modelled track with shadows, fog, rain, lightning and adjustable day and night lighting, which the viewer explores with a free camera.',
+      'Tropical GrandPrix is a real-time 3D racing scene written in C++ with OpenGL and GLSL. It renders a track scene assembled in Blender with shadows, fog, rain, lightning and adjustable day and night lighting, which the viewer explores with a free camera.',
     details: [
       'Shadows use a 2048 × 2048 shadow map.',
       'Rain is made of 20,000 drops, combined with exponential fog and lightning flashes.',
-      'The camera can be moved freely or follow animated paths.',
+      'The camera can be moved freely with the keyboard, or follow animated paths around the island and over the whole scene.',
+      'The scene can be switched to wireframe or points, which shows how the models are built.',
+      'Separate GLSL shaders handle the scene, the shadow depth map, the light source and the sky. A Visual Studio solution and a Windows executable are in the repository.',
     ],
     languages: ['C++', 'GLSL'],
     faq: [],

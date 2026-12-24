@@ -700,7 +700,8 @@ function hydrateChapterRail(
     btn.setAttribute('aria-label', `${scene.chapter} / ${scene.label}`);
     btn.title = `${scene.chapter} · ${scene.label}`;
 
-    const targetProgress = clamp01((scene.start + scene.end) * 0.5);
+    // The middle of the trajectory chapter falls between two milestone cards.
+    const targetProgress = clamp01(scene.role === 'trajectory' ? 0.288 : (scene.start + scene.end) * 0.5);
     btn.addEventListener('click', () => {
       if (onChapterJump) {
         onChapterJump(targetProgress);

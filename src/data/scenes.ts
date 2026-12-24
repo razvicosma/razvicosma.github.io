@@ -88,7 +88,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Experience',
     },
     copy: [
-      'Graduate ML studies at TUM following production engineering at NTT DATA and Bosch Romania.',
+      'Graduate ML studies at TUM following software development at NTT DATA and Bosch Romania.',
     ],
   },
   {

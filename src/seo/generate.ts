@@ -803,7 +803,7 @@ function llmsTxt(): string {
 
 > ${BIO}
 
-Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: ${CONTACT.email}
+Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: ${CONTACT.email}. Open to research collaborations and to software, machine learning and systems engineering roles in Munich and across Europe.
 
 ## Main pages
 
