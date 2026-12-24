@@ -775,7 +775,7 @@ const notFound = (): string =>
     body: `<div class="lost">${hero({
       h1: 'Page not found',
       art: PAGE_ART.lost,
-      text: `<p class="lead">There is nothing at this address. You can play a short game instead.</p>
+      text: `<p class="lead">There is nothing at this address. You can play one of six small games instead.</p>
 ${actions(['<a class="btn" href="/">Homepage</a>', '<a href="/projects/">Projects</a>', '<a href="/about/">About</a>'])}`,
     })}</div>
 <script src="/404-game.js" defer></script>`,
