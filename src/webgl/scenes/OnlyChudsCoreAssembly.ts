@@ -580,7 +580,7 @@ export function createOnlyChudsCoreAssembly(
     mode: entryBridge.modeB,
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     edgeColor: '#9B87F5',
     coreColor: '#ECEAF4',
     peelAmp: 0.13,
@@ -594,7 +594,7 @@ export function createOnlyChudsCoreAssembly(
     mode: entryBridge.modeB,
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     edgeColor: '#9B87F5',
     coreColor: '#ECEAF4',
     peelAmp: 0.06,
@@ -708,7 +708,7 @@ export function createOnlyChudsCoreAssembly(
   const podCowlingMat = trackMat(
     applyMorphDissolve(
       new THREE.MeshStandardMaterial({
-        color: 0x1B1A30,
+        color: 0x3b3961,
         metalness: 0.90,
         roughness: 0.28,
         normalMap: textures.brushedNormal,
@@ -1103,7 +1103,7 @@ void main() {
 
   // Initial framing defaults (updated every frame by update())
   root.scale.setScalar(0.88);
-  root.position.set(0.48, 0.08, 0);
+  root.position.set(0.75, 0.08, 0);
 
   // ---------------------------------------------------------------------------
   // Helper to sync morph uniforms onto both dissolve uniform blocks

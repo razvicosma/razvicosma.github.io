@@ -740,7 +740,7 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
     mode: bridge0.modeA,
     span: 2.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     peelAmp: 0.14,
     swirlAmp: 0.09,
     peelBand: 0.18,
@@ -754,7 +754,7 @@ export function createMonolithAssembly(textures: StudioTextures): SceneAssembly 
   geometries.push(rightShellBuilt.geometry, leftShellBuilt.geometry);
 
   const shellMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1a192b,
+    color: 0x393858,
     emissive: new THREE.Color('#131126'),
     emissiveIntensity: 0.20,
     metalness: 0.80,

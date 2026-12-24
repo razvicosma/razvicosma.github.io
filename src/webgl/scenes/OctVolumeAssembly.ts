@@ -324,7 +324,7 @@ export function createOctVolumeAssembly(textures: StudioTextures): SceneAssembly
     mode: ENTRY_BRIDGE.modeB, // 2 radial in
     span: 2.65,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     direction: -1.0,
   });
 

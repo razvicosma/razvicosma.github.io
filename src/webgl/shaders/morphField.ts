@@ -112,7 +112,7 @@ export const MORPH_BRIDGES: readonly MorphBridgeSpec[] = [
     dstP: 0.918,
     modeA: 4,
     modeB: 3,
-    torsion: 1.10,
+    torsion: 0,
     radialBurst: 0.24,
     flowAxis: [0, 0, 1],
   },
@@ -390,7 +390,7 @@ export function computeDissolveAmounts(
   morphT: number,
 ): { dissolveA: number; assembleB: number } {
   return {
-    dissolveA: smootherstep(0.0, 0.58, morphT),
-    assembleB: smootherstep(0.42, 1.0, morphT),
+    dissolveA: smootherstep(0.0, 0.72, morphT),
+    assembleB: smootherstep(0.28, 1.0, morphT),
   };
 }

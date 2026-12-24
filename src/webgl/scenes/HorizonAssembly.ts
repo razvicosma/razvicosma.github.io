@@ -175,7 +175,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     mode: BRIDGE_ENTRY.modeB,
     span: 3.6,
     noiseScale: 0.95,
-    edgeWidth: 0.095,
+    edgeWidth: 0.04,
     direction: -1.0,
   });
 
@@ -509,7 +509,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   // 5. Eight sculpted 3D obsidian-titanium monolith fins + base collars + chamfered trim strips
   const finGeometry = createMonolithFinGeometry();
   const finMaterial = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x1b1932),
+    color: new THREE.Color(0x3b3864),
     emissive: new THREE.Color(0x0b0918),
     emissiveIntensity: 0.14,
     metalness: 0.88,

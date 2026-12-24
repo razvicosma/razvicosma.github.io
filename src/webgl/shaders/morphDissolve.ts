@@ -133,7 +133,7 @@ if (morphCliffFactor > 0.001) {
 const MORPH_FRAGMENT_EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>
 if (morphCliffFactor > 0.001 || morphCrackFactor > 0.001) {
-  totalEmissiveRadiance += mix(uMorphEdgeColor, uMorphCoreColor, morphCliffFactor * morphCliffFactor) * (morphCliffFactor * 3.1)
+  totalEmissiveRadiance += mix(uMorphEdgeColor, uMorphCoreColor, morphCliffFactor * morphCliffFactor) * (morphCliffFactor * 1.3)
     + uMorphEdgeColor * (morphCrackFactor * 1.15);
 }
 `;

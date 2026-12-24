@@ -646,7 +646,8 @@ export function pairAndStratifyBridgeSamples(
     const azA = Math.atan2(src.positions[o + 2] - scz, src.positions[o] - scx) * invTwoPi;
     const azB = Math.atan2(dst.positions[o + 2] - dcz, dst.positions[o] - dcx) * invTwoPi;
     keysA[i] = 4.0 * src.fields[i] + 0.45 * azA;
-    keysB[i] = 4.0 * dst.fields[i] + 0.45 * azB;
+    // Reversed so pieces land in the order the new object appears.
+    keysB[i] = 4.0 * (1.0 - dst.fields[i]) + 0.45 * azB;
     orderA[i] = i;
     orderB[i] = i;
   }
@@ -695,8 +696,8 @@ export function pairAndStratifyBridgeSamples(
     normB[dst3 + 1] = dst.normals[b3 + 1];
     normB[dst3 + 2] = dst.normals[b3 + 2];
 
-    const birthT = 0.02 + 0.52 * src.fields[ia];
-    const landT = Math.min(0.985, Math.max(0.46, Math.max(0.46 + 0.52 * dst.fields[ib], birthT + 0.34)));
+    const birthT = 0.22 + 0.25 * src.fields[ia];
+    const landT = Math.min(0.985, Math.max(0.54 + 0.24 * (1.0 - dst.fields[ib]), birthT + 0.26));
 
     const p2 = dstSlot * 2;
     phase[p2] = birthT;

@@ -1052,7 +1052,7 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
     sharedUniforms.uRadialBurst.value = bridge.radialBurst;
     sharedUniforms.uCurlAmp.value = isMobile ? 0.36 : 0.46;
     sharedUniforms.uPointer.value.set(pointer.smoothX, pointer.smoothY);
-    sharedUniforms.uShardScale.value = isMobile ? 1.18 : 1.0;
+    sharedUniforms.uShardScale.value = isMobile ? 1.7 : 1.6;
 
     // Dark studio pedestal caustic field (strictly hidden for Horizon's mirror pool)
     const showPedestal = p <= HORIZON_POOL_CUTOFF_P;

@@ -36,7 +36,7 @@ import type {
 const QUALITY_WINDOW_FRAMES = 45;
 const QUALITY_THRESHOLD_MS = 30;
 const BLEND_HALF_WINDOW = 0.032;
-const SPRING_OMEGA = 16.0;
+const SPRING_OMEGA = 22.0;
 
 interface CameraPose {
   x: number;
@@ -156,8 +156,8 @@ function evalSegmentPose(
       // OnlyChuds Ch. 06 (0.620–0.755) — sculpted triad hero
       const t = smoothstep(SEGMENT_ENDS[3], SEGMENT_ENDS[4], p);
       out.x = 0.0;
-      out.y = isMobile ? 0.18 : lerp(0.08, 0.16, t);
-      out.z = isMobile ? 7.6 : lerp(6.85, 6.55, t);
+      out.y = isMobile ? 2.4 : 2.3;
+      out.z = isMobile ? 7.2 : lerp(6.5, 6.2, t);
       out.lookX = isMobile ? 0 : 0.14;
       out.lookY = isMobile ? 0.12 : 0.02;
       out.lookZ = 0;
