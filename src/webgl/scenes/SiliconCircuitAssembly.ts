@@ -1480,13 +1480,14 @@ export function createSiliconCircuitAssembly(textures: StudioTextures): SceneAss
     const exitEase = smootherstep(EXIT_BRIDGE.pStart, EXIT_BRIDGE.pEnd, progress);
 
     // Overall scale & responsive placement (keep solid architectural silhouette through morph bridges)
-    const baseScale = isMobile ? 0.52 : 0.78;
+    const narrow = clamp01((1.6 - window.innerWidth / window.innerHeight) / 0.27);
+    const baseScale = isMobile ? 0.52 : 0.73 - 0.12 * narrow;
     const entryScale = lerp(0.92, 1.0, enterSettle);
     const exitScale = lerp(1.0, 0.96, exitEase);
     const uniformScale = baseScale * entryScale * exitScale;
     group.scale.setScalar(uniformScale);
 
-    const heroPosX = isMobile ? 0.0 : lerp(0.62, 0.86, unfoldT);
+    const heroPosX = isMobile ? 0.0 : lerp(0.56, 0.78, unfoldT);
     const heroPosY = isMobile ? lerp(0.62, 0.56, unfoldT) : lerp(0.28, 0.42, unfoldT);
     const heroPosZ = lerp(-0.14, 0.0, enterSettle);
     const hoverY = Math.sin(time * 0.55) * 0.032 * unfoldT * (1.0 - exitEase);

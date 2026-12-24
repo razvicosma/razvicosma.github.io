@@ -183,6 +183,7 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
 
     case 'onlychuds':
       return `
+        <p class="scene-note scene-note--price">Band: synthetic aluminium price, 2004–2026</p>
         <div class="onlychuds-strip">
           <div class="onlychuds-strip-list" role="group" aria-label="OnlyChuds collective projects">
             ${ONLYCHUDS_HUD_ITEMS.map(

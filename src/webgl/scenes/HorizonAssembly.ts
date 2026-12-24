@@ -17,7 +17,7 @@ const FIN_MAX_OFFSET = 3.5 * FIN_STEP; // 3.64
 const BRIDGE_ENTRY = MORPH_BRIDGES[5]; // 0.865 -> 0.922, modeB: 3 (|x| center->out crystallize)
 const BRIDGE_SPAN = Math.max(BRIDGE_ENTRY.pEnd - BRIDGE_ENTRY.pStart, 1e-6);
 
-// Symmetrically centered 8-fin coordinates matching the 8 recognition items in SCENES[7]
+// Symmetrically centered 8-fin coordinates, one per result below
 const TICK_X_POSITIONS: readonly number[] = [
   -3.5 * FIN_STEP,
   -2.5 * FIN_STEP,
@@ -28,7 +28,57 @@ const TICK_X_POSITIONS: readonly number[] = [
   2.5 * FIN_STEP,
   3.5 * FIN_STEP,
 ];
-const TICK_BASE_HEIGHTS: readonly number[] = [0.68, 0.84, 1.0, 1.16, 1.16, 1.0, 0.84, 0.68];
+/** One result per obelisk, left to right. The better the placing, the taller the obelisk. */
+const RESULTS: ReadonlyArray<{ place: string; name: string; height: number }> = [
+  { place: 'Accelerator', name: 'Innovation Labs', height: 0.68 },
+  { place: 'Paper', name: 'IEEE ICASC', height: 0.82 },
+  { place: 'Third', name: 'START Hack', height: 1.0 },
+  { place: 'First', name: 'HRT Trading', height: 1.24 },
+  { place: 'Second', name: 'HRT Algo', height: 1.12 },
+  { place: 'Best project', name: 'TU Sofia', height: 0.92 },
+  { place: 'Finale', name: 'TUM.ai EHL', height: 0.82 },
+  { place: 'National', name: 'FTC Robotics', height: 0.68 },
+];
+/** Phones only have room for the placing, and only over the podiums. */
+const PHONE_LABEL_MIN_HEIGHT = 0.95;
+const LABEL_W = 384;
+const LABEL_H = 128;
+
+function createResultLabel(place: string, name: string): { sprite: THREE.Sprite; draw(phone: boolean): void; dispose(): void } {
+  const canvas = document.createElement('canvas');
+  canvas.width = LABEL_W;
+  canvas.height = LABEL_H;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false, opacity: 0 });
+  const sprite = new THREE.Sprite(material);
+  sprite.center.set(0.5, 0);
+  sprite.renderOrder = 20;
+  sprite.userData.skipMorphSample = true;
+  sprite.userData.skipSurfaceSample = true;
+  return {
+    sprite,
+    draw(phone) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, LABEL_W, LABEL_H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ECEAF4';
+      ctx.font = "500 58px 'Cormorant Garamond', Georgia, serif";
+      ctx.fillText(place, LABEL_W / 2, phone ? 112 : 62);
+      if (!phone) {
+        ctx.fillStyle = '#C4B5FD';
+        ctx.font = "500 34px 'JetBrains Mono', ui-monospace, Menlo, monospace";
+        ctx.fillText(name, LABEL_W / 2, 112);
+      }
+      texture.needsUpdate = true;
+    },
+    dispose() {
+      texture.dispose();
+      material.dispose();
+    },
+  };
+}
 
 function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
@@ -758,6 +808,25 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
   motes.userData.skipSurfaceSample = true;
   group.add(motes);
 
+  const labels = RESULTS.map((r) => createResultLabel(r.place, r.name));
+  let labelsPhone = false;
+  const drawLabels = (phone: boolean): void => {
+    labelsPhone = phone;
+    for (const label of labels) label.draw(phone);
+  };
+  for (const label of labels) group.add(label.sprite);
+  drawLabels(false);
+  let disposed = false;
+  if (document.fonts) {
+    void Promise.all([
+      document.fonts.load("500 58px 'Cormorant Garamond'"),
+      document.fonts.load("500 34px 'JetBrains Mono'"),
+    ]).then(() => {
+      if (!disposed) drawLabels(labelsPhone);
+    });
+  }
+  let lastSpread = -1;
+
   return {
     group,
 
@@ -781,8 +850,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       const fusionPulse = Math.sin(clamp01((progress - BRIDGE_ENTRY.pStart) / 0.052) * Math.PI);
 
       // Keep bladeAnchor uniformly scaled so rotated 3D monolith fins experience zero shear on mobile
-      const scaleFactor = isMobile ? 0.46 : 1.0;
-      const mobileSpanRatio = isMobile ? 0.56 : 1.0;
+      const scaleFactor = isMobile ? 0.66 : 1.0;
+      const mobileSpanRatio = isMobile ? 0.41 : 1.0;
       const animScale = 0.94 + 0.06 * enterEased;
       bladeAnchor.scale.setScalar(scaleFactor * animScale);
 
@@ -830,8 +899,11 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       rimUniforms.uOpacity.value = 0.42 * enterT * tailDim;
       rimSlitMesh.visible = rimUniforms.uOpacity.value > 0.002;
 
-      const tickXSpread = isMobile ? 0.94 : 3.25 / FIN_MAX_OFFSET;
-      const tickStep = FIN_STEP * mobileSpanRatio * tickXSpread;
+      // Distance between obelisks; on squarer windows they close up so all eight stay in view.
+      const finSpread = isMobile
+        ? 0.5
+        : Math.min(2.75, (1.72 * window.innerWidth) / window.innerHeight) / FIN_MAX_OFFSET;
+      const tickStep = FIN_STEP * finSpread;
 
       poolUniforms.uTime.value = time;
       poolUniforms.uIntensity.value = poolIntensity;
@@ -855,13 +927,15 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       const effectiveTickProgress = Math.min(progress, 0.940);
       if (
         Math.abs(effectiveTickProgress - lastTickProgress) > 1e-5 ||
-        isMobile !== lastIsMobile
+        isMobile !== lastIsMobile ||
+        finSpread !== lastSpread
       ) {
+        lastSpread = finSpread;
         lastTickProgress = effectiveTickProgress;
         lastIsMobile = isMobile;
 
         for (let i = 0; i < MILESTONE_COUNT; i++) {
-          const x = TICK_X_POSITIONS[i] * mobileSpanRatio * tickXSpread;
+          const x = TICK_X_POSITIONS[i] * finSpread;
           const distFromCenter = Math.abs(TICK_X_POSITIONS[i]) / FIN_MAX_OFFSET;
           const tickDelay = distFromCenter * 0.35;
           const tickLocal = smootherstep(
@@ -870,7 +944,7 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
             progress
           );
           const tickEased = easeOutExpo(tickLocal);
-          const heightScale = TICK_BASE_HEIGHTS[i] * Math.max(0.001, tickEased);
+          const heightScale = RESULTS[i].height * Math.max(0.001, tickEased);
 
           finWorldX[i] = x;
           finHeights[i] = heightScale;
@@ -914,6 +988,20 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       }
       crystalInstanced.instanceMatrix.needsUpdate = true;
 
+      if (isMobile !== labelsPhone) drawLabels(isMobile);
+      const labelOpacity = smootherstep(0.914, 0.934, progress);
+      // Constant size on screen.
+      const labelScale = ((isMobile ? 34 : 46) * (isMobile ? 0.89 : 0.768)) / window.innerHeight;
+      bladeAnchor.updateMatrix();
+      for (let i = 0; i < MILESTONE_COUNT; i++) {
+        const { sprite } = labels[i];
+        sprite.visible = labelOpacity > 0.01 && (!isMobile || RESULTS[i].height > PHONE_LABEL_MIN_HEIGHT);
+        if (!sprite.visible) continue;
+        sprite.position.set(finWorldX[i], finHeights[i] + 0.27, -0.02).applyMatrix4(bladeAnchor.matrix);
+        sprite.scale.set((labelScale * LABEL_W) / LABEL_H, labelScale, 1);
+        sprite.material.opacity = labelOpacity;
+      }
+
       // GPU-driven drifting atmospheric motes (zero CPU loop / vertex upload)
       const moteOpacity = enterT * 0.34 * tailDim;
       moteUniforms.uTime.value = time;
@@ -924,6 +1012,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
     },
 
     dispose(): void {
+      disposed = true;
+      for (const label of labels) label.dispose();
       bladeGeometry.dispose();
       bladeMaterial.dispose();
       spineGeometry.dispose();

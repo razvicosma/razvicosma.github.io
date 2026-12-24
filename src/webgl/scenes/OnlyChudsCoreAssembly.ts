@@ -1,3 +1,4 @@
+import { ALUMINIUM_PRICE } from '../../data/aluminiumPrice';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
@@ -557,6 +558,33 @@ if (morphCliffFactor > 0.001 || morphCrackFactor > 0.001) {
   material.needsUpdate = true;
 }
 
+const PRICE_RADIUS = 1.64;
+const PRICE_HEIGHT = 0.46;
+const PRICE_SWEEP = TWO_PI * 0.93;
+
+/** The price series as an upright band around the core: height is the price, angle is time. */
+function buildPriceBandGeometry(): THREE.BufferGeometry {
+  const n = ALUMINIUM_PRICE.length;
+  const position = new Float32Array(n * 6);
+  const band = new Float32Array(n * 6); // time 0..1, height in the band 0..1, band height
+  const index: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const angle = t * PRICE_SWEEP;
+    const x = Math.sin(angle) * PRICE_RADIUS;
+    const z = Math.cos(angle) * PRICE_RADIUS;
+    const h = 0.05 + (ALUMINIUM_PRICE[i] / 999) * PRICE_HEIGHT;
+    position.set([x, 0, z, x, h, z], i * 6);
+    band.set([t, 0, h, t, 1, h], i * 6);
+    if (i > 0) index.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geo.setAttribute('aBand', new THREE.BufferAttribute(band, 3));
+  geo.setIndex(index);
+  return geo;
+}
+
 export function createOnlyChudsCoreAssembly(
   textures: StudioTextures,
 ): InteractiveOnlyChudsAssembly {
@@ -987,6 +1015,51 @@ void main() {
   orbitLines.userData.skipSurfaceSample = true;
   pivotGroup.add(orbitLines);
 
+  // ---------------------------------------------------------------------------
+  // 12. Price band: the synthetic aluminium market the 1st-place bot traded
+  // ---------------------------------------------------------------------------
+  const priceUniforms = { uReveal: { value: 0 }, uOpacity: { value: 0 } };
+  const priceMesh = new THREE.Mesh(
+    trackGeo(buildPriceBandGeometry()),
+    trackMat(
+      new THREE.ShaderMaterial({
+        name: 'OnlyChudsPriceBand',
+        uniforms: priceUniforms,
+        vertexShader: /* glsl */ `
+          attribute vec3 aBand;
+          varying vec3 vBand;
+          void main() {
+            vBand = aBand;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uReveal;
+          uniform float uOpacity;
+          varying vec3 vBand;
+          void main() {
+            if (vBand.x > uReveal) discard;
+            float below = (1.0 - vBand.y) * vBand.z;
+            float px = max(fwidth(below), 0.0001);
+            float line = 1.0 - smoothstep(0.012, 0.012 + px * 1.5, below);
+            float head = exp(-(uReveal - vBand.x) * 60.0) * step(uReveal, 0.999);
+            float fill = 0.05 + 0.24 * vBand.y * vBand.y;
+            vec3 color = mix(vec3(0.27, 0.19, 0.72), vec3(0.80, 0.74, 1.0), line);
+            gl_FragColor = vec4(color * (1.0 + head * 0.5), (max(line * 0.95, fill) + head * 0.25) * uOpacity);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    ),
+  );
+  priceMesh.name = 'AluminiumPriceBand';
+  priceMesh.userData.skipMorphSample = true;
+  priceMesh.userData.skipSurfaceSample = true;
+  priceMesh.renderOrder = 6;
+  eqRingGroup.add(priceMesh);
+
   // Add podCores after podCowlings/Clasps for clean depth ordering
   triadGroup.add(podCores);
 
@@ -1103,7 +1176,7 @@ void main() {
 
   // Initial framing defaults (updated every frame by update())
   root.scale.setScalar(0.88);
-  root.position.set(1.62, 0.2, 0);
+  root.position.set(1.03, 0.2, 0);
 
   // ---------------------------------------------------------------------------
   // Helper to sync morph uniforms onto both dissolve uniform blocks
@@ -1152,8 +1225,10 @@ void main() {
       root.scale.setScalar(0.56);
       root.position.set(0, 0.62, 0);
     } else {
-      root.scale.setScalar(0.88);
-      root.position.set(0.48, 0.08, 0);
+      // Keep the ring clear of the text, also on squarer windows.
+      const narrow = clamp01((1.6 - window.innerWidth / window.innerHeight) / 0.27);
+      root.scale.setScalar(0.88 - 0.06 * narrow);
+      root.position.set(1.03 + 0.42 * narrow, 0.16, 0);
     }
 
     // Morph bridge dissolve / assemble evaluation
@@ -1325,6 +1400,10 @@ void main() {
     satellites.instanceMatrix.needsUpdate = true;
 
     // Fade hairline orbit tracks cleanly with morph amount
+    priceUniforms.uReveal.value = 0.02 + 0.98 * smoothstep(0.640, 0.700, p);
+    priceUniforms.uOpacity.value = 1.0 - smoothstep(0.0, 0.6, morphAmount);
+    priceMesh.visible = priceUniforms.uOpacity.value > 0.002;
+
     orbitLinesMat.opacity = 0.16 * (1.0 - smoothstep(0.0, 0.85, morphAmount));
   }
 

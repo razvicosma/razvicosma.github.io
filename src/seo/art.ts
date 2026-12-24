@@ -11,8 +11,9 @@ export interface Art {
 export const ART: Record<string, Art> = {
   'oct-3d-drusen': {
     file: 'oct',
-    alt: '3D model of a retina scan with raised drusen glowing under the retinal layers',
-    caption: 'Illustration of a retinal volume with drusen, taken from the film on the homepage. Not patient data.',
+    whole: true,
+    alt: 'Purple 3D model of the RPE layer of a retina with rounded drusen rising from it',
+    caption: 'Illustration of the RPE layer with simulated drusen, taken from the film on the homepage. Not patient data.',
   },
   'onlychuds-aluminium-trading-bot': {
     file: 'aluminium',
@@ -74,7 +75,7 @@ export const PAGE_ART = {
     caption: '',
   },
   team: {
-    file: 'core',
+    file: 'core', whole: true,
     alt: 'Violet crystal inside a dial, held by three modules',
     caption: '',
   },
