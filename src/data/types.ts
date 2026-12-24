@@ -17,7 +17,6 @@ export interface ContactInfo {
   tagline: string;
   location: string;
   email: string;
-  phonePrintOnly: string;
   githubUrl: string;
   siteUrl: string;
   linkedinUrl: string;

@@ -283,6 +283,8 @@ body.modal-open {
 }
 
 .project-modal-highlights li {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.0625rem;
   line-height: 1.65;
   color: var(--silver-bright);

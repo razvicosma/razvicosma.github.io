@@ -304,6 +304,7 @@ ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : '
 ${s.body}
 </main>
 ${contactBlock('footer')}
+<script src="/menu.js" defer></script>
 </body>
 </html>
 `;
