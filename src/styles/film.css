@@ -349,7 +349,7 @@ html.no-webgl .site-chrome {
 #film-stage {
   position: relative;
   width: 100%;
-  height: 1250vh;
+  height: 1078vh;
   background-color: var(--void-obsidian, #07070D);
   overflow-x: clip;
 }
@@ -598,6 +598,16 @@ html.no-webgl .site-chrome {
   bottom: clamp(1.25rem, 6vh, 4.5rem);
   font-size: 0.8125rem;
   color: #9D9AB5;
+}
+
+.scene-note--price {
+  bottom: clamp(8rem, 17vh, 10rem);
+}
+
+@media (max-width: 1200px) {
+  .scene-note--price {
+    bottom: 11.75rem;
+  }
 }
 
 @media (max-width: 767px) {

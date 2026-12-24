@@ -1023,7 +1023,7 @@ export function createGalleryColumnAssembly(
       const cylZ = cylRadius * Math.cos(cylTheta);
       const cylRotY = cylTheta;
 
-      // 2) Concave amphitheater exhibition frieze pose (desktop wide arc vs mobile 2x3)
+      // 2) Concave amphitheater exhibition frieze pose (desktop wide arc vs mobile 3x2)
       let friezeX: number;
       let friezeY: number;
       let friezeZ: number;
@@ -1031,14 +1031,12 @@ export function createGalleryColumnAssembly(
       let friezeScale: number;
 
       if (isMobile) {
-        const col = i % 2; // 0, 1
-        const row = Math.floor(i / 2); // 0 (top), 1 (middle), 2 (bottom)
-        const colNorm = col === 0 ? -0.5 : 0.5;
-        friezeX = colNorm * 1.48;
-        friezeY = row === 0 ? 1.88 : row === 1 ? 0.82 : -0.24;
-        friezeZ = colNorm * colNorm * 0.22 - 0.18;
-        friezeRotY = -colNorm * 0.12;
-        friezeScale = 0.58;
+        const col = (i % 3) - 1; // -1, 0, 1
+        friezeX = col * 1.13;
+        friezeY = i < 3 ? 1.72 : 0.02;
+        friezeZ = 0;
+        friezeRotY = 0;
+        friezeScale = 0.9;
       } else {
         const u = (i - 2.5) / 2.5; // -1 .. +1
         friezeX = u * 2.72;
