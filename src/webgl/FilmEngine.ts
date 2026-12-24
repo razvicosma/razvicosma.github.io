@@ -17,7 +17,7 @@ import { createGalleryColumnAssembly } from './scenes/GalleryColumnAssembly';
 import { createHorizonAssembly } from './scenes/HorizonAssembly';
 import { createMonolithAssembly } from './scenes/MonolithAssembly';
 import { createOctVolumeAssembly } from './scenes/OctVolumeAssembly';
-import { buildRetinaField, noiseVolumeSteps } from './scenes/retinaField';
+import { retinaFieldSteps, noiseVolumeSteps } from './scenes/retinaField';
 import { createOnlyChudsCoreAssembly } from './scenes/OnlyChudsCoreAssembly';
 import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
 import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
@@ -380,7 +380,7 @@ export class FilmEngine {
     const chronometer = createChronometerRingAssembly(this.textures);
     await yieldToPaint();
     if (this.disposed) return;
-    const field = buildRetinaField();
+    const field = await runInSlices(retinaFieldSteps());
     await yieldToPaint();
     const noise = await runInSlices(noiseVolumeSteps());
     await yieldToPaint();

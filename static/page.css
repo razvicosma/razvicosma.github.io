@@ -273,6 +273,6 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .lost .game-close:hover { background: #2a2749; }
 @media (max-width: 59.99rem) {
   .pg .lost .hero-art { position: relative; }
-  .pg .lost .hero-art.playing { aspect-ratio: auto; height: min(24rem, calc(100svh - 7rem)); }
+  .pg .lost .hero-art.playing { aspect-ratio: auto; height: min(24rem, calc(100svh - 7rem)); min-height: 15rem; }
   .pg .lost .hero-text { margin-top: 1rem; }
 }

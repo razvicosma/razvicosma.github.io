@@ -149,13 +149,25 @@ function bakeOcclusion(h: Float32Array): Float32Array {
   return out;
 }
 
-export function buildRetinaField(): RetinaField {
+function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+export const buildRetinaField = (): RetinaField => finish(retinaFieldSteps());
+
+/** The same field, pausing often enough to keep the page responsive. */
+export function* retinaFieldSteps(): Generator<void, RetinaField> {
   const drusen = buildDrusen();
+  yield;
   const soft = blur(drusen, 5);
   const wide = blur(drusen, 11);
   const s = Array.from({ length: 7 }, () => new Float32Array(COUNT));
 
   for (let j = 0; j <= NZ; j++) {
+    if (j % 8 === 0) yield;
     const z = (j / NZ) * 2 * HZ - HZ;
     for (let i = 0; i <= NX; i++) {
       const x = (i / NX) * 2 * HX - HX;
@@ -197,19 +209,18 @@ export function buildRetinaField(): RetinaField {
       s[6][k] = bruch - 0.36 - 0.05 * w2 - 0.018 * w3 - 0.03 * w1;
     }
   }
-  return { surfaces: s, drusen, occlusion: s.slice(0, 6).map(bakeOcclusion) };
+  const occlusion: Float32Array[] = [];
+  for (const surface of s.slice(0, 6)) {
+    yield;
+    occlusion.push(bakeOcclusion(surface));
+  }
+  return { surfaces: s, drusen, occlusion };
 }
 
 /** 64^3 tiling noise. R: speckle, G: smooth noise, B: distance to vessel centres, A: soft speckle. */
 export const NOISE_SIZE = 64;
 
-export function buildNoiseVolume(): Uint8Array<ArrayBuffer> {
-  const steps = noiseVolumeSteps();
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
-}
+export const buildNoiseVolume = (): Uint8Array<ArrayBuffer> => finish(noiseVolumeSteps());
 
 /** The same volume, pausing after every slice. */
 export function* noiseVolumeSteps(): Generator<void, Uint8Array<ArrayBuffer>> {

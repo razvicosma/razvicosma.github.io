@@ -608,9 +608,6 @@ function renderFallbackChapter(scene: SceneConfig, index: number, totalLabel: st
                 type="button"
                 class="fallback-project-btn"
                 data-project-id="${escapeHtml(work.projectId)}"
-                aria-label="${escapeHtml(
-                  `${work.indexLabel} ${work.shortTitle} — ${work.subtitle}. Inspect project`
-                )}"
               >
                 <span class="fallback-index">${escapeHtml(work.indexLabel)} · ${escapeHtml(work.category)}</span>
                 <span class="fallback-project-title">${escapeHtml(work.shortTitle)}</span>

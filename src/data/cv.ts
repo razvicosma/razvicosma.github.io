@@ -14,7 +14,6 @@ export const CONTACT: ContactInfo = {
   tagline: 'Machine Learning, Computer Vision & Scalable Systems — MSc Informatics at TUM.',
   location: 'Munich, Germany / Cluj-Napoca, Romania',
   email: 'razvicosma@icloud.com',
-  phonePrintOnly: '+40 724 966 977',
   githubUrl: 'https://github.com/razvicosma',
   siteUrl: 'https://razvicosma.github.io',
   linkedinUrl: 'https://linkedin.com/in/razvicosma',
@@ -608,7 +607,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
     summary:
       'Multi-agent social honeypot platform coordinated by a deterministic Python state machine, paired with a real-time Target Intelligence and Campaign Monitor dashboard for live decision replay.',
     architecture:
-      'One Python controller moves each run through fixed stages (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) and saves every step in SQLite. Six agents propose content through FastAPI and vLLM, and a Next.js dashboard shows each decision live.',
+      'One Python controller moves each run through fixed stages (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) and saves every step in SQLite. Six agents write content using a language model served with vLLM, and a FastAPI and Next.js dashboard shows each decision live.',
     highlights: [
       'Coordinates 6 specialized agents (OSINT, Profile, Identity, Strategy, Messaging, QA Gate) across 22 channels and 10-turn live calls.',
       'Backed by 131 automated tests, including orchestrator, QA and end-to-end tests.',
