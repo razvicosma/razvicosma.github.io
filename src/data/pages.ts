@@ -24,7 +24,7 @@ export interface ProjectPage {
 
 export const SITE_CREATED = '2026-07-03T01:46:09+03:00';
 /** Bump by hand when page content really changes: feeds sitemap lastmod and dateModified. */
-export const CONTENT_UPDATED = '2026-12-24T03:20:27+02:00';
+export const CONTENT_UPDATED = '2026-12-24T15:05:00+02:00';
 
 export const BIO =
   'Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.';
@@ -208,7 +208,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'Agentic Social Honeypot simulates social-engineering attacks with six cooperating AI agents, so organizations can learn to recognize them. OnlyChuds built it for the revel8 challenge at START Hack Munich 2026, where it placed 3rd. The agents write the content, while fixed rules in ordinary code decide when a run moves to the next stage.',
     details: [
       'Targets were simulated: practice used AI twins of revel8’s founders, who had consented, and scoring used hidden personas.',
-      'The team ran its own text model (with vLLM) and image model (with ComfyUI) on rented cloud GPUs.',
+      'The team ran its own text model (with vLLM) and image model (with ComfyUI) on dedicated cloud GPUs.',
       'Progress is saved in a SQLite database, so a run can resume after a crash. A mock API makes it possible to test offline.',
     ],
     languages: ['Python', 'TypeScript'],
@@ -239,8 +239,8 @@ export const PROJECT_PAGES: ProjectPage[] = [
     languages: ['Python', 'TypeScript'],
     faq: [
       {
-        q: 'Is Takt free to use?',
-        a: 'Yes. It is released under the MIT License.',
+        q: 'Is Takt open source?',
+        a: 'Yes. The code is on GitHub under the MIT License.',
       },
       {
         q: 'Was Takt tested with a real company?',

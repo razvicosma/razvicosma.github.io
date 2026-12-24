@@ -124,7 +124,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Cloud',
     },
     copy: [
-      'FastAPI, PostgreSQL, RabbitMQ, WebSockets, and local Phi-3 microservices paired with MIMIC-III clinical XGBoost.',
+      'FastAPI, PostgreSQL, RabbitMQ, WebSockets and a local Phi-3 assistant in one project. XGBoost on MIMIC-III clinical data in another.',
       'VHDL FPGA MMX SIMD datapaths, a Point Quadtree spatial index, and C++/OpenGL real-time engines.',
     ],
   },

@@ -3,6 +3,10 @@
    Obsidian, Midnight Indigo & Smoked Violet Editorial System
    ========================================================================== */
 
+/* Local fonts sized like the web fonts, so text does not move when those arrive. */
+@font-face { font-family: 'Cormorant Fallback'; src: local('Georgia'); size-adjust: 88.6%; ascent-override: 104.2%; descent-override: 32.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Jakarta Fallback'; src: local('Arial'); size-adjust: 104.2%; ascent-override: 99.6%; descent-override: 21.3%; line-gap-override: 0%; }
+
 :root {
   color-scheme: dark;
 
@@ -21,8 +25,8 @@
   --hairline-strong: rgba(196, 181, 253, 0.28);
 
   /* Typography */
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Cormorant Garamond', 'Cormorant Fallback', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', 'Jakarta Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Motion */

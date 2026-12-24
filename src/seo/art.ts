@@ -37,7 +37,7 @@ export const ART: Record<string, Art> = {
     file: 'takt',
     whole: true,
     alt: 'Eighty crates, of which only eight are solid',
-    caption: 'The example from the pilot: 80,000 labels booked, 8,000 delivered. One crate is 1,000 labels.',
+    caption: 'Example from the fictional Acme pilot: 80,000 labels booked, 8,000 delivered. One crate is 1,000 labels.',
   },
   'energy-management-system': {
     file: 'energy',
