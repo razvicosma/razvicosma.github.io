@@ -151,10 +151,8 @@ function createFrontTrimStripGeometry(): THREE.CylinderGeometry {
 function createCrystalOctahedronGeometry(): THREE.BufferGeometry {
   const base = new THREE.OctahedronGeometry(0.05, 0);
   base.scale(0.62, 1.48, 0.62);
-  const faceted = base.toNonIndexed();
-  base.dispose();
-  faceted.computeVertexNormals();
-  return faceted;
+  base.computeVertexNormals();
+  return base;
 }
 
 /**
