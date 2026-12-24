@@ -465,6 +465,8 @@ const paperBibtex = (): string => `@inproceedings{cosma2026sparse,
 }`;
 
 function paperPage(): string {
+  // One block per line for the hanging indent; the newlines stay in the text that gets copied.
+  const bibtexLines = paperBibtex().split(/(?<=\n)/).map((l) => `<span>${esc(l)}</span>`).join('');
   const url = SITE + PAPER_PATH;
   const title = 'Sparse Is All You Need: 3D OCT Reconstruction (ICASC 2026)';
   const art = ART[PROJECT_PAGES[0].projectId];
@@ -532,10 +534,12 @@ ${resultsTable('Layer segmentation, OCT5k test set', 'U-Net', PAPER.segmentation
 <section class="split"><h2>Questions and answers</h2>
 ${qaHtml(PAPER.faq)}</section>
 <section class="split" id="cite"><h2>Cite this paper</h2>
-<div><pre tabindex="0" role="region" aria-label="BibTeX citation"><code>${esc(paperBibtex())}</code></pre></div></section>
+<div><div class="bibtex"><div class="bibtex-head"><h3>BibTeX</h3><button type="button" aria-label="Copy citation" title="Copy citation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></g><path class="done" d="m5 12.5 4.5 4.5L19 7.5"/></svg><span></span></button><span role="status"></span></div>
+<pre><code>${bibtexLines}</code></pre></div></div></section>
 </div>
 </article>
-<aside class="wrap"><section class="split"><h2>The project behind the paper</h2><div><p class="big"><a href="/projects/${slugOf(PROJECT_PAGES[0])}/">${esc(oct.title)}</a> is the bachelor thesis project this paper is based on.</p></div></section></aside>`,
+<aside class="wrap"><section class="split"><h2>The project behind the paper</h2><div><p class="big"><a href="/projects/${slugOf(PROJECT_PAGES[0])}/">${esc(oct.title)}</a> is the bachelor thesis project this paper is based on.</p></div></section></aside>
+<script src="/cite.js" defer></script>`,
   });
 }
 
@@ -771,7 +775,7 @@ const notFound = (): string =>
     body: `<div class="lost">${hero({
       h1: 'Page not found',
       art: PAGE_ART.lost,
-      text: `<p class="lead">There is nothing at this address, but the machine still has power. Try its core.</p>
+      text: `<p class="lead">There is nothing at this address. You can play a short game instead.</p>
 ${actions(['<a class="btn" href="/">Homepage</a>', '<a href="/projects/">Projects</a>', '<a href="/about/">About</a>'])}`,
     })}</div>
 <script src="/404-game.js" defer></script>`,
