@@ -92,7 +92,7 @@ function buildDrusen(): Float32Array {
     const stretch = 1 + rand() * 0.55;
     const lobe = rand() * Math.PI * 2;
     const lobeAmp = 0.1 + rand() * 0.16;
-    const sharp = 1.25 + rand() * 0.5;
+    const sharp = 2.3 + rand() * 0.5; // above 2 gives a rounded dome
     const i0 = Math.max(0, Math.ceil(((cx - reach + HX) / (2 * HX)) * NX));
     const i1 = Math.min(NX, Math.floor(((cx + reach + HX) / (2 * HX)) * NX));
     const j0 = Math.max(0, Math.ceil(((cz - reach + HZ) / (2 * HZ)) * NZ));
@@ -106,7 +106,7 @@ function buildDrusen(): Float32Array {
         const theta = Math.atan2(v, u);
         const r = (Math.sqrt(u * u + v * v) / radius) * (1 + lobeAmp * Math.sin(3 * theta + lobe) + lobeAmp * 0.6 * Math.sin(2 * theta - lobe));
         if (r > 3) continue;
-        const h = amp * Math.max(0, Math.exp(-1.05 * Math.pow(r, sharp)) - 0.02);
+        const h = amp * Math.max(0, Math.exp(-0.62 * Math.pow(r, sharp)) - 0.02);
         if (h <= 0) continue;
         field[j * ROW + i] += Math.pow(h, P);
       }
@@ -135,7 +135,7 @@ function buildDrusen(): Float32Array {
     add((rand() * 2 - 1) * 1.55, (rand() * 2 - 1) * 1.35, 0.015 + rand() * rand() * 0.07, 0.035 + rand() * 0.03);
   }
   for (let k = 0; k < COUNT; k++) field[k] = Math.pow(field[k], 1 / P);
-  return field;
+  return blur(field, 2); // soften the creases where deposits meet
 }
 
 function bakeOcclusion(h: Float32Array): Float32Array {
