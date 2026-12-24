@@ -149,7 +149,21 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .steps li::before { content: counter(s); grid-row: span 2; color: var(--accent); font: 500 2.25rem/0.9 var(--serif); font-variant-numeric: lining-nums; }
 .pg .steps p { margin: 0.25rem 0 0; }
 .pg .cite { font-size: 1.125rem; }
-.pg pre { margin: 0; overflow-x: auto; padding: 1.5rem; border-radius: 12px; background: var(--raise); font: 0.875rem/1.65 ui-monospace, 'SF Mono', Menlo, monospace; }
+.pg .bibtex { padding: 0.75rem 0.75rem 1.5rem 1.5rem; border-radius: 12px; background: var(--raise); }
+.pg .bibtex-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; margin-bottom: 0.5rem; }
+.pg .bibtex h3 { font-size: 0.9375rem; color: var(--muted); }
+.pg .bibtex button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.75rem; border: 0; border-radius: 1.375rem; background: #2a2749; color: var(--text); font: 600 0.9688rem/1 var(--sans); cursor: pointer; }
+.pg .bibtex button:hover { background: #38345f; }
+.pg .bibtex button:focus-visible { outline-offset: 2px; border-radius: 1.375rem; }
+.pg .bibtex button[hidden] { display: none; }
+.pg .bibtex svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pg .bibtex .done, .pg .bibtex .copied .copy { display: none; }
+.pg .bibtex .copied .done { display: inline; }
+.pg .bibtex button span:not(:empty) { margin-left: 0.5rem; }
+.pg .bibtex [role='status'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pg pre { margin: 0; padding-right: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; font: 0.75rem/1.65 ui-monospace, 'SF Mono', Menlo, monospace; }
+.pg pre span { display: block; padding-left: 4ch; text-indent: -4ch; }
+@media (min-width: 40rem) { .pg pre span { padding-left: 15ch; text-indent: -15ch; } }
 .pg .link-list { display: grid; gap: 0.25rem; padding: 0; list-style: none; }
 .pg .link-list li { margin: 0; }
 .pg .link-list a { display: inline-block; padding: 0.4rem 0; font-size: 1.125rem; }
@@ -242,6 +256,7 @@ body.pg { margin: 0; overflow-x: clip; }
   .pg .hero { min-height: 0; padding: 0; }
   .pg .split, .pg section.wrap { padding-top: 1.25rem; }
   .pg .btn { padding: 0; background: none; color: #222; text-decoration: underline; }
+  .pg .bibtex button { display: none; }
 }
 
 /* Paper result tables */
@@ -263,6 +278,8 @@ body.pg { margin: 0; overflow-x: clip; }
 /* 404: the core in the picture starts a game */
 .pg .lost .core { position: absolute; left: 51%; top: 14%; width: clamp(5rem, 13vw, 11rem); height: 66%; transform: translateX(-50%); padding: 0; border: 0; border-radius: 1.5rem; background: radial-gradient(closest-side, rgb(196 181 253 / 0.5), transparent); opacity: 0; cursor: pointer; transition: opacity 0.25s; }
 .pg .lost .core:hover, .pg .lost .core:focus-visible { opacity: 1; }
+.pg .lost .play { min-height: 2.875rem; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; cursor: pointer; }
+.pg .lost .play:hover { color: #fff; }
 .pg .lost .core[hidden], .pg .lost .game[hidden] { display: none; }
 .pg .lost .hero-art.playing img { visibility: hidden; }
 .pg .lost .game { position: absolute; inset: 0; }
@@ -275,4 +292,8 @@ body.pg { margin: 0; overflow-x: clip; }
   .pg .lost .hero-art { position: relative; }
   .pg .lost .hero-art.playing { aspect-ratio: auto; height: min(24rem, calc(100svh - 7rem)); min-height: 15rem; }
   .pg .lost .hero-text { margin-top: 1rem; }
+}
+@media (max-width: 25.99rem) {
+  .pg .lost .actions { column-gap: 0.875rem; }
+  .pg .lost .btn { padding: 0 1.125rem; }
 }
