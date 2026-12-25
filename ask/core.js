@@ -111,7 +111,7 @@ export async function create(ort, load) {
     for (; !a && round < 4; round++) a = await write(q, texts[page[k]], (o) => !(round < 3 && seen.includes(o)) && right(o, k), tries);
     if (!a) return { how: 'lost', fact: k, sure, answer: vary('lost', say.lost) };
     recent[k] = [...seen, a].slice(-2); const [title, , url] = pages[page[k]];
-    return { how: 'written', fact: k, sure, rounds: round, answer: a.replaceAll(' x muniQuant', ' × muniQuant').replaceAll('CSEE x OpenAI', 'CSEE × OpenAI'), title, url };
+    return { how: 'written', fact: k, sure, rounds: round, answer: a.replaceAll(' x muniQuant', ' × muniQuant').replaceAll('CSEE x OpenAI', 'CSEE × OpenAI'), title, url: data.at?.[k] ? `${url}#${data.at[k]}` : url };
   }
   return { ask, find, leafIds, writerIds, pages };
 }
