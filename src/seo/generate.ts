@@ -299,7 +299,7 @@ ${s.body}
 </main>
 ${contactBlock('footer')}
 <script src="/menu.js" defer></script>
-<script src="/ask/ask.js?v=5" defer></script>
+<script src="/ask/ask.js?v=6" defer></script>
 </body>
 </html>
 `;

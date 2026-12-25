@@ -1,16 +1,17 @@
 // Runs both models off the page's main thread. Files are fetched once, then kept in the browser's cache.
 import * as ort from './ort.wasm.min.mjs';
 import { create } from './core.js?v=2';
-const V = 'ask-2', BASE = new URL('./', import.meta.url).href;
+const V = 'ask-3', BASE = new URL('./', import.meta.url).href;
 ort.env.wasm.numThreads = 1;
 const WASM = 'ort-wasm-simd-threaded.wasm';
 let got = 0, total = 0, ready, files;
 const jobs = new Map();
 const file = async (name) => { if (!jobs.has(name)) jobs.set(name, get(name)); return (await jobs.get(name)).clone(); };
+// 'no-cache' asks the server whether a file changed. Without it an old copy could be stored here for good.
 async function get(name) {
   const url = BASE + name + '.gz', cache = await caches.open(V).catch(() => null), hit = await cache?.match(url);
   if (hit) return hit;
-  const res = await fetch(url); if (!res.ok) throw new Error(name);
+  const res = await fetch(url, { cache: 'no-cache' }); if (!res.ok) throw new Error(name);
   const parts = [], reader = res.body.getReader();
   for (let r; !(r = await reader.read()).done; ) { parts.push(r.value); got += r.value.length; postMessage({ got, total }); }
   // Unpacked here, so it is small on any server.
@@ -19,7 +20,7 @@ async function get(name) {
   return out;
 }
 const fetchAll = () => (files ??= (async () => {
-  const sizes = await (await fetch(BASE + 'sizes.json')).json();
+  const sizes = await (await fetch(BASE + 'sizes.json', { cache: 'no-cache' })).json();
   got = 0; total = Object.values(sizes).reduce((a, b) => a + b);
   for (const k of await caches.keys().catch(() => [])) if (k.startsWith('ask-') && k !== V) caches.delete(k);
   await Promise.all(Object.keys(sizes).map(file));

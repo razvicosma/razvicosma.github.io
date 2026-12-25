@@ -22,7 +22,7 @@
   function wake() {
     if (!worker) {
       const failed = { answer: 'The download did not work. Try again, or read the About page.', url: '/about/', title: 'About' };
-      worker = new Worker('/ask/worker.js?v=2', { type: 'module' });
+      worker = new Worker('/ask/worker.js?v=3', { type: 'module' });
       worker.onmessage = ({ data }) => {
         // Start the models ahead of time on computers; phones start them when the menu opens.
         if (data.fetched) { if (matchMedia('(hover: hover)').matches) idle(() => worker?.postMessage({ start: true })); return; }
@@ -91,7 +91,28 @@
   }
   view?.addEventListener('resize', fit); view?.addEventListener('scroll', fit);
   close.addEventListener('click', () => box.close());
-  out.addEventListener('click', (e) => { if (e.target.closest('a')) box.close(); });
+  // A section of this same page: close, let the keyboard slide away and scrolling unlock, then jump.
+  // iPhones move the page back when the keyboard closes, which would undo a jump made earlier.
+  let jumping = false;
+  out.addEventListener('click', (e) => {
+    const link = e.target.closest('a'); if (!link) return;
+    const same = link.hash && link.pathname === location.pathname && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    const spot = same && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    const { hash } = link; input.blur();
+    if (!spot) return box.close();
+    e.preventDefault(); jumping = true; box.close();
+    const go = () => { if (location.hash !== hash) history.pushState(null, '', hash); spot.scrollIntoView(); };
+    const keyboard = window.visualViewport && innerHeight - visualViewport.height > 100;
+    setTimeout(go, keyboard ? 450 : 50);
+  });
+  // Arriving from another page: if something moved the page off its section while it loaded, go there again.
+  const target = location.hash.length > 1 && location.pathname !== '/' && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (target) {
+    let moved = false; for (const t of ['touchstart', 'wheel', 'keydown', 'pointerdown']) addEventListener(t, () => { moved = true; }, { once: true, passive: true });
+    const settle = () => { const top = target.getBoundingClientRect().top; if (!moved && (top < 0 || top > 200) && scrollY + innerHeight < document.documentElement.scrollHeight - 2) target.scrollIntoView({ behavior: 'instant' }); };
+    const later = () => { for (const t of [100, 700]) setTimeout(settle, t); };
+    document.readyState === 'complete' ? later() : addEventListener('load', later);
+  }
   let downOutside = false;
   const outside = (e) => { const r = box.getBoundingClientRect(); return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
   box.addEventListener('pointerdown', (e) => { downOutside = outside(e); });
@@ -101,6 +122,7 @@
   box.addEventListener('close', () => {
     turn++; document.documentElement.classList.remove('ask-open');
     out.replaceChildren(); input.value = ''; examples.hidden = false; examples.style.display = '';
+    if (jumping) { const m = opener?.closest('details'); if (m) m.open = false; jumping = false; return; }
     opener?.focus({ preventScroll: true });
   });
 })();
