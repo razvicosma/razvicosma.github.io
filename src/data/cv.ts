@@ -47,12 +47,12 @@ export const TIMELINE: TimelineEntry[] = [
     logo: './logos/ntt.png',
     logoAlt: 'NTT DATA Romania logo',
     summary:
-      'Backend-focused software engineering across enterprise Spring Boot REST APIs, Agile SDLC delivery, and intern team leadership.',
+      'Backend development with Spring Boot, and leading a team of interns.',
     highlights: [
       'Led a team of 4 interns during project delivery, managing task distribution, Agile workflow execution, and code reviews.',
       'Built a REST API from scratch using Spring Boot in an Agile team, collaborating via Git and documenting endpoints with Swagger.',
       'Completed intensive hands-on training across the full SDLC, covering Frontend development, QA practices, and Mainframe systems.',
-      'Studied enterprise architecture patterns and legacy system workflows prior to transitioning into a specialized backend role.',
+      'Studied enterprise architecture and legacy systems before moving to a backend role.',
     ],
     expandedByDefault: true,
   },
@@ -85,7 +85,7 @@ export const TIMELINE: TimelineEntry[] = [
       'Authored Python automation scripts to gather and centralize data from distributed stations, reducing processing time by 80% compared with the previous workflow.',
       'Built a Python/Flask application backed by SQL to migrate legacy spreadsheet workflows into a scalable relational database.',
       'Developed an interactive data visualization dashboard providing clear chart views of migrated relational data.',
-      'Implemented automated endpoint operational monitoring to track equipment health and catch failures before causing downtime.',
+      'Built automatic monitoring that tracks equipment health and catches failures before they cause downtime.',
     ],
     expandedByDefault: true,
   },
@@ -178,7 +178,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     summary:
       'Deep learning pipeline combining 3D reconstruction and retinal layer segmentation with a multidimensional viewer to compare retinal OCT scans from different visits, for example in age-related macular degeneration (AMD).',
     architecture:
-      'A ResUNet reconstructs dense volumes from sparse slices and a fine-tuned DINOv3 model segments the retinal layers, feeding an interactive multidimensional OCT inspection view.',
+      'A ResUNet reconstructs dense volumes from sparse slices and a fine-tuned DINOv3 model segments the retinal layers. The results open in a viewer that shows the scan in 3D and across visits.',
     highlights: [
       'Stacks dated scans into a 4D volume, so you can step between visits in one viewer.',
       'Lets a clinician inspect drusen visually, slice by slice or in 3D. It does not measure drusen volume automatically.',
@@ -223,7 +223,7 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     summary:
       'Explainable machine learning pipeline predicting hospital ICU length of stay for tachycardia patients using clinical records from the MIMIC-III dataset.',
     architecture:
-      'Data preprocessing and cohort extraction over MIMIC-III feeding gradient-boosted trees (XGBoost) with local surrogate explanations generated via LIME.',
+      'The notebook selects patients from MIMIC-III, trains an XGBoost model and uses LIME to explain single predictions.',
     highlights: [
       'Models clinical stay duration on MIMIC-III tachycardia cohorts using XGBoost.',
       'Shows how LIME explains an individual prediction, using one test patient as the example.',
@@ -239,12 +239,11 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     context: 'Spatial Indexing & Full-Stack Engineering',
     stack: ['Java', 'Spring Boot', 'Vaadin', 'Point Quadtree'],
     summary:
-      'Full-stack ride-sharing platform with driver-passenger matching. It also includes a custom Point Quadtree, a separate module that the matcher does not use.',
+      'Full-stack ride-sharing prototype with a map interface. The driver-passenger matching and a custom Point Quadtree are separate modules that the interface does not use yet.',
     architecture:
-      'Spring Boot domain and matching services paired with a Vaadin web interface, alongside a standalone Point Quadtree spatial index module.',
+      'Spring Boot runs the application and Vaadin provides the web interface. Matching and the point quadtree are separate modules.',
     highlights: [
-      'Implements a standalone Point Quadtree for spatial lookup. The matching service does not use it.',
-      'Matches drivers and passengers, with results sortable by better, cheaper or closer.',
+      'The matching module ranks rides by driver rating, price or distance. It is not connected to the interface yet.',
     ],
     repoUrl: 'https://github.com/razvicosma/Ride-Sharing-App',
     featured: true,
@@ -548,7 +547,6 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
       'The live StrategyEngine updates its state with each new price bar and headline, received over WebSocket. The backtest is a separate vectorized implementation, used to check the live engine.',
     highlights: [
       'Developed and evaluated on 22 years of synthetic data spanning 68,904 hourly bars and 45,937 news headlines.',
-      'Uses four rules: go short after sharp price falls, trade Fridays based on production news, go long for 72 bars after positive macro news, and go short after 48 bars without positive demand news.',
       'Checks the live StrategyEngine against the separate vectorized backtest on the last 3,000 bars (bot.py --verify).',
     ],
     repoUrl: 'https://github.com/OnlyChuds/aluminium-trading-bot',
@@ -603,13 +601,13 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
       { value: 'Live SSE', label: 'Decision Replay' },
     ],
     summary:
-      'Multi-agent social honeypot platform coordinated by a deterministic Python state machine, paired with a real-time Target Intelligence and Campaign Monitor dashboard for live decision replay.',
+      'Simulates social-engineering attacks with six AI agents. Fixed rules decide each step, and a live dashboard shows every decision.',
     architecture:
       'One Python controller moves each run through fixed stages (BOOT → RESEARCH → ENGAGE → WIN / DONE / ABORT) and saves every step in SQLite. Six agents write content using a language model served with vLLM, and a FastAPI and Next.js dashboard shows each decision live.',
     highlights: [
       'Coordinates 6 specialized agents (OSINT, Profile, Identity, Strategy, Messaging, QA Gate) across 22 channels and 10-turn live calls.',
       'Backed by 131 automated tests, including orchestrator, QA and end-to-end tests.',
-      'Streams a live SSE Target Intelligence & Campaign Monitor dashboard featuring a timeline scrubber and suspicion chart.',
+      'The live dashboard has a timeline you can scrub through and a suspicion chart.',
     ],
     repoUrl: 'https://github.com/OnlyChuds/agentic-social-honey-pot',
     demoUrl: 'https://www.youtube.com/watch?v=31mLhBaz1e4',
@@ -639,7 +637,7 @@ export const ONLYCHUDS_PROJECTS: ProjectEntry[] = [
       'Gemini reads the documents and supplier replies. A separate detector with 18 fixed rules flags risks. Buyers review them in a Next.js interface, where 7 approval policies can be edited while the app runs.',
     highlights: [
       'Reconciles ERP records against signed delivery slips, shipment updates, and supplier contracts. In the fictional Acme pilot, it caught 80,000 labels booked instead of 8,000.',
-      'Evaluates procurement risk through 18 detection rules and supports multilingual reply parsing across en, de, zh, ko, and pl.',
+      'Evaluates procurement risk through 18 detection rules and reads supplier replies in English, German, Chinese, Korean and Polish.',
       'Includes 7 plant approval policies that can be edited while the app runs.',
     ],
     repoUrl: 'https://github.com/OnlyChuds/takt-engine',
@@ -733,7 +731,7 @@ export const AWARDS: AwardEntry[] = [
     organization: 'OnlyChuds',
     projectId: 'onlychuds-hrt-algo-arena',
     description:
-      'Earned 2nd Place in algorithmic design by reverse-engineering the synthetic market simulator and modelling it, which raised cross-validated Sharpe from 0.57 to 3.52 on 10,000 synthetic sessions.',
+      'Placed 2nd in Algo Design by working out how the synthetic market simulator generates prices and modelling it, which raised cross-validated Sharpe from 0.57 to 3.52 on 10,000 synthetic sessions.',
   },
   {
     title: 'START Hack Munich 2026 — 3rd Place',
@@ -770,7 +768,7 @@ export const AWARDS: AwardEntry[] = [
     period: 'Nov. 2023',
     context: 'International 48-Hour Hackathon · Budapest',
     description:
-      'Competed in an international 48-hour engineering hackathon building a rapid software prototype under tight deadlines.',
+      'Competed in an international 48-hour engineering hackathon building a software prototype.',
   },
   {
     title: 'Cloudflight Coding Contest',
@@ -863,16 +861,6 @@ export const SKILL_GROUPS: SkillGroup[] = [
     ],
   },
 ];
-
-export function getIndividualProjects(): ProjectEntry[] {
-  return INDIVIDUAL_PROJECTS;
-}
-
-export function getOrganizationProjects(org: OrganizationSpotlight): ProjectEntry[] {
-  return org.projectIds
-    .map((id) => getProjectById(id))
-    .filter((project): project is ProjectEntry => project !== undefined);
-}
 
 export function getProjectById(id: string): ProjectEntry | undefined {
   return PROJECTS.find((project) => project.id === id);

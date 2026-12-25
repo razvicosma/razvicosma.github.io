@@ -33,6 +33,9 @@
     for (let i = from; i <= to + by; i += by) ctx.lineTo(...point(i));
   }
 
+  /** Newcomers get a calm first moment: forces grow from nothing to full strength. */
+  const easeIn = (time) => clamp((time - 0.4) / 1.6, 0, 1);
+
   class Game {
     bonus = 0; time = 0; say = ''; sayLeft = 0; lights = []; sparks = [];
     tell(text) { this.say = text; this.sayLeft = 1; }
@@ -335,7 +338,7 @@
 
     step(held) {
       this.tick();
-      this.v = clamp(this.v + (held ? -1.5 : 1.5) * STEP, -0.55, 0.55);
+      this.v = clamp(this.v + (held ? -1.5 : 1.5) * easeIn(this.time) * STEP, -0.55, 0.55);
       this.y += this.v * STEP;
       const d = this.at;
       this.trail.push([d, this.y]);
@@ -393,7 +396,7 @@
     step() {
       this.tick();
       this.d += Math.min(480, 215 + this.time * 5) * STEP;
-      this.x += this.way * Math.min(430, 190 + this.time * 5) * STEP;
+      this.x += this.way * Math.min(430, 190 + this.time * 5) * easeIn(this.time) * STEP;
       this.trail.push([this.x, this.d]);
       if (this.trail.length > 150) this.trail.shift();
       while (this.next < this.d + 1100) {
@@ -719,19 +722,34 @@
     if (state === 'playing' || shake) frame = requestAnimationFrame(loop);
   }
 
+  function resume() {
+    state = 'playing';
+    status.textContent = '';
+    last = performance.now();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(loop);
+  }
+
+  /** Leaving the game or the tab must not cost a life. */
+  function pause() {
+    release();
+    if (state !== 'playing') return;
+    cancelAnimationFrame(frame);
+    state = 'paused';
+    status.textContent = 'Paused. Press to continue.';
+    draw();
+  }
+
   function press() {
     if (state === 'over' && performance.now() - endedAt < 450) return;
+    held = true;
+    if (state === 'paused') return resume();
     if (state !== 'playing') {
       now = new GAMES[pick]();
-      state = 'playing';
       spare = shake = 0;
-      status.textContent = '';
-      last = performance.now();
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(loop);
+      resume();
     }
     now.press();
-    held = true;
   }
 
   function resize() {
@@ -774,7 +792,9 @@
     turn = sideOf(e);
   });
   canvas.addEventListener('pointermove', (e) => { if (held && turn && e.buttons) turn = sideOf(e); });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) canvas.addEventListener(type, release);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
+  canvas.addEventListener('blur', pause);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('keydown', (e) => {
     if (!isKey(e)) return;

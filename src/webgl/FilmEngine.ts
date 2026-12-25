@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {
@@ -23,6 +22,7 @@ import { createSiliconCircuitAssembly } from './scenes/SiliconCircuitAssembly';
 import { createTransitionBridgeAssembly } from './scenes/TransitionBridgeAssembly';
 import { computeTransitionEnergy, getActiveBridge } from './shaders/morphField';
 import { createTransitionPostPass } from './shaders/TransitionPostPass';
+import { ScenePass } from './ScenePass';
 import { createStudioRig, type StudioRig } from './studio';
 import { createStudioTextures } from './textures';
 import type {
@@ -236,7 +236,7 @@ export class FilmEngine {
   private renderer: THREE.WebGLRenderer | null = null;
   private renderTarget: THREE.WebGLRenderTarget | null = null;
   private composer: EffectComposer | null = null;
-  private renderPass: RenderPass | null = null;
+  private renderPass: ScenePass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private transitionPostPass: ShaderPass | null = null;
   private outputPass: OutputPass | null = null;
@@ -269,7 +269,6 @@ export class FilmEngine {
   private viewportWidth = 0;
   private viewportHeight = 0;
   private currentDpr = 0;
-  private canvasRect: DOMRect | null = null;
 
   private bloomEnabled = true;
   private qualityTier = 0;
@@ -321,6 +320,11 @@ export class FilmEngine {
     if (hit) {
       this.callbacks.onPanelSelect?.(hit.projectId);
     }
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.studioRig?.rebuildEnvironment();
+    this.renderNeeded = true;
   };
 
   constructor(canvas: HTMLCanvasElement, callbacks: FilmEngineCallbacks = {}) {
@@ -433,6 +437,8 @@ export class FilmEngine {
     const rtWidth = Math.max(1, Math.floor(width * initialPixelRatio));
     const rtHeight = Math.max(1, Math.floor(height * initialPixelRatio));
     let composer: EffectComposer;
+    let samples = 0;
+    let targetType: THREE.TextureDataType = THREE.UnsignedByteType;
     try {
       const gl = renderer.getContext();
       const hasFloatRT = renderer.capabilities.isWebGL2
@@ -448,16 +454,19 @@ export class FilmEngine {
           : 0;
       const renderTarget = new THREE.WebGLRenderTarget(rtWidth, rtHeight, {
         type: rtType,
-        samples: rtSamples,
+        // Only the scene itself is antialiased (see ScenePass); full-screen passes gain nothing from it.
+        depthBuffer: rtSamples === 0,
       });
       composer = new EffectComposer(renderer, renderTarget);
       this.renderTarget = renderTarget;
+      samples = rtSamples;
+      targetType = rtType;
     } catch {
       this.renderTarget = null;
       composer = new EffectComposer(renderer);
     }
 
-    const renderPass = new RenderPass(this.scene, this.camera);
+    const renderPass = new ScenePass(this.scene, this.camera, samples, targetType);
     const initialHalfW = Math.max(1, Math.floor(rtWidth * 0.5));
     const initialHalfH = Math.max(1, Math.floor(rtHeight * 0.5));
     const bloomPass = new UnrealBloomPass(
@@ -490,6 +499,7 @@ export class FilmEngine {
     // Pointer leave & click interactions on canvas (pointermove is coalesced via setPointer)
     this.canvas.addEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.addEventListener('click', this.handleCanvasClick);
+    this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.callbacks.onLoadProgress?.(85, '3D Assemblies');
     await yieldToPaint();
@@ -602,8 +612,6 @@ export class FilmEngine {
     this.isMobile = window.innerWidth < 768;
     const targetRatio = this.computeTargetDpr();
 
-    this.canvasRect = this.canvas.getBoundingClientRect();
-
     if (
       width === this.viewportWidth &&
       height === this.viewportHeight &&
@@ -691,6 +699,7 @@ export class FilmEngine {
 
     this.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
     this.canvas.removeEventListener('click', this.handleCanvasClick);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.canvas.style.cursor = '';
 
     for (let i = 0; i < this.assemblies.length; i++) {
@@ -1110,7 +1119,7 @@ export class FilmEngine {
     clientX: number,
     clientY: number
   ): { projectId: string; panelIndex: number } | null {
-    const rect = this.canvasRect ?? (this.canvasRect = this.canvas.getBoundingClientRect());
+    const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;

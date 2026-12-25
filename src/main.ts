@@ -276,6 +276,8 @@ async function bootstrap(): Promise<void> {
 
   // Initial HUD state (avoid duplicate call when engine.setProgress(0) emits onProgressUpdate)
   if (engine) {
+    // The window may have been resized or rotated while the film was loading.
+    engine.resize();
     engine.setProgress(0);
 
     // Smooth pointer tracking for subtle rim light & parallax (coalesced to rAF)

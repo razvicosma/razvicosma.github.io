@@ -207,11 +207,6 @@ export function applyMorphDissolve<T extends THREE.Material>(
 }
 
 /**
- * Backwards-compatible alias for `applyMorphDissolve`.
- */
-export const patchMaterialWithDissolve = applyMorphDissolve;
-
-/**
  * Patch an array of materials to share the same MorphDissolveUniforms state.
  */
 export function patchMaterialsWithDissolve(

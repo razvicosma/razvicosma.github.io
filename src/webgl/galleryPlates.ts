@@ -1601,17 +1601,6 @@ function renderPlateTexture(
   return texture;
 }
 
-export function createGalleryPlateTexture(
-  projectId: string,
-  options: GalleryPlateOptions = {},
-): THREE.CanvasTexture {
-  const spec = PLATE_SPECS.find((entry) => entry.id === projectId);
-  if (!spec) {
-    throw new Error(`Unknown gallery plate id "${projectId}"`);
-  }
-  return renderPlateTexture(spec, options);
-}
-
 export function createPanelTextures(
   options: GalleryPlateOptions = {},
 ): Record<string, THREE.CanvasTexture> {
