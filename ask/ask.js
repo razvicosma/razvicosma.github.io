@@ -8,9 +8,10 @@
   close.setAttribute('aria-label', 'Close');
   const form = el('form', {}, input, el('button', { className: 'go', textContent: 'Ask' }));
   const out = el('div'); out.setAttribute('role', 'status');
+  let typing = false;
   const examples = el('div', { className: 'ex' });
   for (const text of ['What does he study?', 'Has he worked on anything medical?', 'Is he looking for a job?'])
-    examples.append(el('button', { type: 'button', textContent: text, onclick: () => { ask(text); if (!touch) input.focus(); } }));
+    examples.append(el('button', { type: 'button', textContent: text, onclick: () => { ask(text); if (!touch || typing) input.focus({ preventScroll: true }); } }));
   const title = el('h2', { id: 'ask-title', tabIndex: -1, textContent: 'Ask about Răzvan' });
   const box = el('dialog', { className: 'ask' }, el('header', {}, title, close), form, examples, out,
     el('p', { className: 'note', textContent: 'Runs entirely in your browser, so your questions never leave your device. Answers can be wrong.' }));
@@ -76,7 +77,11 @@
   form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
   // iPhones hide the keyboard when a form is sent. Sending without the form keeps it up for the next question.
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(input.value); } });
-  form.lastChild.addEventListener('mousedown', (e) => { if (document.activeElement === input) e.preventDefault(); });
+  // Pressing a button leaves the keyboard as it was: open stays open, closed stays closed.
+  for (const area of [form.lastChild, examples]) {
+    area.addEventListener('pointerdown', () => { typing = document.activeElement === input; });
+    area.addEventListener('mousedown', (e) => { if (typing) e.preventDefault(); });
+  }
   // Keeps the box in the part of the screen the keyboard leaves free.
   const view = window.visualViewport;
   function fit() {
