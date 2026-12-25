@@ -39,6 +39,9 @@ const QUALITY_WINDOW_FRAMES = 45;
 /** Above a steady 33 ms, so a 30 fps cap (low-power mode) never counts as a slow device. */
 const QUALITY_THRESHOLD_MS = 38;
 const BLEND_HALF_WINDOW = 0.032;
+const SCENE_COUNT = 7;
+/** Work per frame while the visitor may already be scrolling. */
+const BACKGROUND_SLICE_MS = 5;
 const SPRING_OMEGA = 22.0;
 
 interface CameraPose {
@@ -193,12 +196,12 @@ function evalSegmentPose(
 }
 
 /** Runs a stepped job in short slices so no single one blocks the page. */
-async function runInSlices<T>(steps: Generator<void, T>): Promise<T> {
+async function runInSlices<T>(steps: Generator<void, T>, budgetMs = 24): Promise<T> {
   let sliceStart = performance.now();
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
-    if (performance.now() - sliceStart > 24) {
+    if (performance.now() - sliceStart > budgetMs) {
       await yieldToPaint();
       sliceStart = performance.now();
     }
@@ -243,8 +246,13 @@ export class FilmEngine {
 
   private studioRig: StudioRig | null = null;
   private textures: StudioTextures | null = null;
+  /** Everything that is ready to draw. */
   private assemblies: SceneAssembly[] = [];
+  /** The seven scenes in scroll order; a scene that is not built yet is a gap. */
   private sceneAssemblies: SceneAssembly[] = [];
+  private building = true;
+  private sceneShown = false;
+  private warmTarget: THREE.WebGLRenderTarget | null = null;
   private bridgeAssembly: TransitionBridgeController | null = null;
   private onlyChudsAssembly: InteractiveOnlyChudsAssembly | null = null;
   private galleryAssembly: InteractiveGalleryAssembly | null = null;
@@ -377,61 +385,14 @@ export class FilmEngine {
     await yieldToPaint();
     if (this.disposed) return;
 
-    // 85% 3D Assemblies in exact PDF-CV chapter order
+    // Only the first scene now. The others are built behind it, in scroll order (see buildRest).
     const monolith = createMonolithAssembly(this.textures);
+    this.sceneAssemblies = new Array<SceneAssembly>(SCENE_COUNT);
+    this.sceneAssemblies[0] = monolith;
+    this.assemblies = [monolith];
+    this.scene.add(monolith.group);
     await yieldToPaint();
     if (this.disposed) return;
-    const chronometer = createChronometerRingAssembly(this.textures);
-    await yieldToPaint();
-    if (this.disposed) return;
-    const field = await runInSlices(retinaFieldSteps());
-    await yieldToPaint();
-    const noise = await runInSlices(noiseVolumeSteps());
-    await yieldToPaint();
-    if (this.disposed) return;
-    const octVolume = createOctVolumeAssembly(this.textures, { field, noise });
-    await yieldToPaint();
-    if (this.disposed) return;
-    const silicon = createSiliconCircuitAssembly(this.textures);
-    await yieldToPaint();
-    if (this.disposed) return;
-    const onlyChuds = createOnlyChudsCoreAssembly(this.textures);
-    await yieldToPaint();
-    if (this.disposed) return;
-    const gallery = createGalleryColumnAssembly(this.textures);
-    await yieldToPaint();
-    if (this.disposed) return;
-    const horizon = createHorizonAssembly(this.textures);
-    await yieldToPaint();
-    if (this.disposed) return;
-    const bridge = createTransitionBridgeAssembly(this.textures);
-
-    this.onlyChudsAssembly = onlyChuds;
-    this.galleryAssembly = gallery;
-    this.interactiveMeshes = gallery.getInteractiveMeshes();
-    this.sceneAssemblies = [
-      monolith,
-      chronometer,
-      octVolume,
-      silicon,
-      onlyChuds,
-      gallery,
-      horizon,
-    ];
-    this.bridgeAssembly = bridge;
-    this.assemblies = [
-      monolith,
-      chronometer,
-      octVolume,
-      silicon,
-      onlyChuds,
-      gallery,
-      horizon,
-      bridge,
-    ];
-    for (let i = 0; i < this.assemblies.length; i++) {
-      this.scene.add(this.assemblies[i].group);
-    }
 
     // True HDR HalfFloat + WebGL2 MSAA EffectComposer with safe fallback
     const rtWidth = Math.max(1, Math.floor(width * initialPixelRatio));
@@ -506,11 +467,10 @@ export class FilmEngine {
     if (this.disposed) return;
 
     this.resize();
-    await runInSlices(bridge.captureKeyframeSteps(this.sceneAssemblies, this.isMobile));
-    await yieldToPaint();
-    if (this.disposed) return;
-    this.capturedIsMobile = this.isMobile;
-    await this.prewarmTexturesAndShaders(renderer);
+    this.warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: targetType });
+    this.updateCamera(this.progress, this.isMobile);
+    this.studioRig.updateAtmosphere(this.scene, this.progress, 0);
+    await this.warmUp(renderer, monolith.group);
     if (this.disposed) return;
 
     this.updateCamera(this.progress, this.isMobile);
@@ -527,6 +487,146 @@ export class FilmEngine {
     if (!this.paused) {
       this.startLoop();
     }
+    void this.buildRest(renderer, this.textures);
+  }
+
+  /** The scene the visitor is looking at. */
+  private sceneAt(p: number): number {
+    const i = SEGMENT_ENDS.findIndex((end) => p < end);
+    return i < 0 ? SCENE_COUNT - 1 : i;
+  }
+
+  /** Builds scenes 2 to 7 while scene 1 is on screen. A visitor who jumps ahead gets that scene next. */
+  private async buildRest(renderer: THREE.WebGLRenderer, textures: StudioTextures): Promise<void> {
+    const build: Array<() => SceneAssembly | Promise<SceneAssembly>> = [
+      () => this.sceneAssemblies[0],
+      () => createChronometerRingAssembly(textures),
+      async () => {
+        const field = await runInSlices(retinaFieldSteps(), BACKGROUND_SLICE_MS);
+        const noise = await runInSlices(noiseVolumeSteps(), BACKGROUND_SLICE_MS);
+        return createOctVolumeAssembly(textures, { field, noise });
+      },
+      () => createSiliconCircuitAssembly(textures),
+      () => createOnlyChudsCoreAssembly(textures),
+      () => createGalleryColumnAssembly(textures),
+      () => createHorizonAssembly(textures),
+    ];
+    try {
+      const small = [
+        textures.brushedNormal,
+        textures.brushedRoughness,
+        textures.circuitBump,
+        textures.particle,
+        ...Object.values(textures.panelTextures),
+      ];
+      const bridge = createTransitionBridgeAssembly(textures);
+      await yieldToPaint();
+      for (let left = SCENE_COUNT - 1; left > 0; left--) {
+        const wanted = this.sceneAt(this.targetProgress);
+        let next = wanted;
+        for (let step = 0; step < SCENE_COUNT && this.sceneAssemblies[next]; step++) {
+          next = (next + 1) % SCENE_COUNT;
+        }
+        if (this.disposed) return bridge.dispose();
+        const made = await build[next]();
+        await yieldToPaint();
+        if (this.disposed) {
+          made.dispose();
+          return bridge.dispose();
+        }
+        // The gallery's plate textures are the only large uploads: one per frame.
+        while (small.length > (next === 5 ? 0 : Math.max(0, small.length - 1))) {
+          const texture = small.shift();
+          if (texture) renderer.initTexture(texture);
+          await yieldToPaint();
+        }
+        await this.warmUp(renderer, made.group);
+        if (this.disposed) {
+          made.dispose();
+          return bridge.dispose();
+        }
+        this.sceneAssemblies[next] = made;
+        this.assemblies = this.sceneAssemblies.filter(Boolean);
+        if (this.bridgeAssembly) this.assemblies.push(bridge);
+        this.renderNeeded = true;
+        if (next === 4) {
+          this.onlyChudsAssembly = made as InteractiveOnlyChudsAssembly;
+          this.onlyChudsAssembly.setHoveredNode(this.onlyChudsHoveredIndex);
+        }
+        if (next === 5) {
+          this.galleryAssembly = made as InteractiveGalleryAssembly;
+          this.interactiveMeshes = this.galleryAssembly.getInteractiveMeshes();
+          if (this.uiHoveredIndex >= 0) this.galleryAssembly.setHoveredIndex(this.uiHoveredIndex);
+        }
+        // The change from one scene to the next needs both of them.
+        for (const pair of [next - 1, next]) {
+          if (this.sceneAssemblies[pair] && this.sceneAssemblies[pair + 1]) {
+            await runInSlices(
+              bridge.captureKeyframeSteps(this.sceneAssemblies, this.isMobile, pair),
+              BACKGROUND_SLICE_MS,
+            );
+          }
+        }
+        if (this.disposed) return bridge.dispose();
+        if (!this.bridgeAssembly) {
+          await this.warmUp(renderer, bridge.group);
+          if (this.disposed) return bridge.dispose();
+          this.capturedIsMobile = this.isMobile;
+          bridge.setQualityTier(this.qualityTier);
+          this.bridgeAssembly = bridge;
+          this.assemblies.push(bridge);
+        }
+        await yieldToPaint();
+      }
+    } catch (error) {
+      // The scenes that are ready keep working; the text covers the rest.
+      if (import.meta.env.DEV) console.error(error);
+    }
+    if (this.disposed) return;
+    this.building = false;
+    this.resetQualityWindow();
+    // Turned the phone while scenes were being built.
+    if (this.bridgeAssembly && this.capturedIsMobile !== this.isMobile) {
+      this.bridgeAssembly.captureKeyframes(this.sceneAssemblies, this.isMobile);
+      this.capturedIsMobile = this.isMobile;
+    }
+    this.callbacks.onAllScenesReady?.();
+  }
+
+  /** Compiles a group off the main thread, then draws it once out of sight so its buffers are uploaded. */
+  private async warmUp(renderer: THREE.WebGLRenderer, group: THREE.Group): Promise<void> {
+    const shown: Array<[THREE.Object3D, boolean]> = [];
+    group.traverse((node) => {
+      shown.push([node, node.visible]);
+      node.visible = true;
+    });
+    renderer.setRenderTarget(this.composer?.readBuffer ?? null);
+    const ready = renderer.compileAsync(group, this.camera, this.scene);
+    renderer.setRenderTarget(null);
+    await ready;
+    await yieldToPaint();
+    if (this.disposed) return;
+    const others = this.assemblies.map(({ group: g }) => [g, g.visible] as const);
+    for (const [g] of others) g.visible = false;
+    group.visible = true;
+    this.scene.add(group);
+    renderer.setRenderTarget(this.warmTarget);
+    renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(null);
+    for (const [g, visible] of others) g.visible = visible;
+    for (const [node, visible] of shown) node.visible = visible;
+    // Its own update decides when it shows; until it joins the list it stays hidden.
+    if (!this.assemblies.some((a) => a.group === group)) group.visible = false;
+    await yieldToPaint();
+  }
+
+  /** Fades the picture out over a scene that is still being built, and back in when it is ready. */
+  private syncSceneShown(): void {
+    const ready = Boolean(this.sceneAssemblies[this.sceneAt(this.progress)]);
+    if (ready === this.sceneShown) return;
+    this.sceneShown = ready;
+    this.canvas.style.transition = `opacity ${ready ? 500 : 200}ms ease-out`;
+    this.canvas.style.opacity = ready ? '1' : '0';
   }
 
   setProgress(p: number): void {
@@ -636,7 +736,7 @@ export class FilmEngine {
       this.composer.setSize(width, height);
     }
 
-    if (this.initialized && this.bridgeAssembly && this.capturedIsMobile !== this.isMobile) {
+    if (!this.building && this.bridgeAssembly && this.capturedIsMobile !== this.isMobile) {
       this.bridgeAssembly.captureKeyframes(this.sceneAssemblies, this.isMobile);
       for (let i = 0; i < this.assemblies.length; i++) {
         this.assemblies[i].update(this.progress, this.elapsedTime, this.pointer, this.isMobile);
@@ -709,6 +809,7 @@ export class FilmEngine {
     this.assemblies = [];
     this.sceneAssemblies = [];
     this.bridgeAssembly = null;
+    this.canvas.style.opacity = '';
     this.onlyChudsAssembly = null;
     this.galleryAssembly = null;
     this.capturedIsMobile = null;
@@ -725,6 +826,7 @@ export class FilmEngine {
     this.transitionPostPass?.dispose();
     this.outputPass?.dispose();
     this.renderTarget?.dispose();
+    this.warmTarget?.dispose();
     this.composer?.dispose();
     this.renderPass = null;
     this.bloomPass = null;
@@ -769,73 +871,6 @@ export class FilmEngine {
     return Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2);
   }
 
-  private async prewarmTexturesAndShaders(renderer: THREE.WebGLRenderer): Promise<void> {
-    if (this.textures) {
-      renderer.initTexture(this.textures.brushedNormal);
-      renderer.initTexture(this.textures.brushedRoughness);
-      renderer.initTexture(this.textures.circuitBump);
-      renderer.initTexture(this.textures.particle);
-
-      const plateTextures = Object.values(this.textures.panelTextures);
-      for (let i = 0; i < plateTextures.length; i++) {
-        renderer.initTexture(plateTextures[i]);
-      }
-    }
-
-    const savedVisibility: Array<{ node: THREE.Object3D; visible: boolean }> = [];
-    this.scene.traverse((node) => {
-      savedVisibility.push({ node, visible: node.visible });
-      node.visible = true;
-    });
-
-    try {
-      this.updateCamera(this.progress, this.isMobile);
-      this.studioRig?.updateAtmosphere(this.scene, this.progress, 0);
-      for (const { group } of this.assemblies) group.visible = false;
-
-      // One object per step: compile off the main thread for the target it is really drawn into,
-      // then draw it once so its buffers are uploaded before the visitor scrolls to it.
-      for (let i = 0; i < this.assemblies.length; i++) {
-        const { group } = this.assemblies[i];
-        group.visible = true;
-        renderer.setRenderTarget(this.composer?.readBuffer ?? null);
-        const ready = renderer.compileAsync(group, this.camera, this.scene);
-        renderer.setRenderTarget(null);
-        await ready;
-        await yieldToPaint();
-        if (this.disposed) return;
-
-        if (this.transitionPostPass) {
-          this.transitionPostPass.enabled = i === this.assemblies.length - 1;
-        }
-        if (this.composer) {
-          this.composer.render();
-        } else {
-          renderer.render(this.scene, this.camera);
-        }
-        group.visible = false;
-        this.callbacks.onLoadProgress?.(
-          85 + Math.round((14 * (i + 1)) / this.assemblies.length),
-          'Preparing scenes',
-        );
-        await yieldToPaint();
-        if (this.disposed) return;
-      }
-    } finally {
-      if (this.transitionPostPass) {
-        this.transitionPostPass.enabled = false;
-      }
-      for (let i = 0; i < savedVisibility.length; i++) {
-        savedVisibility[i].node.visible = savedVisibility[i].visible;
-      }
-      if (!this.disposed) {
-        for (let i = 0; i < this.assemblies.length; i++) {
-          this.assemblies[i].update(this.progress, 0, this.pointer, this.isMobile);
-        }
-      }
-    }
-  }
-
   private startLoop(): void {
     this.lastTimestamp = performance.now();
     const tick = (now: number): void => {
@@ -872,8 +907,8 @@ export class FilmEngine {
   }
 
   private recordPerformanceSample(rawDeltaMs: number): void {
-    // Ignore large pauses caused by tab switches
-    if (rawDeltaMs > 250) return;
+    // Ignore large pauses caused by tab switches, and the time when scenes are still being built
+    if (rawDeltaMs > 250 || this.building) return;
 
     if (this.frameRingCount < QUALITY_WINDOW_FRAMES) {
       this.frameDeltaRing[this.frameRingIndex] = rawDeltaMs;
@@ -925,6 +960,7 @@ export class FilmEngine {
   }
 
   private stepSimulation(dt: number): void {
+    if (this.building || !this.sceneShown) this.syncSceneShown();
     // Advance single-rAF critically-damped spring toward targetProgress
     const prevProgress = this.progress;
     const delta = this.progress - this.targetProgress;

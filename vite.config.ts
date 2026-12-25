@@ -1,3 +1,4 @@
+import { heroOverlayHtml } from './src/ui/renderFilmOverlays';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
@@ -18,6 +19,7 @@ function staticPages(): Plugin {
       handler: (html) => {
         const parts: Record<string, string> = {
           '<!--JSON-LD-->': `<script type="application/ld+json">${homeJsonLd()}</script>`,
+          '<!--HERO-->': heroOverlayHtml(),
           '<!--NAV-->': siteNav('/'),
           '<!--SUMMARY-->': homeSummary(),
         };

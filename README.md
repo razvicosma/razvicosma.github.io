@@ -28,4 +28,5 @@ The build writes the finished site to the repository root, which GitHub Pages se
 | `src/data` | Text and facts |
 | `src/webgl` | The 3D film |
 | `src/seo` | Generator for the static pages |
+| `static/ask` | The Ask box: two small models that run in the browser |
 | `static` | Files copied as they are |

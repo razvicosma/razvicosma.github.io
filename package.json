@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && rm -rf assets cv fonts img logos projects about research onlychuds && cp -R dist/. . && rm -rf dist",
+    "build": "tsc --noEmit && vite build && rm -rf assets ask cv fonts img logos projects about research onlychuds && cp -R dist/. . && rm -rf dist",
     "preview": "vite preview --outDir .. --port 4173"
   },
   "dependencies": {
