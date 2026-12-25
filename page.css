@@ -1,3 +1,8 @@
+/* Web fonts, served from this site. Licence: /fonts/OFL.txt */
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/cormorant-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/cormorant-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 400 600; font-display: swap; src: url('/fonts/jakarta-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 400 600; font-display: swap; src: url('/fonts/jakarta-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Fallbacks sized like the web fonts, so nothing moves when those arrive. */
 @font-face { font-family: 'Cormorant Fallback'; src: local('Georgia'); size-adjust: 88.6%; ascent-override: 104.2%; descent-override: 32.4%; line-gap-override: 0%; }
 @font-face { font-family: 'Jakarta Fallback'; src: local('Arial'); size-adjust: 104.2%; ascent-override: 99.6%; descent-override: 21.3%; line-gap-override: 0%; }
@@ -137,7 +142,8 @@ body.pg { margin: 0; overflow-x: clip; }
 }
 .pg .facts { display: grid; gap: 1.5rem 3rem; margin: clamp(2.5rem, 5vw, 4rem) 0 0; }
 .pg .facts dt { color: var(--muted); font-size: 0.9375rem; }
-.pg .facts dd { margin: 0; }
+.pg .facts > * { min-width: 0; }
+.pg .facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (min-width: 40rem) { .pg .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 60rem) { .pg .wrap > .facts { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } }
 .pg .split > .facts { margin: 0; }
@@ -145,7 +151,7 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .qa { display: grid; gap: 2rem; }
 .pg .qa p { margin: 0.375rem 0 0; }
 .pg .steps { display: grid; gap: 2rem; padding: 0; list-style: none; counter-reset: s; }
-.pg .steps li { display: grid; grid-template-columns: 3rem 1fr; margin: 0; counter-increment: s; }
+.pg .steps li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); margin: 0; counter-increment: s; }
 .pg .steps li::before { content: counter(s); grid-row: span 2; color: var(--accent); font: 500 2.25rem/0.9 var(--serif); font-variant-numeric: lining-nums; }
 .pg .steps p { margin: 0.25rem 0 0; }
 .pg .cite { font-size: 1.125rem; }
@@ -172,7 +178,7 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .results li { display: grid; gap: 0.125rem 2rem; margin: 0; }
 .pg .results strong { font: 500 1.75rem/1.15 var(--serif); color: var(--accent); }
 .pg .results p { margin: 0; color: var(--muted); }
-@media (min-width: 40rem) { .pg .results li { grid-template-columns: 17rem 1fr; align-items: baseline; } }
+@media (min-width: 40rem) { .pg .results li { grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); align-items: baseline; } }
 .pg .people { display: grid; gap: 1rem; padding: 0; list-style: none; font-size: 1.125rem; }
 .pg .people li { margin: 0; }
 .pg .people a { display: inline-block; padding: 0.25rem 0; }
@@ -243,7 +249,7 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .contact { padding: clamp(5rem, 10vw, 9rem) var(--gut) 3.5rem; }
 .pg .contact h2 { margin-bottom: 1rem; }
 .pg .contact .meta { margin: 1rem 0 0; }
-.pg .mail a { display: inline-block; font: 500 clamp(1.75rem, 5vw, 3.75rem)/1.2 var(--serif); }
+.pg .mail a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font: 500 clamp(1.75rem, 5vw, 3.75rem)/1.2 var(--serif); }
 .pg .foot-links { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin: 0; padding: 0; list-style: none; }
 .pg .foot-links li { margin: 0; }
 .pg .foot-links a { display: inline-block; padding: 0.5rem 0; }
@@ -269,6 +275,8 @@ body.pg { margin: 0; overflow-x: clip; }
 .pg .scores td:last-child { font-weight: 600; }
 .pg .scores th:last-child, .pg .scores td:last-child { padding-right: 0; }
 .pg .scores td { white-space: nowrap; }
+/* Very large browser text on a phone */
+@media (max-width: 16rem) { .pg .scores th, .pg .scores td { white-space: normal; overflow-wrap: anywhere; } .pg h1, .pg h2, .pg h3 { overflow-wrap: anywhere; } }
 @media (max-width: 24rem) {
   .pg .scores { font-size: 0.9375rem; }
   .pg .scores th, .pg .scores td { padding-right: 0.625rem; }

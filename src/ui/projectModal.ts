@@ -198,6 +198,16 @@ function renderModalMarkup(project: ProjectEntry): string {
       aria-labelledby="modal-project-title"
       tabindex="-1"
     >
+      <button
+        type="button"
+        class="modal-close-btn"
+        data-close-modal="true"
+        aria-label="Close project details"
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 4L14 14M14 4L4 14" />
+        </svg>
+      </button>
       <div class="project-modal-topbar">
         <div class="project-modal-meta">
           ${orgPrefixHtml}
@@ -205,16 +215,6 @@ function renderModalMarkup(project: ProjectEntry): string {
           <span class="project-modal-meta-sep" aria-hidden="true">/</span>
           <span class="project-modal-context">${escapeHtml(project.context)}</span>
         </div>
-        <button
-          type="button"
-          class="modal-close-btn"
-          data-close-modal="true"
-          aria-label="Close project details"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 4L14 14M14 4L4 14" />
-          </svg>
-        </button>
       </div>
 
       ${badgesHtml}
@@ -310,14 +310,14 @@ export function initProjectModal(root: HTMLElement): ProjectModalController {
     if (event.shiftKey) {
       if (active === first || active === dialogEl || !dialogEl.contains(active)) {
         event.preventDefault();
-        last.focus({ preventScroll: true });
+        last.focus();
       }
       return;
     }
 
     if (active === last || !dialogEl.contains(active)) {
       event.preventDefault();
-      first.focus({ preventScroll: true });
+      first.focus();
     }
   };
 

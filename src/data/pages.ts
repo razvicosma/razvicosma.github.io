@@ -24,7 +24,7 @@ export interface ProjectPage {
 
 export const SITE_CREATED = '2026-07-03T01:46:09+03:00';
 /** Bump by hand when page content really changes: feeds sitemap lastmod and dateModified. */
-export const CONTENT_UPDATED = '2026-12-24T15:05:00+02:00';
+export const CONTENT_UPDATED = '2026-12-25T15:30:00+02:00';
 
 export const BIO =
   'Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.';
@@ -160,7 +160,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'Rules: bet on a fall (go short) after sharp price drops, trade Fridays based on production news, bet on a rise (go long) for 72 bars after positive macro news, and go short at half size after 48 bars without positive demand news.',
       'P2, the source of the figures here, differs from the live bot in three ways. It reacts only to falls over 8 bars, while the live bot also checks 6 bars. It leaves out the short after missing demand news, and its Friday short uses 70% of capital instead of 100%.',
       'P2 was also run separately on each half of the data. It returned 12.75% a year in the first half and 12.64% a year in the second, out-of-sample half. These are higher than the full-period 9.14% because each half restarts at $1 million while positions are capped at 20 lots, so growth slows as capital rises.',
-      'Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest and 12.3% in the out-of-sample half, against 40.8% for buy-and-hold. Each period is a separate run starting from $1 million, so the two figures are not directly comparable.',
+      'Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest, against 40.8% for buy-and-hold, and 12.3% in the out-of-sample half, against 31.9%. Each period is a separate run starting from $1 million, so compare figures only within the same period.',
       'The competition ran for one day, on muniQuant’s qualifier server: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.',
     ],
     languages: ['Python'],
@@ -208,7 +208,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
       'Agentic Social Honeypot simulates social-engineering attacks with six cooperating AI agents, so organizations can learn to recognize them. OnlyChuds built it for the revel8 challenge at START Hack Munich 2026, where it placed 3rd. The agents write the content, while fixed rules in ordinary code decide when a run moves to the next stage.',
     details: [
       'Targets were simulated: practice used AI twins of revel8’s founders, who had consented, and scoring used hidden personas.',
-      'The team ran its own text model (with vLLM) and image model (with ComfyUI) on dedicated cloud GPUs.',
+      'The team hosted open Qwen models for text (with vLLM) and images (with ComfyUI) on dedicated cloud GPUs.',
       'Progress is saved in a SQLite database, so a run can resume after a crash. A mock API makes it possible to test offline.',
     ],
     languages: ['Python', 'TypeScript'],
@@ -279,7 +279,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     details: [
       'Cohort: patients with paroxysmal supraventricular tachycardia and stays of 1 to 30 days.',
       'Features: mean, minimum, maximum, count and slope of each bedside measurement, plus age and sex.',
-      'Test results: MAE 2.90 days, RMSE 3.91 days, R² 0.31. Treat them as exploratory: tuning saw the test split and the cohort is small.',
+      'Test results: MAE 2.90 days, RMSE 3.91 days, R² 0.31.',
     ],
     languages: ['Python'],
     faq: [
@@ -291,15 +291,15 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   {
     projectId: 'ride-sharing-app',
-    tagline: 'Matches drivers with passengers and sorts the results by better, cheaper or closer.',
+    tagline: 'Java ride-sharing prototype with a map interface and a separate matching module.',
     title: 'Ride Sharing Platform in Java, Spring Boot and Vaadin',
     description:
-      'A full-stack Java ride-sharing app with Spring Boot, a Vaadin interface, Google Maps, driver-passenger matching and a separate point quadtree module.',
+      'A full-stack Java ride-sharing prototype with Spring Boot, a Vaadin interface and Google Maps, plus separate matching and point quadtree modules.',
     answer:
-      'Ride Sharing Platform is a full-stack Java application that matches drivers with passengers. It uses Spring Boot for the services, Vaadin for the web interface and Google Maps for locations. Riders can sort matches by better, cheaper or closer.',
+      'Ride Sharing Platform is a full-stack Java prototype for choosing driver and passenger rides on a map. It uses Spring Boot for the services, Vaadin for the web interface and Google Maps for locations. A separate module can rank rides by driver rating, price or distance, but the interface does not use it yet and shows a sample match.',
     details: [
       'Built with Java 17, Spring Boot 3.4 and Vaadin 24. Start it with mvn spring-boot:run.',
-      'The repository also has a custom point quadtree, a structure for finding points near a location. It is a standalone module, and the matcher does not use it.',
+      'The repository also has a custom point quadtree, a structure for finding points near a location. It is a standalone module that the rest of the app does not use.',
       'There are three screens: login, profile and a map for choosing where a ride starts and ends.',
       'Accounts are saved to a file on the server with Java serialization, so the app needs no database. The map needs your own Google Maps API key.',
     ],

@@ -998,7 +998,8 @@ export function createHorizonAssembly(textures: StudioTextures): SceneAssembly {
       bladeAnchor.updateMatrix();
       for (let i = 0; i < MILESTONE_COUNT; i++) {
         const { sprite } = labels[i];
-        sprite.visible = labelOpacity > 0.01 && (!few || RESULTS[i].height > PHONE_LABEL_MIN_HEIGHT);
+        // Too narrow and too short: the three names would print over each other.
+        sprite.visible = labelOpacity > 0.01 && !(isMobile && isShort) && (!few || RESULTS[i].height > PHONE_LABEL_MIN_HEIGHT);
         if (!sprite.visible) continue;
         sprite.position.set(finWorldX[i], finHeights[i] + (isShort ? 0.16 : 0.27), -0.02).applyMatrix4(bladeAnchor.matrix);
         sprite.scale.set((labelScale * LABEL_W) / LABEL_H, labelScale, 1);

@@ -66,16 +66,6 @@
   text-underline-offset: 0.2em;
 }
 
-.loader-inner,
-.loader-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-
 .loader-ring {
   position: relative;
   width: 96px;
@@ -98,8 +88,7 @@
   stroke-width: 1.25;
 }
 
-.loader-arc,
-.loader-progress {
+.loader-arc {
   fill: none;
   stroke: var(--electric-iris, #9B87F5);
   stroke-width: 1.5;
@@ -109,7 +98,6 @@
     stroke-dasharray 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.loader-counter,
 #loader-counter,
 #loader-percent {
   position: absolute;
@@ -124,7 +112,6 @@
   color: var(--mist-pearl, #ECEAF4);
 }
 
-.loader-caption,
 #loader-caption,
 #loader-status {
   margin: 0;
@@ -247,8 +234,15 @@ html.no-webgl .site-chrome {
 }
 
 /* The menu has priority: the readout shows only where it fits beside it. */
-@media (max-width: 1199px) and (min-width: 54rem), (max-width: 599px) {
+/* In rem, so a larger browser text size also counts as less room. */
+@media (max-width: 74.99rem) and (min-width: 54rem), (max-width: 37.49rem) {
   .chrome-chapter-group {
+    display: none;
+  }
+}
+
+@media (max-width: 18rem) {
+  .chrome-skip {
     display: none;
   }
 }
@@ -323,10 +317,6 @@ html.no-webgl .site-chrome {
 
 .chrome-tick:hover::after {
   transform: scaleX(var(--tick-progress, 0)) scaleY(1.5);
-}
-
-.chrome-tick.is-past::before {
-  background-color: rgba(155, 135, 245, 0.35);
 }
 
 .chrome-tick.is-active::before,
@@ -561,8 +551,7 @@ html.no-webgl .site-chrome {
   will-change: transform;
 }
 
-.scene-copy,
-.scene-subtitle {
+.scene-copy {
   margin: 0;
   font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
   font-size: clamp(1rem, 1.15vw, 1.15rem);
@@ -628,8 +617,7 @@ html.no-webgl .site-chrome {
 }
 
 /* Scene 1 bottom-right minimal scroll cue (balances bottom-left hero at every width) */
-.scroll-cue,
-.scene-scroll-cue {
+.scroll-cue {
   position: absolute;
   left: auto;
   right: clamp(2rem, 5vw, 5.5rem);
@@ -720,9 +708,7 @@ html.no-webgl .site-chrome {
   top: clamp(13.5rem, 29.5vh, 16.75rem);
 }
 
-.pillar-rule,
-.pillar-line,
-.pillar-callout-rule {
+.pillar-rule {
   width: clamp(64px, 9vw, 128px);
   height: 1px;
   margin-top: 0.4rem;
@@ -734,11 +720,7 @@ html.no-webgl .site-chrome {
 }
 
 .pillar-callout--right .pillar-rule,
-.pillar-callout--right .pillar-line,
-.pillar-callout--right .pillar-callout-rule,
-.pillar-callout[data-side="right"] .pillar-rule,
-.pillar-callout[data-side="right"] .pillar-line,
-.pillar-callout[data-side="right"] .pillar-callout-rule {
+.pillar-callout[data-side="right"] .pillar-rule {
   background: linear-gradient(
     270deg,
     var(--electric-iris, #9B87F5) 0%,
@@ -801,9 +783,7 @@ html.no-webgl .site-chrome {
     line-height: 1.32;
   }
 
-  .pillar-rule,
-  .pillar-line,
-  .pillar-callout-rule {
+  .pillar-rule {
     margin-top: 0.25rem;
   }
 }
@@ -864,8 +844,7 @@ html.no-webgl .site-chrome {
   color: var(--electric-iris, #9B87F5);
 }
 
-.milestone-organization,
-.milestone-title {
+.milestone-organization {
   margin: 0 0 0.25rem;
   font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
   font-size: clamp(1.25rem, 1.8vw, 1.65rem);
@@ -983,8 +962,6 @@ html.no-webgl .site-chrome {
   outline-offset: 2px;
 }
 
-.onlychuds-strip-rank,
-.onlychuds-tab-index,
 .onlychuds-tab-meta {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-variant-numeric: tabular-nums;
@@ -1030,7 +1007,6 @@ html.no-webgl .site-chrome {
   pointer-events: auto;
 }
 
-.gallery-tabs,
 .gallery-strip-list {
   display: flex;
   flex-wrap: nowrap;
@@ -1163,7 +1139,6 @@ html.no-webgl .site-chrome {
   z-index: 2;
 }
 
-.recognition-pill,
 .recognition-item {
   display: inline-flex;
   align-items: center;
@@ -1288,14 +1263,12 @@ html.no-webgl .site-chrome {
     color: #C4B5FD;
   }
 
-  .scene-copy,
-  .scene-subtitle {
+  .scene-copy {
     font-size: 0.9375rem;
     line-height: 1.5;
   }
 
-  .scroll-cue,
-  .scene-scroll-cue {
+  .scroll-cue {
     position: static;
     transform: none;
     width: 100%;
@@ -1347,9 +1320,7 @@ html.no-webgl .site-chrome {
     border-top: 1px solid rgba(155, 135, 245, 0.24);
   }
 
-  .pillar-rule,
-  .pillar-line,
-  .pillar-callout-rule {
+  .pillar-rule {
     display: none;
   }
 
@@ -1466,7 +1437,6 @@ html.no-webgl .site-chrome {
     background-color: rgba(7, 7, 13, 0.96);
   }
 
-  .gallery-tabs,
   .gallery-strip-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1518,7 +1488,6 @@ html.no-webgl .site-chrome {
     background-color: rgba(7, 7, 13, 0.96);
   }
 
-  .recognition-pill,
   .recognition-item {
     min-height: 26px;
     padding: 0.2rem 0.5rem;
@@ -1675,47 +1644,6 @@ html.no-webgl #film-fallback {
   border-bottom-width: 1px;
 }
 
-.fallback-optical-ring {
-  position: relative;
-  width: clamp(148px, 18vw, 220px);
-  height: clamp(148px, 18vw, 220px);
-  border-radius: 9999px;
-  border: 1px solid rgba(155, 135, 245, 0.34);
-  box-shadow:
-    0 0 48px rgba(110, 86, 207, 0.2),
-    inset 0 0 32px rgba(155, 135, 245, 0.12);
-}
-
-.fallback-optical-ring::before,
-.fallback-optical-ring::after {
-  content: "";
-  position: absolute;
-  border-radius: 9999px;
-  border: 1px solid rgba(196, 181, 253, 0.2);
-}
-
-.fallback-optical-ring::before {
-  inset: 18%;
-}
-
-.fallback-optical-ring::after {
-  inset: 38%;
-  border-color: rgba(155, 135, 245, 0.48);
-}
-
-.fallback-horizon {
-  position: relative;
-  width: 82%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(155, 135, 245, 0) 0%,
-    var(--electric-iris, #9B87F5) 50%,
-    rgba(155, 135, 245, 0) 100%
-  );
-  box-shadow: 0 0 28px rgba(155, 135, 245, 0.45);
-}
-
 .fallback-visual svg {
   width: 78%;
   height: 78%;
@@ -1766,7 +1694,6 @@ html.no-webgl #film-fallback {
   min-height: 44px;
 }
 
-.fallback-project-grid,
 .fallback-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -1774,7 +1701,6 @@ html.no-webgl #film-fallback {
   margin-top: 1.5rem;
 }
 
-.fallback-project-card,
 .fallback-project-btn,
 .fallback-onlychuds-btn {
   display: flex;
@@ -1796,7 +1722,6 @@ html.no-webgl #film-fallback {
     background-color 220ms ease;
 }
 
-.fallback-project-card:hover,
 .fallback-project-btn:hover,
 .fallback-onlychuds-btn:hover {
   transform: translateY(-2px);
@@ -1804,7 +1729,6 @@ html.no-webgl #film-fallback {
   background-color: rgba(24, 20, 44, 0.88);
 }
 
-.fallback-project-card:focus-visible,
 .fallback-project-btn:focus-visible,
 .fallback-onlychuds-btn:focus-visible {
   outline: 2px solid var(--electric-iris, #9B87F5);
@@ -1860,20 +1784,18 @@ html.no-webgl #film-fallback {
 
 @media (prefers-reduced-motion: reduce) {
   #loader,
-  .loader-arc,
-  .loader-progress,
-  .chrome-tick,
-  .chrome-tick::before,
-  .chrome-tick::after,
-  .scene-overlay,
-  .milestone-callout,
-  .onlychuds-strip button,
-  .onlychuds-org-link,
-  .gallery-tab,
-  .gallery-strip button,
-  .fallback-project-card,
-  .fallback-project-btn,
-  .fallback-onlychuds-btn {
+.loader-arc,
+.chrome-tick,
+.chrome-tick::before,
+.chrome-tick::after,
+.scene-overlay,
+.milestone-callout,
+.onlychuds-strip button,
+.onlychuds-org-link,
+.gallery-tab,
+.gallery-strip button,
+.fallback-project-btn,
+.fallback-onlychuds-btn {
     transition-duration: 0.01ms;
   }
 

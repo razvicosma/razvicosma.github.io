@@ -139,11 +139,18 @@ body.modal-open {
   }
 }
 
+/* Close floats beside the heading line and stays in view while the dialog scrolls. */
+.project-modal > .modal-close-btn {
+  float: right;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-left: 1rem;
+}
+
 .project-modal-topbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  display: flow-root;
+  min-height: 44px;
   margin-bottom: 1rem;
 }
 
@@ -696,5 +703,12 @@ body.modal-open {
   .cv-modal-btn {
     padding: 0.45rem 0.8rem;
     font-size: 0.8125rem;
+  }
+}
+
+/* Sideways phones: Close sits on the buttons' line, so keep them clear of it. */
+@media (max-height: 500px) and (max-width: 899px) {
+  .cv-modal-actions {
+    justify-content: flex-start;
   }
 }

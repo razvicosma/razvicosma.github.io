@@ -30,8 +30,6 @@ export interface OnlyChudsHudItem {
 
 export const SEGMENT_ENDS = [0.230, 0.370, 0.495, 0.620, 0.755, 0.890, 1.01] as const;
 
-export const TRANSITION_CENTERS = [0.232, 0.372, 0.497, 0.622, 0.757, 0.892] as const;
-
 export const TRANSITION_WIDTH = 0.019;
 
 export const GALLERY_INTERACTION_MIN_P = 0.765;
@@ -53,7 +51,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Cosma',
     },
     copy: [
-      'Machine Learning, Computer Vision & Scalable Systems — MSc Informatics at TUM.',
+      'Machine Learning, Computer Vision & Systems — MSc Informatics at TUM.',
     ],
   },
   {
@@ -160,7 +158,7 @@ export const SCENES: TimelineSceneConfig[] = [
       italic: 'Works',
     },
     copy: [
-      'Six engineered systems across medical imaging, distributed cloud, explainable ML, and graphics. Select any plate to inspect.',
+      'Six projects in medical imaging, cloud services, explainable ML, hardware and graphics.',
     ],
   },
   {
@@ -207,8 +205,6 @@ export const PILLARS: PillarCallout[] = [
   },
 ];
 
-export const SCENE2_PILLARS: PillarCallout[] = PILLARS;
-
 export const TRAJECTORY_MILESTONES: MilestoneCallout[] = [
   {
     id: 'tum-msc',
@@ -247,8 +243,6 @@ export const TRAJECTORY_MILESTONES: MilestoneCallout[] = [
     progressCenter: 0.346,
   },
 ];
-
-export const SCENE4_MILESTONES: MilestoneCallout[] = TRAJECTORY_MILESTONES;
 
 export const ONLYCHUDS_HUD_ITEMS: OnlyChudsHudItem[] = [
   {
@@ -291,5 +285,3 @@ export const RECOGNITION_ITEMS: string[] = [
   'JunctionX · CCC · FTC Robotics',
   'ESN Cluj & NASA Space Apps',
 ];
-
-export const SCENE7_RECOGNITION_ITEMS: string[] = RECOGNITION_ITEMS;

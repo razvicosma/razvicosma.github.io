@@ -215,7 +215,7 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
               <span aria-hidden="true">↗</span>
             </a>
           </div>
-          <p class="onlychuds-hint">Select a project node or button to inspect architecture</p>
+          <p class="onlychuds-hint">Select a project to see details</p>
         </div>
       `;
 
@@ -241,7 +241,7 @@ function renderSceneSpecificOverlay(scene: SceneConfig): string {
               `
             ).join('')}
           </div>
-          <p class="gallery-hint">Select a glass plate or button to inspect architecture</p>
+          <p class="gallery-hint">Select a project to see details</p>
         </div>
       `;
 

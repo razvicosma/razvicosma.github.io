@@ -235,9 +235,6 @@ interface Shell {
   body: string;
 }
 
-const FONTS =
-  'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&amp;family=Plus+Jakarta+Sans:wght@400;600&amp;display=swap';
-
 const CV_PDF = '/cv/Razvan-Claudiu-Cosma-CV.pdf';
 
 /** Main menu: links on wide screens, a native disclosure on phones. Works without JavaScript. */
@@ -290,11 +287,7 @@ ${indexing}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/page.css">
-<link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="${FONTS}"></noscript>
 ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : ''}
 </head>
 <body class="pg">
@@ -360,8 +353,8 @@ const factsHtml = (facts: [string, string][]): string =>
   `<dl class="facts">\n${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('\n')}\n</dl>`;
 
 /** Project tile: picture, name, one sentence and, where there is one, the result. */
-const tile = (page: ProjectPage, sizes: string, level = 'h2', cls = ''): string =>
-  `<article class="tile${cls}"><a href="/projects/${slugOf(page)}/"><div class="tile-art">${picture(ART[page.projectId], sizes)}</div>
+const tile = (page: ProjectPage, sizes: string, level = 'h2', cls = '', eager = false): string =>
+  `<article class="tile${cls}"><a href="/projects/${slugOf(page)}/"><div class="tile-art">${picture(ART[page.projectId], sizes, eager)}</div>
 <${level}>${esc(entry(page).title)}</${level}></a>
 <p>${esc(page.tagline)}${page.result ? ` <span class="result">${esc(page.result)}.</span>` : ''}</p></article>`;
 
@@ -552,7 +545,7 @@ function resultsTable(caption: string, baseline: string, rows: readonly { metric
 function onlyChudsPage(): string {
   const org = ORGANIZATIONS[0];
   const url = `${SITE}onlychuds/`;
-  const title = 'OnlyChuds: Hackathon Team, HRT × muniQuant 2026 Winners';
+  const title = 'OnlyChuds: 1st Place in Trading, HRT × muniQuant 2026';
   const description =
     'OnlyChuds is a three-person hackathon team: Sebastian Duica, Răzvan Cosma and Cosmin Tianu. 1st and 2nd at HRT × muniQuant, 3rd at START Hack Munich 2026.';
   return shell({
@@ -631,6 +624,7 @@ function projectsIndex(): string {
         url: `${SITE}projects/`,
         name: title,
         description,
+        inLanguage: 'en',
         isPartOf: { '@id': WEBSITE_ID },
         mainEntity: { '@id': `${SITE}projects/#list` },
         author: { '@id': PERSON_ID },
@@ -644,7 +638,7 @@ function projectsIndex(): string {
     body: `<header class="intro"><h1>Projects by <span class="nb">${NAME}</span></h1>
 <p class="lead">Research, hackathon and university projects in machine learning, quantitative trading, distributed systems, hardware and graphics.</p></header>
 <div class="wrap wide-wrap"><div class="tiles mosaic">
-${PROJECT_PAGES.map((page, i) => tile(page, i ? '(min-width: 48rem) 50vw, 100vw' : '100vw', 'h2', i ? '' : ' wide')).join('\n')}
+${PROJECT_PAGES.map((page, i) => tile(page, i ? '(min-width: 48rem) 50vw, 100vw' : '100vw', 'h2', i ? '' : ' wide', i === 0)).join('\n')}
 </div></div>
 <section class="wrap"><h2>Smaller projects</h2>
 <ul class="small-projects">
@@ -684,6 +678,7 @@ function aboutPage(): string {
         url,
         name: title,
         description,
+        inLanguage: 'en',
         isPartOf: { '@id': WEBSITE_ID },
         about: { '@id': PERSON_ID },
         mainEntity: { '@id': PERSON_ID },

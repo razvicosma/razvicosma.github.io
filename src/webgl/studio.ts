@@ -4,7 +4,7 @@ import { computeTransitionEnergy, getActiveBridge } from './shaders/morphField';
 export { computeTransitionEnergy };
 
 export interface StudioRig {
-  envMap: THREE.Texture;
+  rebuildEnvironment(): void;
   keyRim: THREE.DirectionalLight;
   counterRim: THREE.DirectionalLight;
   cursorLight: THREE.PointLight;
@@ -359,9 +359,9 @@ export function createStudioRig(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene
 ): StudioRig {
-  const { pmremTarget, envMap, softboxTexture } = buildStudioEnvironment(renderer);
+  let environment = buildStudioEnvironment(renderer);
 
-  scene.environment = envMap;
+  scene.environment = environment.envMap;
   scene.environmentIntensity = 1.25;
 
   const initialBg = new THREE.Color('#07070D');
@@ -500,8 +500,16 @@ export function createStudioRig(
     lastBgHex = nextHex;
   };
 
+  /** The reflections live only on the GPU, so they must be drawn again after a lost context. */
+  const rebuildEnvironment = (): void => {
+    environment.softboxTexture.dispose();
+    environment.pmremTarget.dispose();
+    environment = buildStudioEnvironment(renderer);
+    scene.environment = environment.envMap;
+  };
+
   const dispose = (): void => {
-    if (scene.environment === envMap) {
+    if (scene.environment === environment.envMap) {
       scene.environment = null;
     }
 
@@ -511,13 +519,13 @@ export function createStudioRig(
       light.dispose();
     }
 
-    softboxTexture.dispose();
+    environment.softboxTexture.dispose();
     // Disposing pmremTarget also disposes pmremTarget.texture (envMap).
-    pmremTarget.dispose();
+    environment.pmremTarget.dispose();
   };
 
   return {
-    envMap,
+    rebuildEnvironment,
     keyRim,
     counterRim,
     cursorLight,

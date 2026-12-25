@@ -27,6 +27,17 @@ function staticPages(): Plugin {
         }, html);
       },
     },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split('?')[0].slice(1);
+        const file = path.endsWith('/') ? `${path}index.html` : path;
+        const source = generatedFiles()[file];
+        if (!source) return next();
+        const type = { html: 'text/html', xml: 'text/xml' }[file.split('.').pop() ?? ''] ?? 'text/plain';
+        res.setHeader('Content-Type', `${type}; charset=utf-8`);
+        res.end(source);
+      });
+    },
     writeBundle(options) {
       const home = `${options.dir}/index.html`;
       writeFileSync(home, versionCss(readFileSync(home, 'utf8')).replace('href="./page.css"', () => versionCss('href="/page.css"')));
