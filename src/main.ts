@@ -268,6 +268,7 @@ async function bootstrap(): Promise<void> {
   // The visitor may have scrolled, resized or rotated while the film was loading.
   engine.resize();
   engine.setProgress(scrollToFilm(filmScrollTrigger.progress));
+  rootEl.dataset.film ??= 'shown';
 
   // Smooth pointer tracking for subtle rim light & parallax (coalesced to rAF)
   let pointerRaf = 0;

@@ -1,6 +1,7 @@
 // "Ask" dialog: one question, one answer. Nothing is kept.
 (() => {
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const touch = matchMedia('(pointer: coarse)').matches; // there, only a tap on the field opens the keyboard
   const input = el('input', { type: 'text', maxLength: 200, autocomplete: 'off', placeholder: 'Studies, jobs, projects…', enterKeyHint: 'send' });
   input.setAttribute('aria-label', 'Your question');
   const close = el('button', { type: 'button', className: 'x', textContent: '×' });
@@ -9,8 +10,8 @@
   const out = el('div'); out.setAttribute('role', 'status');
   const examples = el('div', { className: 'ex' });
   for (const text of ['What does he study?', 'Has he worked on anything medical?', 'Is he looking for a job?'])
-    examples.append(el('button', { type: 'button', textContent: text, onclick: () => { ask(text); input.focus(); } }));
-  const title = el('h2', { id: 'ask-title', textContent: 'Ask about Răzvan' });
+    examples.append(el('button', { type: 'button', textContent: text, onclick: () => { ask(text); if (!touch) input.focus(); } }));
+  const title = el('h2', { id: 'ask-title', tabIndex: -1, textContent: 'Ask about Răzvan' });
   const box = el('dialog', { className: 'ask' }, el('header', {}, title, close), form, examples, out,
     el('p', { className: 'note', textContent: 'Runs entirely in your browser, so your questions never leave your device. Answers can be wrong.' }));
   box.setAttribute('aria-labelledby', 'ask-title');
@@ -20,7 +21,7 @@
   function wake() {
     if (!worker) {
       const failed = { answer: 'The download did not work. Try again, or read the About page.', url: '/about/', title: 'About' };
-      worker = new Worker('/ask/worker.js', { type: 'module' });
+      worker = new Worker('/ask/worker.js?v=2', { type: 'module' });
       worker.onmessage = ({ data }) => {
         // Start the models ahead of time on computers; phones start them when the menu opens.
         if (data.fetched) { if (matchMedia('(hover: hover)').matches) idle(() => worker?.postMessage({ start: true })); return; }
@@ -52,11 +53,11 @@
     if (r.url) out.append(el('a', { className: 'more', href: r.url.replace('https://razvicosma.github.io', ''), textContent: r.title }));
   }
 
-  // Fetch the files once the first page is fully drawn and the browser is idle. Not with data saver on.
+  // Fetch the files as soon as the 3D is on screen, or after 5 seconds if it never shows. Not with data saver on.
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 5000 }) : (f) => setTimeout(f, 1000);
-  const root = document.documentElement;
-  const drawn = () => !document.getElementById('film-stage') || root.dataset.film === 'ready' || root.classList.contains('no-webgl') || root.classList.contains('reduced-motion');
-  const early = () => (drawn() ? idle(() => wake().postMessage({ fetch: true })) : setTimeout(early, 500));
+  const root = document.documentElement, since = performance.now();
+  const drawn = () => !document.getElementById('film-stage') || root.dataset.film || root.classList.contains('no-webgl') || root.classList.contains('reduced-motion') || performance.now() - since > 5000;
+  const early = () => (drawn() ? wake().postMessage({ fetch: true }) : setTimeout(early, 100));
   if (!navigator.connection?.saveData) document.readyState === 'complete' ? early() : addEventListener('load', early);
 
   document.querySelector('details.nav-menu')?.addEventListener('toggle', (e) => { if (e.target.open && !navigator.connection?.saveData) wake().postMessage({ start: true }); });
@@ -69,10 +70,21 @@
     const menu = link.closest('details');
     opener = menu ? menu.querySelector('summary') : link;
     document.documentElement.classList.add('ask-open');
-    box.showModal(); input.focus();
+    box.showModal(); touch ? title.focus() : input.focus(); fit();
     if (!navigator.connection?.saveData) wake().postMessage({ start: true });
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
+  // iPhones hide the keyboard when a form is sent. Sending without the form keeps it up for the next question.
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(input.value); } });
+  form.lastChild.addEventListener('mousedown', (e) => { if (document.activeElement === input) e.preventDefault(); });
+  // Keeps the box in the part of the screen the keyboard leaves free.
+  const view = window.visualViewport;
+  function fit() {
+    if (!view || !box.open || view.scale > 1.01) return;
+    box.style.setProperty('--ask-low', `${Math.max(0, Math.round(innerHeight - view.height - view.offsetTop))}px`);
+    box.style.setProperty('--ask-room', `${Math.round(view.height)}px`);
+  }
+  view?.addEventListener('resize', fit); view?.addEventListener('scroll', fit);
   close.addEventListener('click', () => box.close());
   out.addEventListener('click', (e) => { if (e.target.closest('a')) box.close(); });
   let downOutside = false;

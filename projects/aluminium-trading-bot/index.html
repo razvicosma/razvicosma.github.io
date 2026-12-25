@@ -24,7 +24,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/page.css?v=9632f582">
-<link rel="stylesheet" href="/ask/ask.css">
+<link rel="stylesheet" href="/ask/ask.css?v=2">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://razvicosma.github.io/projects/aluminium-trading-bot/#webpage","url":"https://razvicosma.github.io/projects/aluminium-trading-bot/","name":"Aluminium Trading Bot: 1st Place, HRT × muniQuant 2026","description":"How the OnlyChuds aluminium trading bot won 1st place in Trading at HRT × muniQuant 2026: four trading rules, 22 years of hourly data and backtest results.","inLanguage":"en","isPartOf":{"@id":"https://razvicosma.github.io/#website"},"mainEntity":{"@id":"https://razvicosma.github.io/projects/aluminium-trading-bot/#code"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://razvicosma.github.io/img/aluminium.webp","caption":"The synthetic aluminium price from 2004 to 2026, drawn from the daily closes in the repository."},"author":{"@id":"https://razvicosma.github.io/#person"},"dateModified":"2026-12-25T15:30:00+02:00"},{"@type":"SoftwareSourceCode","@id":"https://razvicosma.github.io/projects/aluminium-trading-bot/#code","name":"Aluminium Trading Bot","description":"Aluminium Trading Bot is a Python system that trades a synthetic aluminium market from hourly prices and news headlines. Built by OnlyChuds, it took 1st place in Trading at HRT × muniQuant in December 2026. The live bot’s own return is not published. A related variant, P2, returned 9.14% a year in backtests (Sharpe ratio 1.19), against 2.30% for buy-and-hold.","url":"https://razvicosma.github.io/projects/aluminium-trading-bot/","image":"https://razvicosma.github.io/img/aluminium.webp","codeRepository":"https://github.com/OnlyChuds/aluminium-trading-bot","programmingLanguage":["Python"],"keywords":"Python, Online State Machine, Walk-Forward Backtesting, WebSockets","author":{"@id":"https://razvicosma.github.io/#onlychuds"},"contributor":{"@id":"https://razvicosma.github.io/#person"}},{"@type":"WebSite","@id":"https://razvicosma.github.io/#website","url":"https://razvicosma.github.io/","name":"Răzvan-Claudiu Cosma","alternateName":["Răzvan Cosma","Razvan Cosma","razvicosma.github.io"],"inLanguage":"en","publisher":{"@id":"https://razvicosma.github.io/#person"}},{"@type":"Person","@id":"https://razvicosma.github.io/#person","name":"Răzvan-Claudiu Cosma","givenName":"Răzvan-Claudiu","familyName":"Cosma","alternateName":["Răzvan Cosma","Razvan Cosma","Răzvan Claudiu Cosma","Razvan Claudiu Cosma","Razvan-Claudiu Cosma","razvicosma"],"url":"https://razvicosma.github.io/","description":"Răzvan-Claudiu Cosma is an MSc Informatics student at the Technical University of Munich (TUM) who works on machine learning, computer vision and distributed systems. Cosma is first author of “Sparse Is All You Need”, an IEEE ICASC 2026 paper on 3D OCT retinal imaging, and a member of the hackathon team OnlyChuds.","email":"mailto:razvicosma@icloud.com","jobTitle":"MSc Informatics Student","homeLocation":{"@type":"City","name":"Munich"},"affiliation":{"@type":"CollegeOrUniversity","name":"Technical University of Munich"},"alumniOf":[{"@type":"CollegeOrUniversity","name":"Technical University of Cluj-Napoca"}],"memberOf":{"@id":"https://razvicosma.github.io/#onlychuds"},"knowsAbout":["Machine Learning","Computer Vision","Medical Image Segmentation","Optical Coherence Tomography","Distributed Systems","Quantitative Trading","Multi-Agent Systems","FPGA Design"],"award":["HRT × muniQuant — 1st Place (Trading) (Dec. 2026)","HRT × muniQuant — 2nd Place (Algo Design) (Dec. 2026)","START Hack Munich 2026 — 3rd Place (Nov. 2026)","AI & Cyber @ TU Sofia — Best Project Award (Nov. 2025)"],"sameAs":["https://github.com/razvicosma","https://linkedin.com/in/razvicosma","https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works","https://www.researchgate.net/profile/Razvan-Claudiu-Cosma","https://orcid.org/0009-0001-5220-7404","https://huggingface.co/razvi18","https://openalex.org/A5165911892","https://www.semanticscholar.org/author/2592578781"]},{"@type":"Organization","@id":"https://razvicosma.github.io/#onlychuds","name":"OnlyChuds","url":"https://razvicosma.github.io/onlychuds/","sameAs":"https://github.com/OnlyChuds","description":"A three-person hackathon team that builds trading bots, multi-agent systems and AI prototypes.","foundingDate":"2026-11","member":[{"@type":"Person","name":"Sebastian Duica","url":"https://github.com/pireu2"},{"@id":"https://razvicosma.github.io/#person"},{"@type":"Person","name":"Cosmin Tianu","url":"https://github.com/cosmintianu"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://razvicosma.github.io/"},{"@type":"ListItem","position":2,"name":"Projects","item":"https://razvicosma.github.io/projects/"},{"@type":"ListItem","position":3,"name":"Aluminium Trading Bot","item":"https://razvicosma.github.io/projects/aluminium-trading-bot/"}]}]}</script>
 </head>
 <body class="pg">
@@ -44,7 +44,7 @@
 <div><dt>Built by</dt><dd>OnlyChuds, a team of three including Răzvan-Claudiu Cosma</dd></div>
 <div><dt>Made with</dt><dd>Python, Online State Machine, Walk-Forward Backtesting, WebSockets</dd></div>
 </dl>
-<section class="split"><h2>How it works</h2>
+<section class="split"><h2 id="how-it-works">How it works</h2>
 <div><p class="big">The live StrategyEngine updates its state with each new price bar and headline, received over WebSocket. The backtest is a separate vectorized implementation, used to check the live engine.</p>
 <ul>
 <li>Data: 68,904 hourly bars over 5,742 trading days (29 November 2004 to 1 December 2026) and 45,937 synthetic headlines.</li>
@@ -54,32 +54,32 @@
 <li>Largest fall from a peak (maximum drawdown) of P2: 11.9% in the full-period backtest, against 40.8% for buy-and-hold, and 12.3% in the out-of-sample half, against 31.9%. Each period is a separate run starting from $1 million, so compare figures only within the same period.</li>
 <li>The competition ran for one day, on muniQuant’s qualifier server: 170 simulated days at half a second per bar, starting from $1 million, with teams ranked on final capital.</li>
 </ul></div></section>
-<section class="split"><h2>Key points</h2>
+<section class="split"><h2 id="key-points">Key points</h2>
 <div><ul>
 <li>Developed and evaluated on 22 years of synthetic data spanning 68,904 hourly bars and 45,937 news headlines.</li>
 <li>Checks the live StrategyEngine against the separate vectorized backtest on the last 3,000 bars (bot.py --verify).</li>
 </ul></div></section>
 
 
-<section class="split"><h2>Questions and answers</h2>
+<section class="split"><h2 id="questions-and-answers">Questions and answers</h2>
 <div class="qa">
-<div><h3>Are these results from real trading?</h3>
+<div><h3 id="are-these-results-from-real-trading">Are these results from real trading?</h3>
 <p>No. The competition market is synthetic. The return, Sharpe, drawdown and win-rate figures are backtests of the P2 variant recorded in the repository. The live bot runs a later variant, whose results are not recorded there.</p></div>
-<div><h3>How often was the strategy profitable?</h3>
+<div><h3 id="how-often-was-the-strategy-profitable">How often was the strategy profitable?</h3>
 <p>In out-of-sample backtests of the P2 variant, 82.2% of 135 overlapping 170-day windows ended with a profit, as did 15 of 16 non-overlapping windows.</p></div>
 </div></section>
 <p class="meta">Last updated <time datetime="2026-12-25">2026-12-25</time></p>
 </div>
 </article>
-<aside class="wrap related"><h2>More projects</h2><div class="tiles three">
+<aside class="wrap related"><h2 id="more-projects">More projects</h2><div class="tiles three">
 <article class="tile"><a href="/projects/hrt-algo-arena/"><div class="tile-art"><img src="/img/arena.webp" srcset="/img/s/arena.webp 800w, /img/arena.webp 1600w" sizes="(min-width: 48rem) 30vw, 100vw" width="1600" height="1000" alt="Six bars rising from a Sharpe ratio of 0.57 to 3.52" loading="lazy" decoding="async"></div>
-<h3>HRT Algo Arena</h3></a>
+<h3 id="hrt-algo-arena">HRT Algo Arena</h3></a>
 <p>Predicts short-term returns of synthetic stocks from price bars and headlines. <span class="result">2nd place, HRT × muniQuant.</span></p></article>
 <article class="tile"><a href="/projects/agentic-social-honeypot/"><div class="tile-art"><img src="/img/honeypot.webp" srcset="/img/s/honeypot.webp 800w, /img/honeypot.webp 1600w" sizes="(min-width: 48rem) 30vw, 100vw" width="1600" height="1000" alt="Six hexagonal agents connected to one central controller" loading="lazy" decoding="async"></div>
-<h3>Agentic Social Honeypot</h3></a>
+<h3 id="agentic-social-honeypot">Agentic Social Honeypot</h3></a>
 <p>Simulates social-engineering attacks with six AI agents for awareness training. <span class="result">3rd place, START Hack Munich.</span></p></article>
 <article class="tile"><a href="/projects/takt-procurement-agent/"><div class="tile-art"><img src="/img/takt.webp" srcset="/img/s/takt.webp 800w, /img/takt.webp 1600w" sizes="(min-width: 48rem) 30vw, 100vw" width="1600" height="1000" alt="Eighty crates, of which only eight are solid" loading="lazy" decoding="async"></div>
-<h3>Takt</h3></a>
+<h3 id="takt">Takt</h3></a>
 <p>Checks ERP records against delivery slips and contracts to find mistakes early.</p></article>
 </div><p class="after"><a href="/projects/">All projects</a></p></aside>
 </main>
@@ -89,6 +89,6 @@
 <ul class="foot-links"><li><a href="https://github.com/razvicosma">GitHub</a></li><li><a href="https://linkedin.com/in/razvicosma">LinkedIn</a></li><li><a href="https://scholar.google.com/citations?hl=en&amp;user=m2aYPz4AAAAJ&amp;view_op=list_works">Google Scholar</a></li><li><a href="https://orcid.org/0009-0001-5220-7404">ORCID</a></li><li><a href="https://www.researchgate.net/profile/Razvan-Claudiu-Cosma">ResearchGate</a></li><li><a href="https://huggingface.co/razvi18">Hugging Face</a></li><li><a href="/cv/Razvan-Claudiu-Cosma-CV.pdf" data-cv>CV (PDF)</a></li></ul>
 <p class="meta">Based in Munich, Germany and Cluj-Napoca, Romania</p></footer>
 <script src="/menu.js" defer></script>
-<script src="/ask/ask.js" defer></script>
+<script src="/ask/ask.js?v=4" defer></script>
 </body>
 </html>

@@ -288,7 +288,7 @@ ${indexing}
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/page.css">
-<link rel="stylesheet" href="/ask/ask.css">
+<link rel="stylesheet" href="/ask/ask.css?v=2">
 ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : ''}
 </head>
 <body class="pg">
@@ -299,7 +299,7 @@ ${s.body}
 </main>
 ${contactBlock('footer')}
 <script src="/menu.js" defer></script>
-<script src="/ask/ask.js" defer></script>
+<script src="/ask/ask.js?v=4" defer></script>
 </body>
 </html>
 `;
@@ -848,6 +848,23 @@ ${AWARDS.map((a) => `- ${a.title} (${a.period}): ${a.description}`).join('\n')}
 }
 
 /** Every generated file, keyed by its path relative to the site root. */
+/** Gives every heading an id from its text, so links (the Ask box, for one) can open a page at that heading. */
+function linkableHeadings(html: string): string {
+  const used = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  return html.replace(/<(h[23])>(.*?)<\/\1>/gs, (whole, tag: string, inner: string) => {
+    const id = inner
+      .replace(/<[^>]+>|&[a-z]+;|&#\d+;/g, ' ')
+      .normalize('NFD')
+      .toLowerCase()
+      .replace(/[\u0300-\u036f'’]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    if (!id || used.has(id)) return whole;
+    used.add(id);
+    return `<${tag} id="${id}">${inner}</${tag}>`;
+  });
+}
+
 export function generatedFiles(): Record<string, string> {
   const files: Record<string, string> = {
     'about/index.html': aboutPage(),
@@ -859,5 +876,6 @@ export function generatedFiles(): Record<string, string> {
     'llms.txt': llmsTxt(),
   };
   for (const page of PROJECT_PAGES) files[`projects/${slugOf(page)}/index.html`] = projectPage(page);
+  for (const name of Object.keys(files)) if (name.endsWith('.html')) files[name] = linkableHeadings(files[name]);
   return files;
 }
