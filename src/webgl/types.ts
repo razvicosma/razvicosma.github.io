@@ -35,7 +35,7 @@ export interface InteractiveOnlyChudsAssembly extends SceneAssembly {
 export interface TransitionBridgeController extends SceneAssembly {
   captureKeyframes(assemblies: readonly SceneAssembly[], isMobile: boolean): void;
   /** The same work in steps, so the loader can let the browser breathe between them. */
-  captureKeyframeSteps(assemblies: readonly SceneAssembly[], isMobile: boolean): Generator<void, void>;
+  captureKeyframeSteps(assemblies: readonly SceneAssembly[], isMobile: boolean, only?: number): Generator<void, void>;
   setQualityTier(tier: number): void;
 }
 
@@ -43,6 +43,7 @@ export interface FilmEngineCallbacks {
   onLoadProgress?: (percent: number, label: string) => void;
   onPanelSelect?: (projectId: string) => void;
   onPanelHover?: (projectId: string | null, panelIndex: number) => void;
+  onAllScenesReady?: () => void;
   onProgressUpdate?: (progress: number, scrollVelocity: number) => void;
 }
 

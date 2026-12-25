@@ -851,6 +851,50 @@ function buildHudCache(
   };
 }
 
+function renderSceneOverlay(scene: SceneConfig, index: number): string {
+  const isHero = scene.role === 'identity';
+  const isWorks = scene.role === 'works';
+  const HeadingTag = 'h2'; // the summary below owns the page's single h1
+  const eyebrowText = scene.eyebrow
+    ? escapeHtml(scene.eyebrow)
+    : `${escapeHtml(scene.chapter)} / ${escapeHtml(scene.label)}`;
+  const sceneClasses = [
+    'scene-overlay',
+    `scene-overlay--${escapeHtml(scene.role)}`,
+    isHero ? 'scene-overlay--hero' : '',
+    isWorks ? 'scene-overlay--gallery' : '',
+    isHero ? 'is-active' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return `
+    <section
+      class="${sceneClasses}"
+      data-scene-index="${index}"
+      data-scene="${index + 1}"
+      data-scene-id="${escapeHtml(scene.id)}"
+      data-scene-role="${escapeHtml(scene.role)}"
+      aria-hidden="${isHero ? 'false' : 'true'}"
+    >
+      <div class="scene-copy-anchor">
+        <p class="scene-eyebrow">${eyebrowText}</p>
+        <${HeadingTag} class="scene-headline">${renderHeadline(scene.headline)}</${HeadingTag}>
+        <div class="scene-copy">
+          ${scene.copy.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+          ${renderChapterLink(scene, -1)}
+        </div>
+      </div>
+      ${renderSceneSpecificOverlay(scene)}
+    </section>
+  `;
+}
+
+/** The first scene's text, put into index.html by the build so the name shows before any script runs. */
+export function heroOverlayHtml(): string {
+  return renderSceneOverlay(SCENES[0], 0);
+}
+
 export function renderFilmOverlays(
   hudRoot: HTMLElement,
   fallbackRoot: HTMLElement,
@@ -887,44 +931,12 @@ export function renderFilmOverlays(
 
   const totalLabel = String(SCENES.length).padStart(2, '0');
 
-  hudRoot.innerHTML = SCENES.map((scene, index) => {
-    const isHero = scene.role === 'identity';
-    const isWorks = scene.role === 'works';
-    const HeadingTag = 'h2'; // the summary below owns the page's single h1
-    const eyebrowText = scene.eyebrow
-      ? escapeHtml(scene.eyebrow)
-      : `${escapeHtml(scene.chapter)} / ${escapeHtml(scene.label)}`;
-    const sceneClasses = [
-      'scene-overlay',
-      `scene-overlay--${escapeHtml(scene.role)}`,
-      isHero ? 'scene-overlay--hero' : '',
-      isWorks ? 'scene-overlay--gallery' : '',
-      isHero ? 'is-active' : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    return `
-      <section
-        class="${sceneClasses}"
-        data-scene-index="${index}"
-        data-scene="${index + 1}"
-        data-scene-id="${escapeHtml(scene.id)}"
-        data-scene-role="${escapeHtml(scene.role)}"
-        aria-hidden="${isHero ? 'false' : 'true'}"
-      >
-        <div class="scene-copy-anchor">
-          <p class="scene-eyebrow">${eyebrowText}</p>
-          <${HeadingTag} class="scene-headline">${renderHeadline(scene.headline)}</${HeadingTag}>
-          <div class="scene-copy">
-            ${scene.copy.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
-            ${renderChapterLink(scene, -1)}
-          </div>
-        </div>
-        ${renderSceneSpecificOverlay(scene)}
-      </section>
-    `;
-  }).join('');
+  // The first scene is already in the HTML; drawing it again would count as a late paint.
+  if (!hudRoot.querySelector('.scene-overlay--hero')) hudRoot.innerHTML = heroOverlayHtml();
+  hudRoot.insertAdjacentHTML(
+    'beforeend',
+    SCENES.slice(1).map((scene, index) => renderSceneOverlay(scene, index + 1)).join(''),
+  );
 
   fallbackRoot.innerHTML = `
     <div class="fallback-narrative">

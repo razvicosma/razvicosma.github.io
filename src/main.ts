@@ -24,61 +24,6 @@ declare global {
   }
 }
 
-const ARC_CIRCUMFERENCE = 2 * Math.PI * 52; // ~326.73
-
-interface LoaderElements {
-  loader: HTMLElement | null;
-  percent: HTMLElement | null;
-  label: HTMLElement | null;
-  arc: HTMLElement | null;
-}
-
-let cachedLoaderEls: LoaderElements | null = null;
-let lastLoaderPercent = -1;
-let lastLoaderLabel = '';
-
-function getLoaderElements(): LoaderElements {
-  if (!cachedLoaderEls) {
-    cachedLoaderEls = {
-      loader: document.getElementById('loader'),
-      percent: document.getElementById('loader-percent'),
-      label: document.getElementById('loader-label'),
-      arc: document.getElementById('loader-arc'),
-    };
-  }
-  return cachedLoaderEls;
-}
-
-function setLoaderProgress(percent: number, label: string): void {
-  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  const els = getLoaderElements();
-
-  if (clamped !== lastLoaderPercent) {
-    lastLoaderPercent = clamped;
-    if (els.percent) {
-      els.percent.textContent = String(clamped).padStart(3, '0');
-    }
-    if (els.arc) {
-      const offset = ARC_CIRCUMFERENCE * (1 - clamped / 100);
-      els.arc.setAttribute('stroke-dashoffset', offset.toFixed(2));
-    }
-  }
-
-  if (label !== lastLoaderLabel) {
-    lastLoaderLabel = label;
-    if (els.label) {
-      els.label.textContent = label;
-    }
-  }
-}
-
-function dismissLoader(): void {
-  const { loader } = getLoaderElements();
-  if (loader) {
-    loader.classList.add('is-loaded');
-  }
-}
-
 function resolveSceneIndex(progress: number): number {
   for (let i = 0; i < SCENES.length; i++) {
     const s = SCENES[i];
@@ -101,7 +46,6 @@ async function bootstrap(): Promise<void> {
   const siteChrome = document.getElementById('site-chrome');
 
   if (!filmStage || !hudRoot || !fallbackRoot || !cvRoot || !modalRoot) {
-    dismissLoader();
     return;
   }
 
@@ -166,11 +110,6 @@ async function bootstrap(): Promise<void> {
 
   initSiteNav(siteChrome, () => cvModal?.open());
 
-  // Links to the summary are plain anchors; they only have to uncover the page while it loads.
-  document.addEventListener('click', (event) => {
-    if (event.target instanceof Element && event.target.closest('a[href="#cv"]')) dismissLoader();
-  });
-
   document.getElementById('chrome-brand')?.addEventListener('click', (event) => {
     if (!isPlainClick(event)) return;
     event.preventDefault();
@@ -188,7 +127,6 @@ async function bootstrap(): Promise<void> {
 
   // The static film changes the page height, which would move a deep link off its target.
   if (window.location.hash === '#cv') {
-    dismissLoader();
     if (!useInteractiveFilm) {
       cvRoot.scrollIntoView();
       // Late web fonts shift the static film; settle again unless the visitor has moved on.
@@ -216,18 +154,12 @@ async function bootstrap(): Promise<void> {
   });
 
   // Initialize WebGL Film Engine if enabled
-  setLoaderProgress(12, 'Loading typography…');
-  const fontsPromise = document.fonts?.ready ?? Promise.resolve();
-
   const loadEngine = async (
     module: NonNullable<typeof engineModule>,
     stage: HTMLCanvasElement,
   ): Promise<FilmEngine> => {
     const { FilmEngine: Engine } = await module;
     const created = new Engine(stage, {
-      onLoadProgress: (pct, label) => {
-        setLoaderProgress(Math.max(15, pct), label);
-      },
       onPanelSelect: (projectId) => {
         modal.open(projectId);
       },
@@ -235,6 +167,9 @@ async function bootstrap(): Promise<void> {
         currentHoveredProjectId = projectId;
         currentHoveredPanel = panelIndex;
         updateFilmHUD(currentProgress, currentHoveredPanel);
+      },
+      onAllScenesReady: () => {
+        rootEl.dataset.film = 'ready';
       },
       onProgressUpdate: (p) => {
         currentProgress = p;
@@ -251,18 +186,6 @@ async function bootstrap(): Promise<void> {
     return created;
   };
 
-  if (engineModule && canvas) {
-    try {
-      [engine] = await Promise.all([loadEngine(engineModule, canvas), fontsPromise]);
-    } catch {
-      // Graceful fallback if the engine fails to download or initialize
-      rootEl.classList.add('no-webgl');
-    }
-  } else {
-    await fontsPromise;
-    setLoaderProgress(100, 'Ready');
-  }
-
   // Expose debug state hook for automated QA verification
   window.__PORTFOLIO_STATE__ = (): PortfolioDebugState => ({
     progress: currentProgress,
@@ -274,48 +197,8 @@ async function bootstrap(): Promise<void> {
     hoveredPanel: currentHoveredProjectId,
   });
 
-  // Initial HUD state (avoid duplicate call when engine.setProgress(0) emits onProgressUpdate)
-  if (engine) {
-    // The window may have been resized or rotated while the film was loading.
-    engine.resize();
-    engine.setProgress(0);
-
-    // Smooth pointer tracking for subtle rim light & parallax (coalesced to rAF)
-    let pointerRaf = 0;
-    let pendingPointerX = 0;
-    let pendingPointerY = 0;
-
-    const flushPointerMove = (): void => {
-      pointerRaf = 0;
-      if (!engine || isPaused) return;
-      const nx = (pendingPointerX / Math.max(1, window.innerWidth)) * 2 - 1;
-      const ny = -((pendingPointerY / Math.max(1, window.innerHeight)) * 2 - 1);
-      engine.setPointer(nx, ny, true);
-    };
-
-    const handlePointerMove = (e: PointerEvent): void => {
-      if (e.pointerType === 'touch' || !engine || isPaused) return;
-      pendingPointerX = e.clientX;
-      pendingPointerY = e.clientY;
-      if (pointerRaf === 0) {
-        pointerRaf = requestAnimationFrame(flushPointerMove);
-      }
-    };
-
-    const handlePointerLeave = (): void => {
-      if (pointerRaf !== 0) {
-        cancelAnimationFrame(pointerRaf);
-        pointerRaf = 0;
-      }
-      engine?.setPointer(0, 0, false);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    rootEl.addEventListener('pointerleave', handlePointerLeave, { passive: true });
-    window.addEventListener('blur', handlePointerLeave);
-  } else {
-    updateFilmHUD(0, -1);
-  }
+  // The text works from the first moment; the picture joins it when the engine is ready.
+  updateFilmHUD(0, -1);
 
   // Scrubbed GSAP ScrollTrigger — native scroll never hijacked; single-rAF spring lives inside FilmEngine
   filmScrollTrigger = ScrollTrigger.create({
@@ -341,45 +224,6 @@ async function bootstrap(): Promise<void> {
       }
     },
   });
-
-  if (engine) {
-    // Pause WebGL RAF when #film-stage is offscreen, tab is hidden, or modal is open
-    let stageOffscreen = false;
-    const syncEnginePause = (): void => {
-      const shouldPause =
-        stageOffscreen || document.hidden || modal.isOpen() || Boolean(cvModal?.isOpen());
-      if (shouldPause === isPaused) return;
-      isPaused = shouldPause;
-      engine?.setPaused(shouldPause);
-    };
-
-    const stageObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          stageOffscreen = !entry.isIntersecting;
-        }
-        syncEnginePause();
-      },
-      { threshold: 0 }
-    );
-    stageObserver.observe(filmStage);
-
-    document.addEventListener('visibilitychange', syncEnginePause);
-
-    const modalObserver = new MutationObserver(syncEnginePause);
-    modalObserver.observe(modalRoot, {
-      attributes: true,
-      attributeFilter: ['data-modal-open'],
-    });
-    if (cvModalRoot) {
-      modalObserver.observe(cvModalRoot, {
-        attributes: true,
-        attributeFilter: ['data-modal-open'],
-      });
-    }
-
-    syncEnginePause();
-  }
 
   // Debounced resize sync (ignores minor coarse-pointer URL-bar height wiggles)
   const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
@@ -410,12 +254,91 @@ async function bootstrap(): Promise<void> {
     }, 150);
   });
 
-  // Dismiss Scene 0 loader immediately once real assets are ready
-  requestAnimationFrame(() => {
-    setLoaderProgress(100, 'Ready');
-    dismissLoader();
+  document.fonts?.ready.then(() => ScrollTrigger.refresh());
+
+  if (!engineModule || !canvas) return;
+  try {
+    engine = await loadEngine(engineModule, canvas);
+  } catch {
+    // Graceful fallback if the engine fails to download or initialize
+    rootEl.classList.add('no-webgl');
     ScrollTrigger.refresh();
+    return;
+  }
+  // The visitor may have scrolled, resized or rotated while the film was loading.
+  engine.resize();
+  engine.setProgress(scrollToFilm(filmScrollTrigger.progress));
+
+  // Smooth pointer tracking for subtle rim light & parallax (coalesced to rAF)
+  let pointerRaf = 0;
+  let pendingPointerX = 0;
+  let pendingPointerY = 0;
+
+  const flushPointerMove = (): void => {
+    pointerRaf = 0;
+    if (!engine || isPaused) return;
+    const nx = (pendingPointerX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = -((pendingPointerY / Math.max(1, window.innerHeight)) * 2 - 1);
+    engine.setPointer(nx, ny, true);
+  };
+
+  const handlePointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch' || !engine || isPaused) return;
+    pendingPointerX = e.clientX;
+    pendingPointerY = e.clientY;
+    if (pointerRaf === 0) {
+      pointerRaf = requestAnimationFrame(flushPointerMove);
+    }
+  };
+
+  const handlePointerLeave = (): void => {
+    if (pointerRaf !== 0) {
+      cancelAnimationFrame(pointerRaf);
+      pointerRaf = 0;
+    }
+    engine?.setPointer(0, 0, false);
+  };
+
+  window.addEventListener('pointermove', handlePointerMove, { passive: true });
+  rootEl.addEventListener('pointerleave', handlePointerLeave, { passive: true });
+  window.addEventListener('blur', handlePointerLeave);
+
+  // Pause WebGL RAF when #film-stage is offscreen, tab is hidden, or modal is open
+  let stageOffscreen = false;
+  const syncEnginePause = (): void => {
+    const shouldPause =
+      stageOffscreen || document.hidden || modal.isOpen() || Boolean(cvModal?.isOpen());
+    if (shouldPause === isPaused) return;
+    isPaused = shouldPause;
+    engine?.setPaused(shouldPause);
+  };
+
+  const stageObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        stageOffscreen = !entry.isIntersecting;
+      }
+      syncEnginePause();
+    },
+    { threshold: 0 }
+  );
+  stageObserver.observe(filmStage);
+
+  document.addEventListener('visibilitychange', syncEnginePause);
+
+  const modalObserver = new MutationObserver(syncEnginePause);
+  modalObserver.observe(modalRoot, {
+    attributes: true,
+    attributeFilter: ['data-modal-open'],
   });
+  if (cvModalRoot) {
+    modalObserver.observe(cvModalRoot, {
+      attributes: true,
+      attributeFilter: ['data-modal-open'],
+    });
+  }
+
+  syncEnginePause();
 }
 
 void bootstrap();

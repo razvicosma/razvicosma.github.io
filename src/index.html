@@ -35,8 +35,9 @@
   <meta name="twitter:image:alt" content="Răzvan-Claudiu Cosma — Machine Learning, Computer Vision &amp; Systems Portfolio">
 
   <link rel="stylesheet" href="/page.css">
+  <link rel="stylesheet" href="/ask/ask.css">
   <noscript><style>
-    #loader, #film-stage, .film-grain, .chrome-chapter-group, .chrome-skip { display: none !important; }
+    #film-stage, .film-grain, .chrome-chapter-group, .chrome-skip { display: none !important; }
     .site-chrome { background: #090912; }
   </style></noscript>
 
@@ -45,22 +46,6 @@
 <body>
   <a class="skip-link" href="#cv">Skip to summary</a>
   <div class="film-grain" aria-hidden="true"></div>
-
-  <div id="loader" class="loader" role="status" aria-live="polite">
-    <div class="loader-identity" aria-hidden="true">
-      <p class="loader-name">Răzvan-Claudiu <em>Cosma</em></p>
-      <p class="loader-focus">Machine Learning, Computer Vision &amp; Systems · TU Munich</p>
-    </div>
-    <div class="loader-ring">
-      <svg class="loader-svg" viewBox="0 0 120 120" aria-hidden="true">
-        <circle class="loader-track" cx="60" cy="60" r="52" fill="none" stroke-width="1.25"></circle>
-        <circle id="loader-arc" class="loader-arc" cx="60" cy="60" r="52" fill="none" stroke-width="1.5" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
-      </svg>
-      <span id="loader-percent" class="loader-percent" aria-hidden="true">000</span>
-    </div>
-    <p id="loader-label" class="loader-label">Initializing stage…</p>
-    <a class="loader-skip" href="#cv">Skip to summary</a>
-  </div>
 
   <header class="site-chrome" id="site-chrome">
     <a href="/" class="chrome-brand" id="chrome-brand">
@@ -81,7 +66,7 @@
   <section id="film-stage" aria-label="3D Engineering Portfolio Narrative">
     <div class="film-sticky">
       <canvas id="webgl-canvas" aria-hidden="true"></canvas>
-      <div id="film-hud"></div>
+      <div id="film-hud"><!--HERO--></div>
     </div>
     <div id="film-fallback" class="film-fallback" aria-label="Editorial Portfolio Narrative"></div>
   </section>
@@ -94,5 +79,6 @@
   <div id="cv-modal-root"></div>
 
   <script type="module" src="/main.ts"></script>
+  <script src="/ask/ask.js" defer></script>
 </body>
 </html>

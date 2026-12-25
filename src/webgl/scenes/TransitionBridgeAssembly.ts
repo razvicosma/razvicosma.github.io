@@ -893,17 +893,19 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
 
   function* captureKeyframeSteps(
     assemblies: readonly SceneAssembly[],
-    isMobile: boolean
+    isMobile: boolean,
+    only?: number
   ): Generator<void, void> {
     sceneAssemblies = assemblies;
     if (assemblies.length === 0) return;
 
     savedVisibility.length = assemblies.length;
     for (let i = 0; i < assemblies.length; i++) {
-      savedVisibility[i] = assemblies[i].group.visible;
+      savedVisibility[i] = assemblies[i]?.group.visible ?? false;
     }
 
     for (let b = 0; b < BRIDGE_COUNT; b++) {
+      if (only !== undefined && b !== only) continue;
       const cfg = MORPH_BRIDGES[b];
       const pair = bridgePairs[b];
       const srcAssembly = assemblies[cfg.srcIndex];
@@ -970,7 +972,7 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
     }
 
     for (let i = 0; i < assemblies.length; i++) {
-      assemblies[i].group.visible = savedVisibility[i];
+      if (assemblies[i]) assemblies[i].group.visible = savedVisibility[i];
     }
   }
 
@@ -995,7 +997,7 @@ totalEmissiveRadiance += edgeColor * (rimMask * vShardHeat * 1.75 * (0.85 + 0.30
     const srcAssembly = sceneAssemblies[bridge.srcIndex];
     const dstAssembly = sceneAssemblies[bridge.dstIndex];
 
-    if (!pair || !srcAssembly || !dstAssembly) {
+    if (!pair?.captured || !srcAssembly || !dstAssembly) {
       hideAll();
       group.visible = false;
       return;

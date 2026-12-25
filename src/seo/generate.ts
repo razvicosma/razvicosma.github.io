@@ -249,7 +249,7 @@ export function siteNav(path: string): string {
       ([href, label]) =>
         `<a href="${href}"${href === `/${path}` ? ' aria-current="page"' : ''}>${label}</a>`,
     )
-    .concat(`<a href="${CV_PDF}" data-cv>CV</a>`)
+    .concat(`<a href="${CV_PDF}" data-cv>CV</a>`, '<a href="/about/" data-ask>Ask</a>')
     .join('');
   return `<nav class="nav" aria-label="Main">${links}</nav><details class="nav-menu"><summary>Menu</summary><nav aria-label="Main menu">${links}</nav></details>`;
 }
@@ -288,6 +288,7 @@ ${indexing}
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/page.css">
+<link rel="stylesheet" href="/ask/ask.css">
 ${s.graph ? `<script type="application/ld+json">${jsonLd(s.graph)}</script>` : ''}
 </head>
 <body class="pg">
@@ -298,6 +299,7 @@ ${s.body}
 </main>
 ${contactBlock('footer')}
 <script src="/menu.js" defer></script>
+<script src="/ask/ask.js" defer></script>
 </body>
 </html>
 `;
@@ -694,7 +696,7 @@ function aboutPage(): string {
   long: true,
   art: PAGE_ART.about,
   text: `<p class="lead">${esc(BIO)} The name is also written Razvan Cosma.</p>
-${actions([`<a class="btn" href="${CV_PDF}">CV (PDF)</a>`, '<a href="#contact">Contact</a>'])}`,
+${actions([`<a class="btn" href="${CV_PDF}">CV (PDF)</a>`, '<a href="#contact">Contact</a>', '<a href="/about/" data-ask>Ask about Răzvan</a>'])}`,
 })}
 <nav class="onpage" aria-label="On this page"><a href="#education">Education</a><a href="#experience">Experience</a><a href="#awards">Awards</a><a href="#volunteering">Volunteering</a><a href="#skills">Skills</a></nav>
 <div class="wrap">
@@ -737,7 +739,7 @@ export function homeSummary(): string {
   };
   return `<header class="intro"><h1><span class="nb">${NAME}</span></h1>
 <p class="lead">${esc(BIO)}</p>
-${actions(['<a class="btn" href="/about/">About me</a>', `<a href="${CV_PDF}" data-cv>CV (PDF)</a>`, '<a href="#contact">Contact</a>'])}</header>
+${actions(['<a class="btn" href="/about/">About me</a>', `<a href="${CV_PDF}" data-cv>CV (PDF)</a>`, '<a href="#contact">Contact</a>', '<a href="/about/" data-ask>Ask about Răzvan</a>'])}</header>
 <section class="wrap wide-wrap"><h2>Selected projects</h2><div class="tiles mosaic home-tiles">
 ${['oct-3d-drusen', 'onlychuds-aluminium-trading-bot', 'onlychuds-hrt-algo-arena', 'energy-management-system']
   .map((id, i) => tile(pick(id), i ? '(min-width: 48rem) 33vw, 40vw' : '100vw', 'h3', i ? '' : ' wide'))
