@@ -1,7 +1,7 @@
 // Runs both models off the page's main thread. Files are fetched once, then kept in the browser's cache.
 import * as ort from './ort.wasm.min.mjs';
 import { create } from './core.js?v=2';
-const V = 'ask-3', BASE = new URL('./', import.meta.url).href;
+const V = 'ask-4', BASE = new URL('./', import.meta.url).href;
 ort.env.wasm.numThreads = 1;
 const WASM = 'ort-wasm-simd-threaded.wasm';
 let got = 0, total = 0, ready, files;

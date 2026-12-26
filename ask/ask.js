@@ -23,7 +23,7 @@
   function wake() {
     if (!worker) {
       const failed = { answer: 'The download did not work. Try again, or read the About page.', url: '/about/', title: 'About' };
-      worker = new Worker('/ask/worker.js?v=3', { type: 'module' });
+      worker = new Worker('/ask/worker.js?v=4', { type: 'module' });
       worker.onmessage = ({ data }) => {
         // Start the models ahead of time on computers; phones start them when the menu opens.
         if (data.fetched) { if (matchMedia('(hover: hover)').matches) idle(() => worker?.postMessage({ start: true })); return; }
