@@ -14,7 +14,8 @@
     examples.append(el('button', { type: 'button', textContent: text, onclick: () => { ask(text); if (!touch || typing) input.focus({ preventScroll: true }); } }));
   const title = el('h2', { id: 'ask-title', tabIndex: -1, textContent: 'Ask about Răzvan' });
   const box = el('dialog', { className: 'ask' }, el('header', {}, title, close), form, examples, out,
-    el('p', { className: 'note', textContent: 'Runs entirely in your browser, so your questions never leave your device. Answers can be wrong.' }));
+    el('p', { className: 'note', textContent: 'Runs entirely in your browser, so your questions never leave your device. Answers can be wrong.' }),
+    el('p', { className: 'note built', textContent: 'Built on LEAF and T5 Efficient Tiny, fine-tuned on this site.' }));
   box.setAttribute('aria-labelledby', 'ask-title');
   document.body.append(box);
 
