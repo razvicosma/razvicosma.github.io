@@ -1,5 +1,16 @@
+# Dependencies and build output
 node_modules/
-.DS_Store
-*.log
-audit.md
 dist/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Secrets
+.env
+.env.*
+
+# Editor and OS files
+.DS_Store
+.vscode/
+.idea/
