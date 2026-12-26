@@ -56,5 +56,5 @@ Also written: Razvan Cosma, Razvan-Claudiu Cosma. Contact: razvicosma@icloud.com
 - [Google Scholar](https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works)
 - [ResearchGate](https://www.researchgate.net/profile/Razvan-Claudiu-Cosma)
 - [ORCID](https://orcid.org/0009-0001-5220-7404)
-- [Hugging Face](https://huggingface.co/razvi18): published model weights and a live demo
+- [Hugging Face](https://huggingface.co/razvicosma): published model weights and a live demo
 - [OnlyChuds](https://github.com/OnlyChuds): A three-person hackathon team that builds trading bots, multi-agent systems and AI prototypes.

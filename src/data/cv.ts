@@ -20,7 +20,7 @@ export const CONTACT: ContactInfo = {
   scholarUrl: 'https://scholar.google.com/citations?hl=en&user=m2aYPz4AAAAJ&view_op=list_works',
   researchGateUrl: 'https://www.researchgate.net/profile/Razvan-Claudiu-Cosma',
   orcidUrl: 'https://orcid.org/0009-0001-5220-7404',
-  huggingFaceUrl: 'https://huggingface.co/razvi18',
+  huggingFaceUrl: 'https://huggingface.co/razvicosma',
 };
 
 export const TIMELINE: TimelineEntry[] = [
@@ -189,9 +189,9 @@ const INDIVIDUAL_PROJECTS: ProjectEntry[] = [
     paperLabel: 'IEEE Xplore Paper (DOI)',
     secondaryLinksLabel: 'Model weights and live demo',
     secondaryLinks: [
-      { label: 'Try the demo on Hugging Face', url: 'https://huggingface.co/spaces/razvi18/OCT-3D' },
-      { label: 'Reconstruction model weights', url: 'https://huggingface.co/razvi18/OCT-Volume-Reconstruction' },
-      { label: 'Segmentation model weights', url: 'https://huggingface.co/razvi18/OCT-Layer-Segmentation' },
+      { label: 'Try the demo on Hugging Face', url: 'https://huggingface.co/spaces/razvicosma/OCT-3D' },
+      { label: 'Reconstruction model weights', url: 'https://huggingface.co/razvicosma/OCT-Volume-Reconstruction' },
+      { label: 'Segmentation model weights', url: 'https://huggingface.co/razvicosma/OCT-Layer-Segmentation' },
     ],
     featured: true,
   },
