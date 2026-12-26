@@ -21,7 +21,7 @@ npm run dev
 npm run build
 ```
 
-The build writes the finished site to the repository root, which GitHub Pages serves. Edit the files in `src/` and `static/`, not the generated ones.
+The build writes the finished site to `dist/`, which is not committed. Each push to `main` builds and publishes it with GitHub Actions (`.github/workflows/deploy.yml`).
 
 | Path | What it holds |
 |---|---|

@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && rm -rf assets ask cv fonts img logos projects about research onlychuds && cp -R dist/. . && rm -rf dist",
-    "preview": "vite preview --outDir .. --port 4173"
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173"
   },
   "dependencies": {
     "gsap": "^3.12.7",
